@@ -9,7 +9,7 @@ The client documents are in Spanish; the code is in English. Use this table to t
 | Invitado | `Guest` | The customer. Identified by WhatsApp phone (10 digits, see `PhoneNumber`), but the key is a UUID. Consentimiento_Marketing → `MarketingConsent`. |
 | Direcciones_Invitado | `GuestAddress` | Colonia → `Neighborhood`. |
 | Sucursal | `Branch` | A store, owned or franchised. `Code`: short code printed on garment labels. |
-| Usuario | `User` | Staff member. Logs in with a PIN. |
+| Usuario | `User` | Staff member. Logs in with a PIN. Roles: Cajero `Cashier`, Gerente `Manager`, Administrador `Admin`, Mercadotecnia `Marketing`. |
 | Familia | `Category` | Group of products (Camisas, Blancos, Tenis). |
 | Producto | `Product` | A garment type with a base price. |
 | Modificador | `Modifier` | One option of a group (Tamaño → Mediano). `ChargeType`: `Fixed` ($) or `Percentage` (% of the list price, ADR 0012). |

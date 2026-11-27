@@ -1,0 +1,54 @@
+# Users and branches admin
+
+## What it does
+An **Admin** manages the people and places that use the POS: creates **branches** (name and label code), creates **users** (name, role, branch and a 4-digit PIN), gives a new PIN to someone who forgot theirs, unlocks a locked user, and deactivates people who leave. Each **terminal** chooses which branch it works for on the login screen, and the browser remembers it.
+
+Until this feature, users and branches only existed in the development sample data.
+
+## Rules
+
+**Who** (`BranchService`, `UserService`)
+1. Only an **active Admin** manages branches and users. Managers, Cashiers and Marketing cannot. The role is read from the database.
+2. Every change is audited: `BRANCH_CREATED`, `BRANCH_UPDATED`, `BRANCH_DEACTIVATED`, `BRANCH_REACTIVATED`, `USER_CREATED`, `USER_UPDATED`, `USER_PIN_RESET`, `USER_UNLOCKED`, `USER_DEACTIVATED`, `USER_REACTIVATED`. **PINs never appear in the audit log.**
+
+**Branches**
+3. A branch has a name (2–60 characters, unique, case-insensitive) and a **code** (2–10 capital letters, digits or "-", unique; typed lowercase it is stored uppercase).
+4. The **code never changes**: it is printed on every garment label (`CEN-20261127-000042-03`).
+5. A new branch has **no price list**: only Marketing assigns one, from Precios → Sucursales ([ADR 0011](../decisions/0011-only-marketing-controls-catalog-and-prices.md)). Until then it sells nothing.
+6. The Admin can change the name and the **alert emails** (up to 5, comma-separated; empty clears them).
+7. A branch can be deactivated only **without active users** (move or deactivate them first) and **without an open shift** (close the drawer first). It can be reactivated.
+
+**Users**
+8. A user has a name (2–60 characters), a role (Cajero, Gerente, Administrador, Mercadotecnia), an **active** branch and a **4-digit PIN**, stored only as a hash ([pin-login](pin-login.md), rule 9).
+9. Two **active** users of the same branch cannot have the same name (case-insensitive): the login screen lists names. Other branches, or inactive users, may share it.
+10. **New PIN**: replaces the PIN and also unlocks the user.
+11. **Unlock**: lifts the 5-minute lock after 3 wrong PINs right away.
+12. **Deactivate**: the user disappears from the login screen and cannot log in. **Reactivate** is refused if another active user of the branch now has the name, or if the branch is inactive.
+13. An Admin **cannot change their own role or deactivate themselves**. Since only Admins make these changes, there is always at least one active Admin.
+
+**Terminal branch** (`LoginService.GetBranchesAsync`, `TerminalBranchStore`)
+14. With more than one active branch, the login screen asks **"¿En qué sucursal está esta caja?"** and the browser remembers the answer (`localStorage`). With one branch it never asks.
+15. **Cambiar sucursal** picks another one. If the remembered branch was deactivated, the screen asks again.
+16. The terminal's branch only decides **which names are listed**. Every user still needs their own PIN, and everything they do happens in **their own** branch (`User.BranchId`).
+
+## Edge cases
+- **Two Admins create the same name at the same instant:** both could succeed; the uniqueness check is in the service, not in the database. Acceptable for now; the Admin can rename one.
+- **An Admin edits their own name:** the header keeps the old name until they log in again.
+- **Moving a user to another branch** while they are logged in: their session keeps the old branch until they log in again.
+- **Browser data cleared:** the terminal asks for its branch again.
+
+## Code
+- Rules: [`BranchService`](../../src/SevenPos.Core/Organization/BranchService.cs), [`UserService`](../../src/SevenPos.Core/Organization/UserService.cs), [`AdminGuard`](../../src/SevenPos.Core/Organization/AdminGuard.cs), [`LoginService`](../../src/SevenPos.Core/Organization/LoginService.cs)
+- Tests: [`BranchServiceTests`](../../tests/SevenPos.Core.Tests/BranchServiceTests.cs), [`UserServiceTests`](../../tests/SevenPos.Core.Tests/UserServiceTests.cs), [`LoginServiceTests`](../../tests/SevenPos.Core.Tests/LoginServiceTests.cs)
+- Screens: [`UserAdmin.razor`](../../src/SevenPos.UI/Organization/UserAdmin.razor) (`/admin/users`, "Usuarios"), [`BranchAdmin.razor`](../../src/SevenPos.UI/Organization/BranchAdmin.razor) (`/admin/branches`, "Sucursales"), [`PinFields`](../../src/SevenPos.UI/Organization/PinFields.razor), [`PinLogin.razor`](../../src/SevenPos.UI/Login/PinLogin.razor), [`TerminalBranchStore`](../../src/SevenPos.UI/Login/TerminalBranchStore.cs)
+
+## Not built yet
+- **Device registration** (DISPOSITIVOS in ER rev. 2): a terminal bound to its branch by the server instead of the browser.
+- A user who works in **several branches**.
+- Managers managing the staff of their own branch.
+- Automatic logout after inactivity (open question in [pin-login](pin-login.md)).
+
+## Open questions (for the client)
+1. Can a **Gerente** create users or reset PINs for **their own branch**, or only the Admin? Today only the Admin.
+2. Does anyone work in **more than one branch** (a relief cashier)? Today a user belongs to one branch.
+3. Should a PIN avoid easy ones (`0000`, `1234`)?

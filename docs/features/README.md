@@ -12,7 +12,8 @@ One file per business area, written **when the feature is built** (not before). 
 | [Real catalog](real-catalog.md) (service lines, groups step by step, 2026 lists, branch areas) | Built for Tintorería, Planchado, 7PLUS |
 | [Shifts](shifts.md) (open, withdrawals, Corte Z with blind count) | Built (Corte X and deposit wait for the client) |
 | [Payments](payments.md) (advance, settlement, Cobrar page) | Built for cash and card |
-| Garment lifecycle | Planned |
+| [Users and branches admin](user-admin.md) (and the terminal's branch) | Built |
+| Garment lifecycle | On hold: waiting for the client ([questions](../specs/2026-11-27-garment-lifecycle-questions.md)) |
 
 Use this outline for new feature docs:
 

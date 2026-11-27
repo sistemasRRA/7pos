@@ -84,7 +84,8 @@ Core is organized by **business area**, not by type of file. Each area holds its
 ```
 SevenPos.Core/
 ├── Common/        SyncEntity (base class with the sync fields), BusinessTime (Mexico City time)
-├── Organization/  Branch, User, Attendance, AuditLog, PinHasher
+├── Organization/  Branch, User, Attendance, AuditLog, PinHasher, LoginService,
+│                  BranchService, UserService, AdminGuard
 ├── Catalog/       ServiceLine, Category, Product, ModifierGroup, Modifier, ProductModifier,
 │                  PriceList, PriceListItem, PriceCalculator, TaxCalculator,
 │                  PriceListService, CatalogImporter
@@ -109,7 +110,8 @@ SevenPos.UI/
 ├── Guests/    GuestSearch (page /guests), GuestPicker, GuestForm, GuestCard
 ├── Catalog/   BranchCatalog (page /), Prices (page /prices)
 ├── Cash/      CashDrawer (page /cash), CollectPayment (page /pay), PaymentForm, PaymentList, Withdrawals
-├── Login/     PinLogin (page /login), PinPad
+├── Login/     PinLogin (page /login), PinPad, TerminalBranchStore
+├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), PinFields
 ├── Layout/    PosLayout, BlankLayout
 ├── Display.cs how values are shown (money, dates, extras)
 └── _Imports.razor  one @using per area

@@ -18,7 +18,7 @@ Staff log in on the branch terminal by tapping their name and entering a 4-digit
 Limits are constants in `LoginService`: `MaxFailedAttempts = 3`, `LockoutDuration = 5 min`.
 
 ## Edge cases
-- **Terminal branch:** until device registration exists (DISPOSITIVOS in ER rev. 2), the terminal uses the first active branch by name. With several branches, every terminal shows the same branch's users.
+- **Terminal branch:** until device registration exists (DISPOSITIVOS in ER rev. 2), each terminal chooses its branch on the login screen and the browser remembers it ([user admin](user-admin.md), rules 14–16).
 - **Refreshing the browser logs you out.** The session lives in memory for one browser connection (Blazor Server circuit). This is acceptable for a shared terminal.
 - **Prerendering is off** (`App.razor`). With prerendering, Blazor renders each page twice in two different scopes; the first render would see no session and always redirect to `/login`.
 - Two terminals entering wrong PINs for the same user at the same instant could miss one count. This is acceptable for now.
@@ -30,5 +30,5 @@ Limits are constants in `LoginService`: `MaxFailedAttempts = 3`, `LockoutDuratio
 
 ## Open questions
 - **Automatic logout after inactivity** (the brief requires it): how many minutes?
-- Should a manager be able to unlock a user before the 5 minutes are up?
+- An Admin can unlock a user right away ([user admin](user-admin.md)). Should a Gerente be able to as well?
 - PIN length: always 4 digits, or configurable per branch?
