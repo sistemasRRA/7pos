@@ -17,13 +17,13 @@ public class LoginService(IDbContextFactory<PosDbContext> dbFactory, TimeProvide
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// The branch this terminal works for. Temporary rule until device registration
-    /// (DISPOSITIVOS in ER rev. 2) exists: the first active branch by name.
+    /// Active branches, by name. Each terminal picks the one it works for on the login
+    /// screen, which the browser remembers (until device registration, DISPOSITIVOS in ER rev. 2).
     /// </summary>
-    public async Task<Branch?> GetTerminalBranchAsync()
+    public async Task<List<Branch>> GetBranchesAsync()
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        return await db.Branches.Where(b => b.IsActive).OrderBy(b => b.Name).AsNoTracking().FirstOrDefaultAsync();
+        return await db.Branches.Where(b => b.IsActive).OrderBy(b => b.Name).AsNoTracking().ToListAsync();
     }
 
     /// <summary>Active users of a branch, for the "tap your name" screen.</summary>

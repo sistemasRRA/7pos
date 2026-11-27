@@ -4,3 +4,4 @@ h1 { margin: 0; color: #1a75a8; }
 .users { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; width: 100%; }
 .users button { min-height: 3.5rem; font-size: 1.1rem; border: 1px solid #ccd; border-radius: 10px; background: #f4f9fd; cursor: pointer; }
 .link { background: none; border: none; color: #1a75a8; text-decoration: underline; cursor: pointer; }
+.branch { margin: -.4rem 0 .8rem; color: #4a6079; }
