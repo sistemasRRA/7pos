@@ -29,6 +29,8 @@ builder.Services.AddScoped<PriceListService>();
 builder.Services.AddScoped<TicketService>();
 builder.Services.AddScoped<ShiftService>();
 builder.Services.AddScoped<PaymentService>();
+builder.Services.AddScoped<BranchService>();
+builder.Services.AddScoped<UserService>();
 // Who is logged in. Scoped = one per browser connection (Blazor Server circuit).
 builder.Services.AddScoped<PosSession>();
 builder.Services.AddScoped<SevenPos.UI.Login.TerminalBranchStore>();

@@ -20,6 +20,11 @@
             {
                 <NavLink href="prices">Precios</NavLink>
             }
+            @if (Session.CurrentUser?.Role == UserRole.Admin)
+            {
+                <NavLink href="admin/users">Usuarios</NavLink>
+                <NavLink href="admin/branches">Sucursales</NavLink>
+            }
         </nav>
         <span class="user">@Session.CurrentUser!.Name</span>
         <button type="button" @onclick="SignOut">Salir</button>
