@@ -6,13 +6,15 @@ using SevenPos.Core.Tickets;
 
 namespace SevenPos.Core.Tests;
 
-/// <summary>One test per rule in docs/features/receivables.md (the report).</summary>
+/// <summary>One test per rule in docs/features/receivables.md: the report and the Corte Z section.</summary>
 public class ReceivablesServiceTests : IDisposable
 {
     private readonly TestDatabase _database = new();
     // 18:00 UTC = 12:00 in Mexico City.
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 28, 18, 0, 0, TimeSpan.Zero));
     private readonly ReceivablesService _receivables;
+    private readonly ShiftService _shifts;
+    private readonly PaymentService _payments;
 
     private readonly Branch _branch = new() { Name = "Centro", Code = "CEN" };
     private readonly Branch _otherBranch = new() { Name = "Norte", Code = "NTE" };
@@ -25,6 +27,8 @@ public class ReceivablesServiceTests : IDisposable
     public ReceivablesServiceTests()
     {
         _receivables = new ReceivablesService(_database, _clock);
+        _shifts = new ShiftService(_database, _clock);
+        _payments = new PaymentService(_database, _clock);
         _cashier = NewUser("Carla", UserRole.Cashier);
         _manager = NewUser("Gema", UserRole.Manager);
         _admin = NewUser("Alma", UserRole.Admin);
@@ -46,7 +50,7 @@ public class ReceivablesServiceTests : IDisposable
 
     /// <summary>Inserts a ticket directly (its garments do not matter here).</summary>
     private Ticket AddTicket(decimal total, decimal balanceDue, DateTime? createdAtUtc = null, Branch? branch = null,
-        Guest? guest = null, TicketStatus status = TicketStatus.Received)
+        Guest? guest = null, TicketStatus status = TicketStatus.Received, Shift? shift = null)
     {
         using var db = _database.CreateDbContext();
         var folio = db.Tickets.Count() + 1;
@@ -54,7 +58,7 @@ public class ReceivablesServiceTests : IDisposable
         {
             Folio = folio, PublicOrderId = $"ORD{folio:D5}", BranchId = (branch ?? _branch).Id, GuestId = (guest ?? _ana).Id,
             CashierId = _cashier.Id, CreatedAtUtc = createdAtUtc ?? Now, Subtotal = total, Total = total,
-            BalanceDue = balanceDue, Status = status,
+            BalanceDue = balanceDue, Status = status, ShiftId = shift?.Id,
         };
         db.Tickets.Add(ticket);
         db.SaveChanges();
@@ -133,5 +137,81 @@ public class ReceivablesServiceTests : IDisposable
         Assert.Null(await _receivables.GetForBranchAsync(_marketing.Id));
         Assert.Null(await _receivables.GetForBranchAsync(_inactive.Id));
         Assert.Null(await _receivables.GetForBranchAsync(Guid.NewGuid()));
+    }
+
+    // ---------- Corte Z ----------
+
+    private async Task<Shift> OpenShiftAsync() => (await _shifts.OpenAsync(_cashier.Id, 500)).Shift!;
+
+    private async Task<ShiftReceivables> CloseAsync() => (await _shifts.CloseAsync(_cashier.Id, 0)).Summary!.Receivables;
+
+    private Task PayAsync(Ticket ticket, decimal amount) => _payments.PayAsync(_cashier.Id, ticket.Id, amount, PaymentMethod.Cash);
+
+    [Fact]
+    public async Task Corte_ShowsWhatThisShiftsTicketsStillOwe_AndTheBranchsHistoricalTotal()
+    {
+        var older = AddTicket(total: 400, balanceDue: 400, createdAtUtc: Now.AddDays(-10));
+        var shift = await OpenShiftAsync();
+        var partlyPaid = AddTicket(total: 300, balanceDue: 300, shift: shift);
+        await PayAsync(partlyPaid, 100);
+        AddTicket(total: 200, balanceDue: 200, shift: shift, guest: _beto);
+        var paidInFull = AddTicket(total: 50, balanceDue: 50, shift: shift);
+        await PayAsync(paidInFull, 50);
+
+        var receivables = await CloseAsync();
+
+        Assert.Equal(400m, receivables.LeftPending);
+        Assert.Equal(2, receivables.LeftPendingTickets);
+        Assert.Equal(800m, receivables.BranchOutstanding);
+        Assert.Equal(3, receivables.BranchOutstandingTickets);
+    }
+
+    [Fact]
+    public async Task Corte_ShowsWhatWasCollectedFromOlderTickets()
+    {
+        var older = AddTicket(total: 400, balanceDue: 400, createdAtUtc: Now.AddDays(-10));
+        var shift = await OpenShiftAsync();
+        var current = AddTicket(total: 300, balanceDue: 300, shift: shift);
+        await PayAsync(older, 150);
+        await PayAsync(current, 100);
+
+        var receivables = await CloseAsync();
+
+        Assert.Equal(150m, receivables.CollectedFromEarlier);
+        Assert.Equal(450m, receivables.BranchOutstanding);
+    }
+
+    [Fact]
+    public async Task Corte_LeavesOutCancelledTickets_AndOtherBranches()
+    {
+        var shift = await OpenShiftAsync();
+        AddTicket(total: 100, balanceDue: 100, shift: shift, status: TicketStatus.Cancelled);
+        AddTicket(total: 100, balanceDue: 100, branch: _otherBranch);
+
+        var receivables = await CloseAsync();
+
+        Assert.Equal(0m, receivables.LeftPending);
+        Assert.Equal(0m, receivables.BranchOutstanding);
+        Assert.Equal(0, receivables.BranchOutstandingTickets);
+    }
+
+    [Fact]
+    public async Task ClosedCorte_KeepsItsNumbers_WhenTicketsArePaidOrCreatedLater()
+    {
+        var first = await OpenShiftAsync();
+        var ticket = AddTicket(total: 300, balanceDue: 300, shift: first);
+        var atClose = await CloseAsync();
+
+        _clock.Advance(TimeSpan.FromHours(20));
+        var second = await OpenShiftAsync();
+        await PayAsync(ticket, 300);
+        AddTicket(total: 80, balanceDue: 80, shift: second);
+        var secondAtClose = await CloseAsync();
+
+        Assert.Equal(atClose, (await _shifts.GetSummaryAsync(first.Id))!.Receivables);
+        Assert.Equal(300m, atClose.BranchOutstanding);
+        Assert.Equal(300m, secondAtClose.CollectedFromEarlier);
+        Assert.Equal(80m, secondAtClose.LeftPending);
+        Assert.Equal(80m, secondAtClose.BranchOutstanding);
     }
 }
