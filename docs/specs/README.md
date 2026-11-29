@@ -11,5 +11,6 @@ The original requirement documents from the client. They are **inputs, not the s
 | [2026-11-26-modifiers-discounts-price-lists.md](2026-11-26-modifiers-discounts-price-lists.md) | Percentages on the list price, no manual discounts, and Marketing's 2026 price lists |
 | `MKT Lista Precios 2026 A / AA / B / C Simplificada.pdf` | Marketing's price lists (the full A has every service line); transcribed to [price-lists-2026.csv](2026-11-26-price-lists-2026.csv) and [modifiers-2026.csv](2026-11-26-modifiers-2026.csv) |
 | [2026-11-26-modifier-groups-and-full-list-a.md](2026-11-26-modifier-groups-and-full-list-a.md) | Modifier groups (order, one option per group, assigned per product) and the full list A |
+| [2026-11-27-garment-lifecycle-questions.md](2026-11-27-garment-lifecycle-questions.md) | Questions on the garment status history, in Spanish, ready to send (not answered yet) |
 
 When the client sends a new version, add it here with a date or revision number. Do not overwrite the old one, because decisions refer to specific versions.

@@ -2,6 +2,7 @@ using System.Globalization;
 using SevenPos.Core.Cash;
 using SevenPos.Core.Catalog;
 using SevenPos.Core.Common;
+using SevenPos.Core.Organization;
 using SevenPos.Core.Tickets;
 
 namespace SevenPos.UI;
@@ -63,5 +64,14 @@ public static class Display
         TicketStatus.Delivered => "Entregado",
         TicketStatus.Cancelled => "Cancelado",
         _ => status.ToString(),
+    };
+
+    public static string Role(UserRole role) => role switch
+    {
+        UserRole.Cashier => "Cajero",
+        UserRole.Manager => "Gerente",
+        UserRole.Admin => "Administrador",
+        UserRole.Marketing => "Mercadotecnia",
+        _ => role.ToString(),
     };
 }

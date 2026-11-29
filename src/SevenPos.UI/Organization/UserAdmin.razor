@@ -1,0 +1,251 @@
+@page "/admin/users"
+@layout PosLayout
+@inject UserService UserService
+@inject BranchService BranchService
+@inject PosSession Session
+@inject TimeProvider Clock
+
+@* Admin: staff accounts. Create, edit, new PIN, unlock, deactivate. Rules: docs/features/user-admin.md. *@
+
+<PageTitle>Usuarios · 7Pos</PageTitle>
+
+<h1>Usuarios</h1>
+
+@if (Session.CurrentUser?.Role != UserRole.Admin)
+{
+    <p class="notice">Solo un administrador puede ver esta pantalla.</p>
+}
+else if (_users is null || _branches is null)
+{
+    <p>Cargando…</p>
+}
+else
+{
+    @if (_message is not null) { <p class="success" role="status">@_message</p> }
+    @if (_error is { } error) { <p class="error" role="alert">@ErrorMessage(error)</p> }
+
+    <div class="filters">
+        <label>Sucursal
+            <select @bind="_branchFilter">
+                <option value="">Todas</option>
+                @foreach (var branch in _branches)
+                {
+                    <option value="@branch.Id">@branch.Name</option>
+                }
+            </select>
+        </label>
+        <label class="check"><input type="checkbox" @bind="_showInactive" /> Mostrar inactivos</label>
+    </div>
+
+    <table class="list">
+        <thead><tr><th>Nombre</th><th>Rol</th><th>Sucursal</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var user in Visible())
+            {
+                <tr class="@(user.IsActive ? "" : "inactive")">
+                    <td>@user.Name @if (user.Id == Session.CurrentUser.Id) { <span class="you">(tú)</span> }</td>
+                    <td>@Display.Role(user.Role)</td>
+                    <td>@user.Branch!.Name</td>
+                    <td>@Status(user)</td>
+                    <td class="actions">
+                        <button type="button" class="link" @onclick="() => StartEdit(user)">Editar</button>
+                        @if (user.IsActive)
+                        {
+                            <button type="button" class="link" @onclick="() => StartPin(user)">Nuevo PIN</button>
+                            @if (IsLocked(user))
+                            {
+                                <button type="button" class="link" @onclick="() => UnlockAsync(user)">Desbloquear</button>
+                            }
+                            @if (user.Id != Session.CurrentUser.Id)
+                            {
+                                <button type="button" class="link" @onclick="() => SetActiveAsync(user, false)">Desactivar</button>
+                            }
+                        }
+                        else
+                        {
+                            <button type="button" class="link" @onclick="() => SetActiveAsync(user, true)">Reactivar</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @if (_pinFor is not null)
+    {
+        <form class="panel" @onsubmit="SavePinAsync">
+            <h2>Nuevo PIN para @_pinFor.Name</h2>
+            <p class="hint">Úsalo cuando alguien olvidó su PIN. También lo desbloquea.</p>
+            <PinFields @bind-Pin="_pin" @bind-Confirm="_pinConfirm" />
+            <div class="choices">
+                <button type="button" class="secondary" @onclick="ClosePanels">Cancelar</button>
+                <button type="submit" class="primary" disabled="@(_saving || !PinsMatch)">Guardar PIN</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <form class="panel" @onsubmit="SaveAsync">
+            <h2>@(_editing is null ? "Nuevo usuario" : $"Editar {_editing.Name}")</h2>
+            <label>Nombre (así aparece en la pantalla de entrada)
+                <input @bind="_name" maxlength="60" required />
+            </label>
+            <label>Rol
+                <select @bind="_role" disabled="@(_editing?.Id == Session.CurrentUser.Id)">
+                    @foreach (var role in Enum.GetValues<UserRole>())
+                    {
+                        <option value="@role">@Display.Role(role)</option>
+                    }
+                </select>
+            </label>
+            @if (_editing?.Id == Session.CurrentUser.Id)
+            {
+                <p class="hint">No puedes cambiar tu propio rol.</p>
+            }
+            <label>Sucursal
+                <select @bind="_branchId">
+                    @foreach (var branch in _branches.Where(b => b.IsActive))
+                    {
+                        <option value="@branch.Id">@branch.Name</option>
+                    }
+                </select>
+            </label>
+            @if (_editing is null)
+            {
+                <PinFields @bind-Pin="_pin" @bind-Confirm="_pinConfirm" />
+            }
+            <div class="choices">
+                @if (_editing is not null)
+                {
+                    <button type="button" class="secondary" @onclick="ClosePanels">Cancelar</button>
+                }
+                <button type="submit" class="primary" disabled="@(_saving || (_editing is null && !PinsMatch))">
+                    @(_editing is null ? "Crear usuario" : "Guardar")
+                </button>
+            </div>
+        </form>
+    }
+}
+
+@code {
+    private List<User>? _users;
+    private List<Branch>? _branches;
+    private string _branchFilter = "";
+    private bool _showInactive;
+
+    /// <summary>Null = the form creates a new user.</summary>
+    private User? _editing;
+    private User? _pinFor;
+    private string _name = "";
+    private UserRole _role = UserRole.Cashier;
+    private Guid _branchId;
+    private string _pin = "";
+    private string _pinConfirm = "";
+
+    private bool _saving;
+    private string? _message;
+    private UserError? _error;
+
+    private Guid AdminId => Session.CurrentUser!.Id;
+    private bool PinsMatch => UserService.IsValidPin(_pin) && _pin == _pinConfirm;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.CurrentUser?.Role != UserRole.Admin) return;
+        _branches = (await BranchService.GetAllAsync()).Select(b => b.Branch).ToList();
+        _branchId = Session.CurrentUser.BranchId;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => _users = await UserService.GetAllAsync();
+
+    private IEnumerable<User> Visible() => _users!
+        .Where(u => _showInactive || u.IsActive)
+        .Where(u => _branchFilter == "" || u.BranchId.ToString() == _branchFilter);
+
+    private bool IsLocked(User user) => user.LockedUntilUtc > Clock.GetUtcNow().UtcDateTime;
+
+    private string Status(User user) =>
+        !user.IsActive ? "Inactivo"
+        : IsLocked(user) ? $"Bloqueado hasta {BusinessTime.ToLocal(user.LockedUntilUtc!.Value):HH:mm}"
+        : "Activo";
+
+    private void StartEdit(User user)
+    {
+        ClosePanels();
+        _editing = user;
+        _name = user.Name;
+        _role = user.Role;
+        _branchId = user.BranchId;
+    }
+
+    private void StartPin(User user)
+    {
+        ClosePanels();
+        _pinFor = user;
+    }
+
+    private void ClosePanels()
+    {
+        _editing = null;
+        _pinFor = null;
+        _name = "";
+        _role = UserRole.Cashier;
+        _branchId = Session.CurrentUser!.BranchId;
+        _pin = "";
+        _pinConfirm = "";
+        _message = null;
+        _error = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        var input = new UserInput(_name, _role, _branchId);
+        var name = _name.Trim();
+        if (_editing is null)
+            await RunAsync(async () => (await UserService.CreateAsync(AdminId, input, _pin)).Error,
+                $"{name} ya puede entrar con su PIN.");
+        else
+            await RunAsync(() => UserService.UpdateAsync(AdminId, _editing.Id, input), "Cambios guardados.");
+    }
+
+    private async Task SavePinAsync()
+    {
+        var name = _pinFor!.Name;
+        await RunAsync(() => UserService.ResetPinAsync(AdminId, _pinFor.Id, _pin), $"{name} tiene un PIN nuevo.");
+    }
+
+    private Task UnlockAsync(User user) =>
+        RunAsync(() => UserService.UnlockAsync(AdminId, user.Id), $"{user.Name} puede volver a intentar.");
+
+    private Task SetActiveAsync(User user, bool active) =>
+        RunAsync(() => UserService.SetActiveAsync(AdminId, user.Id, active),
+            active ? $"{user.Name} está activo otra vez." : $"{user.Name} ya no puede entrar.");
+
+    private async Task RunAsync(Func<Task<UserError?>> action, string success)
+    {
+        _saving = true;
+        _message = null;
+        _error = await action();
+        if (_error is null)
+        {
+            ClosePanels();
+            _message = success;
+        }
+        await LoadAsync();
+        _saving = false;
+    }
+
+    private static string ErrorMessage(UserError error) => error switch
+    {
+        UserError.NotAllowed => "Solo un administrador puede hacer esto.",
+        UserError.UserNotFound => "Ese usuario ya no existe.",
+        UserError.BranchNotFound => "La sucursal no está activa. Elige otra o reactívala.",
+        UserError.InvalidName => "Escribe un nombre de 2 a 60 caracteres.",
+        UserError.InvalidPin => $"El PIN debe tener {UserService.PinLength} números.",
+        UserError.DuplicateName => "Ya hay un usuario activo con ese nombre en esa sucursal. Usa también el apellido.",
+        UserError.CannotChangeOwnRole => "No puedes cambiar tu propio rol.",
+        UserError.CannotDeactivateSelf => "No puedes desactivarte a ti mismo.",
+        _ => "No se pudo guardar.",
+    };
+}

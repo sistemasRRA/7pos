@@ -1,0 +1,25 @@
+@* A new PIN typed twice. The digits are hidden; the page enables saving when both match. *@
+
+<label>PIN (@UserService.PinLength números)
+    <input type="password" inputmode="numeric" autocomplete="new-password" maxlength="@UserService.PinLength"
+           value="@Pin" @oninput="e => PinChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty)" />
+</label>
+<label>Repite el PIN
+    <input type="password" inputmode="numeric" autocomplete="new-password" maxlength="@UserService.PinLength"
+           value="@Confirm" @oninput="e => ConfirmChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty)" />
+</label>
+@if (Pin.Length > 0 && !UserService.IsValidPin(Pin))
+{
+    <p class="problem">El PIN debe tener @UserService.PinLength números.</p>
+}
+else if (Confirm.Length == UserService.PinLength && Confirm != Pin)
+{
+    <p class="problem">Los PIN no coinciden.</p>
+}
+
+@code {
+    [Parameter] public string Pin { get; set; } = "";
+    [Parameter] public EventCallback<string> PinChanged { get; set; }
+    [Parameter] public string Confirm { get; set; } = "";
+    [Parameter] public EventCallback<string> ConfirmChanged { get; set; }
+}

@@ -130,7 +130,7 @@ public class LoginServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task TerminalBranch_IsTheFirstActiveBranchByName()
+    public async Task Branches_AreTheActiveOnes_ByName()
     {
         await using (var db = _database.CreateDbContext())
         {
@@ -140,9 +140,9 @@ public class LoginServiceTests : IDisposable
             await db.SaveChangesAsync();
         }
 
-        var branch = await _login.GetTerminalBranchAsync();
+        var branches = await _login.GetBranchesAsync();
 
-        Assert.Equal("Sucursal Prueba", branch!.Name);
+        Assert.Equal(["Sucursal Prueba", "Zzz"], branches.Select(b => b.Name));
     }
 
     [Fact]

@@ -1,14 +1,42 @@
 @page "/login"
 @layout BlankLayout
 @inject LoginService LoginService
+@inject TerminalBranchStore TerminalBranch
 @inject PosSession Session
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
 
 <div class="login">
     <h1>7Pos</h1>
+    @if (_branch is not null && _selected is null)
+    {
+        <p class="branch">@_branch.Name
+            @if (_branches!.Count > 1)
+            {
+                <button type="button" class="link" @onclick="ChangeBranch">Cambiar sucursal</button>
+            }
+        </p>
+    }
 
-    @if (_users is null)
+    @if (_branches is null)
+    {
+        <p>Cargando…</p>
+    }
+    else if (_branches.Count == 0)
+    {
+        <p class="hint">No hay sucursales activas.</p>
+    }
+    else if (_branch is null)
+    {
+        <p class="hint">¿En qué sucursal está esta caja?</p>
+        <div class="users">
+            @foreach (var branch in _branches)
+            {
+                <button type="button" @onclick="() => ChooseBranchAsync(branch)">@branch.Name</button>
+            }
+        </div>
+    }
+    else if (_users is null)
     {
         <p>Cargando…</p>
     }
@@ -35,6 +63,8 @@
 </div>
 
 @code {
+    private List<Branch>? _branches;
+    private Branch? _branch;
     private List<User>? _users;
     private User? _selected;
     private string? _message;
@@ -47,8 +77,29 @@
             Navigation.NavigateTo("/");
             return;
         }
-        var branch = await LoginService.GetTerminalBranchAsync();
-        _users = branch is null ? [] : await LoginService.GetUsersAsync(branch.Id);
+        _branches = await LoginService.GetBranchesAsync();
+        // The branch this terminal remembers; with only one branch there is nothing to ask.
+        var remembered = await TerminalBranch.GetAsync();
+        var branch = _branches.FirstOrDefault(b => b.Id == remembered) ?? (_branches.Count == 1 ? _branches[0] : null);
+        if (branch is not null) await ShowUsersAsync(branch);
+    }
+
+    private async Task ChooseBranchAsync(Branch branch)
+    {
+        await TerminalBranch.SetAsync(branch.Id);
+        await ShowUsersAsync(branch);
+    }
+
+    private async Task ShowUsersAsync(Branch branch)
+    {
+        _branch = branch;
+        _users = await LoginService.GetUsersAsync(branch.Id);
+    }
+
+    private void ChangeBranch()
+    {
+        _branch = null;
+        _users = null;
     }
 
     private void Select(User? user)

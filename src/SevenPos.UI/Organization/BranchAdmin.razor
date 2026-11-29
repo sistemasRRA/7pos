@@ -1,0 +1,148 @@
+@page "/admin/branches"
+@layout PosLayout
+@inject BranchService BranchService
+@inject PosSession Session
+
+@* Admin: create, edit and deactivate branches. Price lists are assigned by Marketing (Precios → Sucursales).
+   Rules: docs/features/user-admin.md. *@
+
+<PageTitle>Sucursales · 7Pos</PageTitle>
+
+<h1>Sucursales</h1>
+
+@if (Session.CurrentUser?.Role != UserRole.Admin)
+{
+    <p class="notice">Solo un administrador puede ver esta pantalla.</p>
+}
+else if (_branches is null)
+{
+    <p>Cargando…</p>
+}
+else
+{
+    @if (_message is not null) { <p class="success" role="status">@_message</p> }
+    @if (_error is { } error) { <p class="error" role="alert">@ErrorMessage(error)</p> }
+
+    <table class="list">
+        <thead><tr><th>Sucursal</th><th>Código</th><th>Lista de precios</th><th>Usuarios activos</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var row in _branches)
+            {
+                <tr class="@(row.Branch.IsActive ? "" : "inactive")">
+                    <td>@row.Branch.Name</td>
+                    <td class="code">@row.Branch.Code</td>
+                    <td>@(row.PriceListName ?? "Sin lista (la asigna Mercadotecnia)")</td>
+                    <td>@row.ActiveUsers</td>
+                    <td>@(row.Branch.IsActive ? "Activa" : "Inactiva")</td>
+                    <td class="actions">
+                        <button type="button" class="link" @onclick="() => StartEdit(row.Branch)">Editar</button>
+                        <button type="button" class="link" @onclick="() => SetActiveAsync(row.Branch, !row.Branch.IsActive)">
+                            @(row.Branch.IsActive ? "Desactivar" : "Reactivar")
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @if (_editing is not null)
+    {
+        <form class="panel" @onsubmit="SaveEditAsync">
+            <h2>Editar @_editing.Name</h2>
+            <p class="hint">Código <strong class="code">@_editing.Code</strong>: no se puede cambiar porque va impreso en las etiquetas.</p>
+            <label>Nombre <input @bind="_name" maxlength="60" required /></label>
+            <label>Correos para alertas y cortes (hasta @BranchService.MaxAlertEmails, separados por coma)
+                <input @bind="_emails" placeholder="gerente@7clean.mx, dueno@7clean.mx" />
+            </label>
+            <div class="choices">
+                <button type="button" class="secondary" @onclick="() => _editing = null">Cancelar</button>
+                <button type="submit" class="primary" disabled="@_saving">Guardar</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <form class="panel" @onsubmit="CreateAsync">
+            <h2>Nueva sucursal</h2>
+            <label>Nombre <input @bind="_name" maxlength="60" placeholder="Ej. Sucursal Norte" required /></label>
+            <label>Código (2 a 10 letras o números; va impreso en las etiquetas y no se puede cambiar)
+                <input @bind="_code" maxlength="10" placeholder="Ej. NTE" class="code" required />
+            </label>
+            <p class="hint">La sucursal empieza sin lista de precios: Mercadotecnia se la asigna en Precios → Sucursales.</p>
+            <button type="submit" class="primary" disabled="@_saving">Crear sucursal</button>
+        </form>
+    }
+}
+
+@code {
+    private List<BranchOverview>? _branches;
+    private Branch? _editing;
+    private string _name = "";
+    private string _code = "";
+    private string? _emails;
+    private bool _saving;
+    private string? _message;
+    private BranchError? _error;
+
+    private Guid AdminId => Session.CurrentUser!.Id;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.CurrentUser?.Role == UserRole.Admin) await LoadAsync();
+    }
+
+    private async Task LoadAsync() => _branches = await BranchService.GetAllAsync();
+
+    private void StartEdit(Branch branch)
+    {
+        _editing = branch;
+        _name = branch.Name;
+        _emails = branch.AlertEmails?.Replace(",", ", ");
+        _message = null;
+        _error = null;
+    }
+
+    private async Task CreateAsync()
+    {
+        var name = _name.Trim();
+        await RunAsync(async () => (await BranchService.CreateAsync(AdminId, _name, _code)).Error,
+            $"Sucursal {name} creada. Pide a Mercadotecnia que le asigne su lista de precios.",
+            () => { _name = ""; _code = ""; });
+    }
+
+    private async Task SaveEditAsync() =>
+        await RunAsync(() => BranchService.UpdateAsync(AdminId, _editing!.Id, _name, _emails),
+            "Cambios guardados.", () => { _editing = null; _name = ""; _emails = null; });
+
+    private async Task SetActiveAsync(Branch branch, bool active) =>
+        await RunAsync(() => BranchService.SetActiveAsync(AdminId, branch.Id, active),
+            active ? $"{branch.Name} está activa otra vez." : $"{branch.Name} quedó desactivada.", () => { });
+
+    private async Task RunAsync(Func<Task<BranchError?>> action, string success, Action onSuccess)
+    {
+        _saving = true;
+        _message = null;
+        _error = await action();
+        if (_error is null)
+        {
+            _message = success;
+            onSuccess();
+        }
+        await LoadAsync();
+        _saving = false;
+    }
+
+    private static string ErrorMessage(BranchError error) => error switch
+    {
+        BranchError.NotAllowed => "Solo un administrador puede hacer esto.",
+        BranchError.BranchNotFound => "Esa sucursal ya no existe.",
+        BranchError.InvalidName => "Escribe un nombre de 2 a 60 caracteres.",
+        BranchError.InvalidCode => "El código debe tener de 2 a 10 letras (sin acentos), números o guiones.",
+        BranchError.DuplicateName => "Ya hay una sucursal con ese nombre.",
+        BranchError.DuplicateCode => "Ya hay una sucursal con ese código.",
+        BranchError.InvalidAlertEmails => $"Revisa los correos: hasta {BranchService.MaxAlertEmails}, separados por coma.",
+        BranchError.HasActiveUsers => "La sucursal tiene usuarios activos. Desactívalos o cámbialos de sucursal primero.",
+        BranchError.HasOpenShift => "La sucursal tiene la caja abierta. Ciérrala primero.",
+        _ => "No se pudo guardar.",
+    };
+}
