@@ -44,15 +44,18 @@ The customer can pay **part or all** of a ticket when it is created (an **advanc
 - Screens: [`CollectPayment.razor`](../../src/SevenPos.UI/Cash/CollectPayment.razor) (`/pay`, "Cobrar"), [`PaymentForm`](../../src/SevenPos.UI/Cash/PaymentForm.razor), [`PaymentList`](../../src/SevenPos.UI/Cash/PaymentList.razor), [`TicketWizard.razor`](../../src/SevenPos.UI/Tickets/TicketWizard.razor), [`TicketDetails`](../../src/SevenPos.UI/Tickets/TicketDetails.razor)
 
 ## Not built yet
-- **Delivery (pickup):** marking garments as delivered, and whether a ticket must be fully paid first (garment lifecycle, roadmap step 8).
+- **Delivery (pickup):** marking garments as delivered (garment lifecycle, roadmap step 8). It must refuse a ticket that still owes money.
 - Refunds and cancelling a payment (and who authorizes them).
 - Card details (terminal, last 4 digits, authorization number).
 - Wallet and payment links (Phase 3); discounts from promotions (1b).
 - Printing the ticket with its payments.
 
 ## Open questions (for the client)
-1. Is there a **minimum advance** (for example 50%), or can a ticket leave with $0 paid? Today any amount is allowed.
-2. Must the ticket be **paid in full before delivery**?
+Answered on 2026-11-28 ([answers](../specs/2026-11-28-advance-and-receivables.md)):
+- **Minimum advance:** none. The advance is **recommended, not required**, and $0 is still allowed.
+- **Paid in full before delivery:** yes. Nothing is delivered while the ticket owes money (enforced when delivery is built).
+
+Still open:
 3. Is a payment made after drop-off but **before pickup** a "cobro anticipado" or a "liquidación"? Today: advance only at creation, settlement afterwards.
 4. For card: do we record the terminal's **authorization number** or the last 4 digits?
 5. Can a ticket be **paid in another branch** (franchise clearing is Phase 3)? Today: only in its own branch.
