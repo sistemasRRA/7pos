@@ -1,0 +1,73 @@
+@page "/receivables"
+@layout PosLayout
+@inject ReceivablesService ReceivablesService
+@inject PosSession Session
+@inject NavigationManager Navigation
+
+@* Cuentas por cobrar: the branch's tickets that still owe money, oldest first. Tapping one opens it in Cobrar.
+   Rules: docs/features/receivables.md. *@
+
+<PageTitle>Por cobrar · 7Pos</PageTitle>
+
+<h1>Cuentas por cobrar</h1>
+
+@if (Session.CurrentUser?.Role == UserRole.Marketing)
+{
+    <p class="notice">Mercadotecnia no maneja la caja. Entra con un usuario de sucursal.</p>
+}
+else if (_report is null)
+{
+    <p>Cargando…</p>
+}
+else if (_report.Lines.Count == 0)
+{
+    <p class="success" role="status">No hay saldos pendientes: todos los tickets de la sucursal están pagados.</p>
+}
+else
+{
+    <p class="summary">
+        <span class="amount">@Display.Money(_report.Total)</span>
+        pendientes en @_report.Lines.Count @(_report.Lines.Count == 1 ? "ticket" : "tickets")
+    </p>
+    <p class="hint">Ninguna prenda se entrega hasta que el ticket esté pagado por completo. Toca un ticket para cobrarlo.</p>
+
+    <table class="list">
+        <thead>
+            <tr>
+                <th>Folio</th><th>Orden</th><th>Cliente</th><th>Teléfono</th><th>Fecha</th><th class="money">Días</th>
+                <th class="money">Total</th><th class="money">Pagado</th><th class="money">Saldo</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var line in _report.Lines)
+            {
+                <tr class="clickable" @onclick="() => Open(line.TicketId)">
+                    <td>@line.Folio.ToString("D6")</td>
+                    <td class="code">@line.PublicOrderId</td>
+                    <td>@line.GuestName</td>
+                    <td>@line.GuestPhone</td>
+                    <td>@Display.DateTime(line.CreatedAtUtc)</td>
+                    <td class="money">@line.DaysOwed</td>
+                    <td class="money">@Display.Money(line.Total)</td>
+                    <td class="money">@Display.Money(line.Paid)</td>
+                    <td class="money owed">@Display.Money(line.BalanceDue)</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr><th colspan="8">Total pendiente</th><td class="money owed">@Display.Money(_report.Total)</td></tr>
+        </tfoot>
+    </table>
+}
+
+@code {
+    private ReceivablesReport? _report;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.CurrentUser is { } user && user.Role != UserRole.Marketing)
+            _report = await ReceivablesService.GetForBranchAsync(user.Id);
+    }
+
+    private void Open(Guid ticketId) => Navigation.NavigateTo($"pay?ticket={ticketId}");
+}

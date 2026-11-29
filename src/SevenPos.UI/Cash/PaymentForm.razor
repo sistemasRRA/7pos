@@ -25,6 +25,11 @@
         }
     </div>
 
+    @if (AllowNoPayment && _method is null)
+    {
+        <p class="notice">El cliente no deja anticipo: quedará a deber @Display.Money(Balance). Lo ideal es cobrar al menos una parte ahora.</p>
+    }
+
     @if (_method is not null)
     {
         <div class="fields">
