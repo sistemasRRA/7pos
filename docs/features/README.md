@@ -13,6 +13,7 @@ One file per business area, written **when the feature is built** (not before). 
 | [Shifts](shifts.md) (open, withdrawals, Corte Z with blind count) | Built (Corte X and deposit wait for the client) |
 | [Payments](payments.md) (advance, settlement, Cobrar page) | Built for cash and card |
 | [Users and branches admin](user-admin.md) (and the terminal's branch) | Built |
+| [Accounts receivable](receivables.md) (Por cobrar, receivables in the Corte Z) | Built (cancellation with double approval on hold) |
 | Garment lifecycle | On hold: waiting for the client ([questions](../specs/2026-11-27-garment-lifecycle-questions.md)) |
 
 Use this outline for new feature docs:

@@ -91,7 +91,7 @@ SevenPos.Core/
 │                  PriceListService, CatalogImporter
 ├── Guests/        Guest, GuestAddress, PhoneNumber, GuestService
 ├── Tickets/       Ticket, Garment, GarmentModifier, TicketService
-├── Cash/          Shift, Payment, CashWithdrawal, ShiftService, PaymentService
+├── Cash/          Shift, Payment, CashWithdrawal, ShiftService, PaymentService, ReceivablesService
 ├── Data/          PosDbContext, PosDatabase, SeedData, Migrations
 └── GlobalUsings.cs  imports every area's namespace once for the whole project
 ```
@@ -109,7 +109,7 @@ SevenPos.UI/
 ├── Tickets/   TicketWizard (page /tickets/new), TicketDetails, GarmentCapture, ProductPicker, LineList, Totals, TicketLine
 ├── Guests/    GuestSearch (page /guests), GuestPicker, GuestForm, GuestCard
 ├── Catalog/   BranchCatalog (page /), Prices (page /prices)
-├── Cash/      CashDrawer (page /cash), CollectPayment (page /pay), PaymentForm, PaymentList, Withdrawals
+├── Cash/      CashDrawer (page /cash), CollectPayment (page /pay), Receivables (page /receivables), PaymentForm, PaymentList, Withdrawals
 ├── Login/     PinLogin (page /login), PinPad, TerminalBranchStore
 ├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), PinFields
 ├── Layout/    PosLayout, BlankLayout

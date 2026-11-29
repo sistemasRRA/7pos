@@ -25,6 +25,7 @@ Phase 1 as specified is large for one developer, so it is split:
 7. ✅ Payments: advance when the ticket is created and settlement later, by cash or card, on the open shift ([feature doc](features/payments.md)). The advance is only recommended, and nothing is delivered until paid ([answers](specs/2026-11-28-advance-and-receivables.md)).
 8. ⏸ Garment lifecycle with status history: **on hold, waiting for the client's explanation** ([questions to send](specs/2026-11-27-garment-lifecycle-questions.md))
 9. ✅ Users and branches admin, and each terminal chooses its branch ([feature doc](features/user-admin.md)). Built while step 8 waits.
+10. ✅ Accounts receivable: Por cobrar page and receivables in the Corte Z ([feature doc](features/receivables.md)). Cancellation with double approval is ⏸ on hold ([answers](specs/2026-11-28-advance-and-receivables.md)).
 
 **1b · Promotions and coupons:** campaigns, rule-based promotions, coupons, ticket discounts.
 

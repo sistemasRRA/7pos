@@ -14,7 +14,7 @@ The customer can pay **part or all** of a ticket when it is created (an **advanc
 6. Each payment is audited as `PAYMENT_RECEIVED` (ticket, folio, amount, method, type, balance after).
 
 **When the ticket is created: advance** (`TicketService.CreateAsync`, `NewTicket.Advance`)
-7. Optional: any amount up to the ticket's **total** (paying everything is allowed). Without an advance the customer owes the whole total and no shift is needed.
+7. Optional: any amount up to the ticket's **total** (paying everything is allowed). Without an advance the customer owes the whole total and no shift is needed. The client wants an advance **recommended, not required**: on "Sin pago ahora" the wizard reminds the cashier ([receivables](receivables.md)).
 8. The ticket, its advance and the shift lock are **one transaction**: if the advance is refused (no open shift, above the total…), nothing is saved.
 9. Its type is `Advance`.
 
