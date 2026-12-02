@@ -54,7 +54,9 @@ The client documents are in Spanish; the code is in English. Use this table to t
 | Cobro incremental / modelo Starbucks | Base price + upsell modifiers, asked one by one | `PriceCalculator` |
 | Smart Loyalty | Points program | planned (Phase 1c) |
 | BOH (back-of-house) | Production area: washing, ironing, assembly | |
-| CxC / Rezagos | Receivables: ready tickets not picked up | |
+| CxC / Cuentas por cobrar | Tickets that still owe money (not cancelled). Shown in Por cobrar and in the Corte Z | `ReceivablesService`, `ShiftSummary.Receivables` |
+| Rezagos | Ready garments that were not picked up | |
+| Administración | Planned role (accounting) that approves ticket cancellations; on hold | |
 | Franquiciatario | Franchise owner | |
 | PROFECO | Mexican consumer protection agency; published promotion text is binding | |
 | LFPDPPP | Mexican personal data protection law; requires consent for marketing | |

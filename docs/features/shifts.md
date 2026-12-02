@@ -25,7 +25,7 @@ Source: ER rev. 2 (`Cajas_Turnos`, `Salidas de efectivo`) and the [client answer
 7. **Expected cash = opening cash + cash payments − withdrawals**, always computed from the rows, never stored as a running total ([ADR 0007](../decisions/0007-store-facts-derive-totals.md)).
 8. The cashier types the **counted cash first**. While the shift is open the Caja page never shows the expected cash, so the count stays blind.
 9. The close stores the count (`BlindCashCount`), the difference (`CashDifference` = counted − expected; negative = short), who closed it and when. After closing, a new shift can be opened.
-10. The close report shows: opening cash, cash payments, withdrawals, expected cash, counted cash, the difference, payments per method and the list of withdrawals.
+10. The close report shows: opening cash, cash payments, withdrawals, expected cash, counted cash, the difference, payments per method, the list of withdrawals and the [accounts receivable](receivables.md#rules).
 
 **Audit**
 11. `SHIFT_OPENED` (opening cash), `CASH_WITHDRAWN` (amount, reason) and `SHIFT_CLOSED` (expected, counted, difference).

@@ -5,7 +5,8 @@
 @inject ShiftService ShiftService
 @inject PosSession Session
 
-@* Cobrar: find a ticket and pay part or all of its balance (usually at pickup). Rules: docs/features/payments.md. *@
+@* Cobrar: find a ticket and pay part or all of its balance (usually at pickup). Rules: docs/features/payments.md.
+   /pay?ticket={id} opens that ticket directly (from Cuentas por cobrar). *@
 
 <PageTitle>Cobrar · 7Pos</PageTitle>
 
@@ -82,6 +83,9 @@ else
 }
 
 @code {
+    /// <summary>Opens this ticket directly (Cuentas por cobrar links here). Only tickets of the user's branch.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = "ticket")] public Guid? TicketId { get; set; }
+
     private string _query = "";
     private string _lastQuery = "";
     private bool _searching;
@@ -93,6 +97,13 @@ else
     private PaymentError? _error;
     private decimal? _paid;
     private decimal? _change;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (TicketId is not { } ticketId || Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
+        await OpenAsync(ticketId);
+        if (_ticket?.BranchId != user.BranchId) _ticket = null;
+    }
 
     private async Task SearchAsync()
     {

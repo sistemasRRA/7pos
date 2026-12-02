@@ -1,0 +1,15 @@
+.hint { color: #667; }
+.notice { padding: .8rem 1rem; border-radius: 8px; background: #fff4e5; color: #7a4a00; }
+.success { padding: .6rem .8rem; border-radius: 8px; background: #e7f5e1; color: #2f5a12; }
+
+.summary { font-size: 1.1rem; margin: .5rem 0; }
+.summary .amount { font-size: 1.6rem; font-weight: bold; color: #8a1c1c; margin-right: .3rem; }
+
+.list { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+.list th, .list td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid #eef; }
+.list tfoot th, .list tfoot td { font-weight: bold; border-top: 2px solid #ccd; border-bottom: 0; }
+.clickable { cursor: pointer; }
+.clickable:hover { background: #f3f8fb; }
+.money { text-align: right; font-variant-numeric: tabular-nums; }
+.owed { color: #8a1c1c; font-weight: bold; }
+.code { font-family: ui-monospace, monospace; }

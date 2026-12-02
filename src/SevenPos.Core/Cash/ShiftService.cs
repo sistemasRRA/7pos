@@ -22,6 +22,7 @@ public record WithdrawalLine(decimal Amount, string Reason, string TakenBy, Date
 /// <summary>
 /// The numbers of a shift, always computed from its rows (ADR 0007).
 /// ExpectedCash = opening cash + cash payments − withdrawals.
+/// Receivables are computed as of the close (or now while the shift is open).
 /// </summary>
 public record ShiftSummary(
     Shift Shift,
@@ -31,7 +32,8 @@ public record ShiftSummary(
     IReadOnlyDictionary<PaymentMethod, decimal> PaymentsByMethod,
     decimal CashPayments,
     decimal WithdrawalsTotal,
-    decimal ExpectedCash);
+    decimal ExpectedCash,
+    ShiftReceivables Receivables);
 
 public record ShiftCloseResult(ShiftSummary? Summary, ShiftError? Error)
 {
@@ -157,6 +159,7 @@ public class ShiftService(IDbContextFactory<PosDbContext> dbFactory, TimeProvide
 
         var cash = byMethod.GetValueOrDefault(PaymentMethod.Cash);
         var withdrawn = withdrawals.Sum(w => w.Amount);
+        var receivables = await ReceivablesService.ForShiftAsync(db, shift, shift.ClosedAtUtc ?? clock.GetUtcNow().UtcDateTime);
         return new ShiftSummary(
             shift,
             names[shift.UserId],
@@ -165,7 +168,8 @@ public class ShiftService(IDbContextFactory<PosDbContext> dbFactory, TimeProvide
             byMethod,
             cash,
             withdrawn,
-            shift.OpeningCash + cash - withdrawn);
+            shift.OpeningCash + cash - withdrawn,
+            receivables);
     }
 
     /// <summary>Branch staff only: Marketing does not run the cash drawer. The role is read from the database.</summary>

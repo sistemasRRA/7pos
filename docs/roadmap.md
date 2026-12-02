@@ -22,9 +22,10 @@ Phase 1 as specified is large for one developer, so it is split:
 5. ✅ Ticket capture wizard, one row per garment ([feature doc](features/ticket-wizard.md))
    ✅ Real catalog: service lines, modifier groups step by step, the 2026 price lists, a list per branch area ([feature doc](features/real-catalog.md)). Sastrería, 7shoes and Lavandería wait for the client.
 6. ✅ Shift open / close (Corte Z), cash withdrawals, blind count ([feature doc](features/shifts.md)). Built before payments so every payment belongs to a shift. Corte X and the deposit wait for the client.
-7. ✅ Payments: advance when the ticket is created and settlement later, by cash or card, on the open shift ([feature doc](features/payments.md)). Minimum advance and payment before delivery wait for the client.
+7. ✅ Payments: advance when the ticket is created and settlement later, by cash or card, on the open shift ([feature doc](features/payments.md)). The advance is only recommended, and nothing is delivered until paid ([answers](specs/2026-11-28-advance-and-receivables.md)).
 8. ⏸ Garment lifecycle with status history: **on hold, waiting for the client's explanation** ([questions to send](specs/2026-11-27-garment-lifecycle-questions.md))
 9. ✅ Users and branches admin, and each terminal chooses its branch ([feature doc](features/user-admin.md)). Built while step 8 waits.
+10. ✅ Accounts receivable: Por cobrar page and receivables in the Corte Z ([feature doc](features/receivables.md)). Cancellation with double approval is ⏸ on hold ([answers](specs/2026-11-28-advance-and-receivables.md)).
 
 **1b · Promotions and coupons:** campaigns, rule-based promotions, coupons, ticket discounts.
 
@@ -52,6 +53,12 @@ Answers received are recorded in [specs](specs/README.md) with the client's orig
 
 ### Answered (2026-11-26, third round) → [answers](specs/2026-11-26-modifier-groups-and-full-list-a.md)
 - **Modifier groups:** asked in step order (1–8), at most one option per group, only the groups assigned to each product.
+
+### Answered (2026-11-28) → [answers](specs/2026-11-28-advance-and-receivables.md)
+- **Advance:** recommended, not required; no minimum.
+- **Delivery:** nothing is handed over until the ticket is fully paid.
+- **Accounts receivable:** tracked in a report and in the Corte Z (this shift and the branch's historical total). A ticket stays receivable until it is cancelled.
+- **Cancellation:** a new Administración role approves cancellations that Operaciones or a facilitador request. ⏸ On hold, with follow-up questions in the answers file.
 
 ### Still open
 On hold, needed for the **real catalog** (details in the [third round](specs/2026-11-26-modifier-groups-and-full-list-a.md#questions-found-in-the-full-list-on-hold)):

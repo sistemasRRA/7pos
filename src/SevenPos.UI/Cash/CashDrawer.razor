@@ -57,6 +57,18 @@ else if (_closed is not null)
 
         <Withdrawals Lines="_closed.Withdrawals" />
 
+        <h2>Cuentas por cobrar</h2>
+        <table class="amounts">
+            <tbody>
+                <tr><th>Pendiente de los tickets de este turno (@_closed.Receivables.LeftPendingTickets)</th>
+                    <td class="money">@Display.Money(_closed.Receivables.LeftPending)</td></tr>
+                <tr><th>Cobrado de tickets anteriores</th><td class="money">@Display.Money(_closed.Receivables.CollectedFromEarlier)</td></tr>
+                <tr class="total"><th>Total pendiente de la sucursal (@_closed.Receivables.BranchOutstandingTickets)</th>
+                    <td class="money">@Display.Money(_closed.Receivables.BranchOutstanding)</td></tr>
+            </tbody>
+        </table>
+        <p class="hint">Al momento del cierre. El detalle está en <a href="receivables">Por cobrar</a>.</p>
+
         <button type="button" class="primary" @onclick="Done">Listo</button>
     </div>
 }
