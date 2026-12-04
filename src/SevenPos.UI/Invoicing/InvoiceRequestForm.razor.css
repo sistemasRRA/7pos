@@ -1,0 +1,20 @@
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin-bottom: 1rem; }
+.cards div { display: flex; flex-direction: column; gap: .3rem; padding: .8rem 1rem; border: 1px solid #dde3ee; border-radius: 10px; }
+.cards span { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: #667; }
+.cards .total { font-size: 1.3rem; color: #2f5a12; }
+.code { font-family: ui-monospace, monospace; text-transform: uppercase; }
+
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1rem; }
+.wide { grid-column: 1 / -1; }
+label { display: flex; flex-direction: column; gap: .3rem; font-weight: bold; }
+input, select { padding: .55rem .7rem; font-size: 1rem; border: 1px solid #ccd; border-radius: 8px; font-weight: normal; min-width: 0; }
+.hint { color: #667; font-weight: normal; font-size: .9rem; margin: .6rem 0; }
+label .hint { margin: 0; }
+.error { padding: .6rem .8rem; border-radius: 8px; background: #fdecec; color: #8a1c1c; }
+
+.choices { display: flex; justify-content: space-between; gap: .6rem; margin-top: 1rem; }
+.primary { background: #1a75a8; color: #fff; border: 0; border-radius: 8px; padding: .7rem 1.2rem; font-size: 1rem; cursor: pointer; }
+.primary:disabled { background: #9bb8cc; cursor: default; }
+.secondary { background: #fff; border: 1px solid #ccd; border-radius: 8px; padding: .7rem 1.2rem; font-size: 1rem; cursor: pointer; }
+
+@media (max-width: 560px) { .cards, .grid { grid-template-columns: 1fr; } }

@@ -349,7 +349,7 @@ public class TicketServiceTests : IDisposable
     }
 
     private Task<TicketCreation> CreateWithAdvanceAsync(decimal amount, PaymentMethod method = PaymentMethod.Cash) =>
-        _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt), Garment(_jeans)], new NewPayment(amount, method)));
+        _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt), Garment(_jeans)], new NewPayment(amount, method, Card: method == PaymentMethod.Card ? new CardDetails(CardType.Debit, CardBrand.Mastercard) : null)));
 
     [Fact]
     public async Task Create_WithAnAdvance_RecordsItOnTheOpenShift_AndLowersTheBalance()
@@ -422,7 +422,6 @@ public class TicketServiceTests : IDisposable
 
     [Theory]
     [InlineData(PaymentMethod.Wallet)]
-    [InlineData(PaymentMethod.PaymentLink)]
     public async Task Create_WithAnAdvanceByAMethodNotAcceptedYet_IsRefused(PaymentMethod method)
     {
         OpenShift();
@@ -431,12 +430,39 @@ public class TicketServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Create_WithACardAdvance_RecordsTypeAndBrand_AndRefusesItWithout()
+    {
+        OpenShift();
+
+        var withCard = (await CreateWithAdvanceAsync(50, PaymentMethod.Card)).Ticket!;
+        var withoutCard = await _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt)], new NewPayment(10, PaymentMethod.Card)));
+
+        Assert.Equal(TicketError.CardDetailsRequired, withoutCard.Error);
+        await using var db = _database.CreateDbContext();
+        var payment = await db.Payments.SingleAsync();
+        Assert.Equal(withCard.Id, payment.TicketId);
+        Assert.Equal((CardType.Debit, CardBrand.Mastercard), (payment.CardType!.Value, payment.CardBrand!.Value));
+    }
+
+    [Fact]
+    public async Task Create_TheCashierCanRecordThePaymentAsASettlement()
+    {
+        OpenShift();
+
+        await _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt), Garment(_jeans)],
+            new NewPayment(115, PaymentMethod.Cash, PaymentType.Settlement)));
+
+        await using var db = _database.CreateDbContext();
+        Assert.Equal(PaymentType.Settlement, (await db.Payments.SingleAsync()).Type);
+    }
+
+    [Fact]
     public async Task Get_IncludesThePayments_OldestFirst()
     {
         var shift = OpenShift();
         var ticket = (await CreateWithAdvanceAsync(50)).Ticket!;
         _clock.Advance(TimeSpan.FromDays(2));
-        await new PaymentService(_database, _clock).PayAsync(_cashier.Id, ticket.Id, 65, PaymentMethod.Card);
+        await new PaymentService(_database, _clock).PayAsync(_cashier.Id, ticket.Id, new NewPayment(65, PaymentMethod.Cash));
 
         var saved = await _tickets.GetAsync(ticket.Id);
 

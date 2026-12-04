@@ -7,20 +7,23 @@ The customer can pay **part or all** of a ticket when it is created (an **advanc
 
 **Any payment** (`PaymentService`, `TicketService`)
 1. Only branch staff (Cashier, Manager, Admin) take payments; Marketing cannot. The role is read from the database.
-2. Accepted methods: **cash and card**. Wallet and payment link arrive in Phase 3 and are refused.
+2. Accepted methods: **cash, card and payment link** (Link). Wallet is shown but disabled ("Próximamente") and refused: it needs the guest's balance (Phase 3).
+   - **Card:** the **type** (Crédito / Débito) and the **brand** (Visa, Mastercard, American Express) are required. Nothing is preselected, so the cashier reads them from the card or the terminal's slip. Other methods never store them; the database refuses card details on a payment that is not by card (`ck_payments_card_details_only_for_cards`).
+   - **Link:** recorded once the customer has paid the link. 7Pos doesn't check it with the provider.
+   - Card and link money is not in the drawer: only cash counts in the expected cash.
 3. An amount is more than $0, in whole cents (no $10.005). The database also refuses $0 or less (`ck_payments_amount_positive`).
 4. A payment needs the branch's **open shift** and is recorded on it, with who received it and when.
 5. A payment lowers `Ticket.BalanceDue` **in the same transaction**, so the balance never disagrees with the payments.
-6. Each payment is audited as `PAYMENT_RECEIVED` (ticket, folio, amount, method, type, balance after).
+6. Each payment is audited as `PAYMENT_RECEIVED` (ticket, folio, amount, method, card type and brand, naturaleza, balance after).
+7. **Naturaleza** (`PaymentType`): the cashier chooses **Anticipo** or **Liquidación** for every payment. It starts on Anticipo in the wizard and on Liquidación in Cobrar.
 
 **When the ticket is created: advance** (`TicketService.CreateAsync`, `NewTicket.Advance`)
-7. Optional: any amount up to the ticket's **total** (paying everything is allowed). Without an advance the customer owes the whole total and no shift is needed. The client wants an advance **recommended, not required**: on "Sin pago ahora" the wizard reminds the cashier ([receivables](receivables.md)).
-8. The ticket, its advance and the shift lock are **one transaction**: if the advance is refused (no open shift, above the total…), nothing is saved.
-9. Its type is `Advance`.
+8. Optional: any amount up to the ticket's **total** (paying everything is allowed). Without an advance the customer owes the whole total and no shift is needed. The client wants an advance **recommended, not required**: on "Sin pago ahora" the wizard reminds the cashier ([receivables](receivables.md)).
+9. The ticket, its advance and the shift lock are **one transaction**: if the advance is refused (no open shift, above the total…), nothing is saved.
 
 **Later: settlement** (`PaymentService.PayAsync`, page Cobrar)
 10. The cashier finds the ticket by **order number** (any case), **folio** (with or without zeros) or the **customer's phone** (`TicketService.FindAsync`), only among the branch's own tickets.
-11. Any amount up to the **balance**. Its type is `Settlement`.
+11. Any amount up to the **balance**.
 12. Tickets of another branch and cancelled tickets cannot be paid.
 
 **Cash and change** (page only)
@@ -46,8 +49,8 @@ The customer can pay **part or all** of a ticket when it is created (an **advanc
 ## Not built yet
 - **Delivery (pickup):** marking garments as delivered (garment lifecycle, roadmap step 8). It must refuse a ticket that still owes money.
 - Refunds and cancelling a payment (and who authorizes them).
-- Card details (terminal, last 4 digits, authorization number).
-- Wallet and payment links (Phase 3); discounts from promotions (1b).
+- Card authorization number and last 4 digits.
+- Wallet (Phase 3), and checking payment links with the provider; discounts from promotions (1b).
 - Printing the ticket with its payments.
 
 ## Open questions (for the client)
@@ -55,7 +58,9 @@ Answered on 2026-11-28 ([answers](../specs/2026-11-28-advance-and-receivables.md
 - **Minimum advance:** none. The advance is **recommended, not required**, and $0 is still allowed.
 - **Paid in full before delivery:** yes. Nothing is delivered while the ticket owes money (enforced when delivery is built).
 
+Decided on 2026-12-04 (the developer's reference screens):
+- **Anticipo or liquidación** for a payment between drop-off and pickup: the cashier chooses it for every payment.
+
 Still open:
-3. Is a payment made after drop-off but **before pickup** a "cobro anticipado" or a "liquidación"? Today: advance only at creation, settlement afterwards.
-4. For card: do we record the terminal's **authorization number** or the last 4 digits?
-5. Can a ticket be **paid in another branch** (franchise clearing is Phase 3)? Today: only in its own branch.
+1. For card: besides the type and brand, do we record the terminal's **authorization number** or the last 4 digits?
+2. Can a ticket be **paid in another branch** (franchise clearing is Phase 3)? Today: only in its own branch.

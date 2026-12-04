@@ -62,7 +62,7 @@ The desktop shell is needed for what a browser cannot do: work fully offline, re
 ## How a request flows (example: pricing a garment)
 
 1. `Catalog/BranchCatalog.razor` asks `PriceListService.GetBranchCatalogAsync` for what the branch sells, with its list prices.
-2. The cashier picks a product (`Tickets/ProductPicker.razor`) and answers its modifier groups step by step (`Tickets/GarmentCapture.razor`).
+2. The cashier picks a product (`Tickets/ProductPicker.razor`) and picks its extras, with every modifier group shown at once in step order (`Tickets/GarmentCapture.razor`).
 3. The component calls `PriceCalculator.Calculate(listPrice, modifiers)` in Core.
 4. The calculator applies the modifiers in step order, every percentage on the list price, and returns the total and each charge.
 5. The component displays the result. When the ticket is saved, `TicketService` prices it again from the database; the screen's numbers are only a preview.
@@ -92,6 +92,7 @@ SevenPos.Core/
 ├── Guests/        Guest, GuestAddress, PhoneNumber, GuestService
 ├── Tickets/       Ticket, Garment, GarmentModifier, TicketService
 ├── Cash/          Shift, Payment, CashWithdrawal, ShiftService, PaymentService, ReceivablesService
+├── Invoicing/     InvoiceRequest, CfdiCatalog, InvoiceService
 ├── Data/          PosDbContext, PosDatabase, SeedData, Migrations
 └── GlobalUsings.cs  imports every area's namespace once for the whole project
 ```
@@ -112,9 +113,11 @@ SevenPos.UI/
 ├── Cash/      CashDrawer (page /cash), CollectPayment (page /pay), Receivables (page /receivables), PaymentForm, PaymentList, Withdrawals
 ├── Login/     PinLogin (page /login), PinPad, TerminalBranchStore
 ├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), PinFields
+├── Invoicing/ InvoiceRequestForm, InvoiceRequestSummary
+├── Shared/    Modal: generic components that belong to no area
 ├── Layout/    PosLayout, BlankLayout
 ├── Display.cs how values are shown (money, dates, extras)
 └── _Imports.razor  one @using per area
 ```
 
-A component used by several areas stays in the area it belongs to (`GuestPicker` lives in `Guests/` and the ticket wizard uses it). Each component's scoped CSS (`X.razor.css`) sits next to it; VS Code nests it under the `.razor` file (`.vscode/settings.json`).
+A component used by several areas stays in the area it belongs to (`GuestPicker` lives in `Guests/` and the ticket wizard uses it). Only a component with **no business meaning at all**, like `Modal`, goes in `Shared/`. Each component's scoped CSS (`X.razor.css`) sits next to it; VS Code nests it under the `.razor` file (`.vscode/settings.json`).

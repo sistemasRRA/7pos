@@ -3,8 +3,14 @@ namespace SevenPos.Core.Cash;
 /// <summary>Doc: Naturaleza. Advance = taken when the ticket is created (Cobro_Anticipado); Settlement = taken later, usually at pickup (Liquidacion).</summary>
 public enum PaymentType { Advance, Settlement }
 
-/// <summary>Wallet and PaymentLink arrive in Phase 3; today only Cash and Card are accepted.</summary>
+/// <summary>Wallet arrives in Phase 3 with the guest's balance; today Cash, Card and PaymentLink are accepted.</summary>
 public enum PaymentMethod { Cash, Card, Wallet, PaymentLink }
+
+/// <summary>Tipo de tarjeta. Recorded for card payments only.</summary>
+public enum CardType { Credit, Debit }
+
+/// <summary>Marca / red de la tarjeta. Recorded for card payments only.</summary>
+public enum CardBrand { Visa, Mastercard, AmericanExpress }
 
 /// <summary>Doc: Transacciones_Pagos. Rules: docs/features/payments.md.</summary>
 public class Payment : SyncEntity
@@ -17,5 +23,9 @@ public class Payment : SyncEntity
     public decimal Amount { get; set; }
     public PaymentType Type { get; set; }
     public PaymentMethod Method { get; set; }
+    /// <summary>Only for card payments (required for new ones; older card payments may not have it).</summary>
+    public CardType? CardType { get; set; }
+    /// <summary>Only for card payments (required for new ones; older card payments may not have it).</summary>
+    public CardBrand? CardBrand { get; set; }
     public DateTime PaidAtUtc { get; set; } = DateTime.UtcNow;
 }

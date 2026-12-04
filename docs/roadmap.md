@@ -20,12 +20,13 @@ Phase 1 as specified is large for one developer, so it is split:
 3. ✅ Catalog with price lists per zone ([feature doc](features/price-lists.md))
 4. ✅ Guests: search by phone and register ([feature doc](features/guests.md))
 5. ✅ Ticket capture wizard, one row per garment ([feature doc](features/ticket-wizard.md))
-   ✅ Real catalog: service lines, modifier groups step by step, the 2026 price lists, a list per branch area ([feature doc](features/real-catalog.md)). Sastrería, 7shoes and Lavandería wait for the client.
+   ✅ Real catalog: service lines, modifier groups in step order, the 2026 price lists, a list per branch area ([feature doc](features/real-catalog.md)). Sastrería, 7shoes and Lavandería wait for the client.
 6. ✅ Shift open / close (Corte Z), cash withdrawals, blind count ([feature doc](features/shifts.md)). Built before payments so every payment belongs to a shift. Corte X and the deposit wait for the client.
-7. ✅ Payments: advance when the ticket is created and settlement later, by cash or card, on the open shift ([feature doc](features/payments.md)). The advance is only recommended, and nothing is delivered until paid ([answers](specs/2026-11-28-advance-and-receivables.md)).
+7. ✅ Payments: advance when the ticket is created and settlement later, by cash, card (type and brand) or link, with the naturaleza chosen by the cashier, on the open shift ([feature doc](features/payments.md)). The advance is only recommended, and nothing is delivered until paid ([answers](specs/2026-11-28-advance-and-receivables.md)).
 8. ⏸ Garment lifecycle with status history: **on hold, waiting for the client's explanation** ([questions to send](specs/2026-11-27-garment-lifecycle-questions.md))
 9. ✅ Users and branches admin, and each terminal chooses its branch ([feature doc](features/user-admin.md)). Built while step 8 waits.
 10. ✅ Accounts receivable: Por cobrar page and receivables in the Corte Z ([feature doc](features/receivables.md)). Cancellation with double approval is ⏸ on hold ([answers](specs/2026-11-28-advance-and-receivables.md)).
+11. ✅ Invoice requests: a paid ticket has "Solicitar factura" (after the sale, or later in Cobrar); accounting issues the CFDI ([feature doc](features/invoicing.md)). Sending by email comes later.
 
 **1b · Promotions and coupons:** campaigns, rule-based promotions, coupons, ticket discounts.
 
@@ -66,7 +67,7 @@ On hold, needed for the **real catalog** (details in the [third round](specs/202
 
 Not blocking, but needed before going live:
 2. *(Answered: no manual discounts, see above.)*
-3. **IVA details:** confirm `IVA = Total − round(Total / 1.16, 2)`, per ticket; any 8% border-zone branch; are CFDI invoices needed?
+3. **IVA details:** confirm `IVA = Total − round(Total / 1.16, 2)`, per ticket; any 8% border-zone branch. *(CFDI: customers do ask for invoices; the request is built, see [invoicing](features/invoicing.md).)*
 
 Blocking the **shift close** and **garment lifecycle**:
 4. **Deposit formula:** cash collected − withdrawals? Does the opening float stay in the drawer?

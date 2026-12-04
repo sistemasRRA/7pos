@@ -60,7 +60,15 @@ The client documents are in Spanish; the code is in English. Use this table to t
 | Franquiciatario | Franchise owner | |
 | PROFECO | Mexican consumer protection agency; published promotion text is binding | |
 | LFPDPPP | Mexican personal data protection law; requires consent for marketing | |
-| CFDI | Mexican electronic invoice | |
+| Naturaleza (Anticipo / Liquidación) | Whether a payment is an advance or settles the balance; the cashier chooses it | `Payment.Type` (`PaymentType.Advance / Settlement`) |
+| Link (de pago) | A payment link the customer pays online; recorded once paid | `PaymentMethod.PaymentLink` |
+| Tipo / Marca de tarjeta | Crédito or Débito; Visa, Mastercard or American Express | `Payment.CardType`, `Payment.CardBrand` |
+| CFDI / Factura | Mexican electronic invoice. 7Pos records the request; accounting issues it | `InvoiceRequest`, `InvoiceService` |
+| RFC | Mexican tax ID: 12 characters (company) or 13 (person) | `InvoiceRequest.Rfc` |
+| Razón social | Legal name, as on the *constancia de situación fiscal* | `InvoiceRequest.LegalName` |
+| Régimen fiscal | The customer's SAT tax regime (c_RegimenFiscal), e.g. 612 | `InvoiceRequest.TaxRegime`, `CfdiCatalog.TaxRegimes` |
+| Uso CFDI | What the customer uses the invoice for (c_UsoCFDI), e.g. G03 Gastos en general | `InvoiceRequest.CfdiUse`, `CfdiCatalog.CfdiUses` |
+| PUE | SAT método de pago "pago en una sola exhibición". Every 7Pos invoice is PUE, because it is requested only when the ticket is paid in full | |
 | Desglose de IVA | Showing the IVA contained in a price that already includes it (never adding it) | [ADR 0010](decisions/0010-prices-include-iva.md) |
 | Marcador | The garment's label ID, printed and scanned | `Garment.Code` |
 | Folio | Internal sequential ticket number per branch | `Ticket.Folio` |

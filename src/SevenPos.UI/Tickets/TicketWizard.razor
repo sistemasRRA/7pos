@@ -5,7 +5,8 @@
 @inject ShiftService ShiftService
 @inject PosSession Session
 
-@* Ticket capture wizard: Cliente → Prendas → Confirmar y cobrar. Rules: docs/features/ticket-wizard.md, docs/features/payments.md.
+@* Ticket capture wizard: Cliente → Prendas → Confirmar y cobrar. A paid ticket offers "Solicitar factura".
+   Rules: docs/features/ticket-wizard.md, docs/features/payments.md, docs/features/invoicing.md.
    Prices shown here are a preview; TicketService prices the ticket again from the branch list. *@
 
 <PageTitle>Nuevo ticket · 7Pos</PageTitle>
@@ -27,8 +28,29 @@ else if (_created is not null)
         <TicketDetails Ticket="_created" />
         <p class="hint">Dale al cliente el número de orden. Cada prenda lleva su etiqueta.</p>
         <PaymentList Payments="_created.Payments" BalanceDue="_created.BalanceDue" />
-        <button type="button" class="primary" @onclick="StartOver">Nuevo ticket</button>
+        @if (_invoice is not null)
+        {
+            <InvoiceRequestSummary Request="_invoice" />
+        }
+        else if (_created.BalanceDue > 0)
+        {
+            <p class="hint">La factura se puede solicitar cuando el ticket esté pagado por completo (en Cobrar).</p>
+        }
+        <div class="choices">
+            @if (_invoice is null && _created.BalanceDue == 0)
+            {
+                <button type="button" class="secondary" @onclick="() => _invoiceOpen = true">Solicitar factura</button>
+            }
+            <button type="button" class="primary" @onclick="StartOver">Nuevo ticket</button>
+        </div>
     </div>
+
+    @if (_invoiceOpen)
+    {
+        <Modal Title="Solicitud de factura">
+            <InvoiceRequestForm Ticket="_created" OnDone="InvoiceDone" />
+        </Modal>
+    }
 }
 else
 {
@@ -97,7 +119,7 @@ else
         {
             <p class="error" role="alert">@ErrorMessage(error)</p>
         }
-        <PaymentForm @key="_shiftOpen" Title="Anticipo" Balance="LinesTotal" AllowNoPayment="true" ShiftOpen="_shiftOpen"
+        <PaymentForm @key="_shiftOpen" Title="Forma de pago" Balance="LinesTotal" AllowNoPayment="true" DefaultType="PaymentType.Advance" ShiftOpen="_shiftOpen"
                      Saving="_saving" SubmitLabel="Crear ticket" OnSubmit="CreateAsync">
             <button type="button" class="secondary" @onclick="() => _step = Step.Garments" disabled="@_saving">Regresar</button>
         </PaymentForm>
@@ -120,6 +142,9 @@ else
     private Ticket? _created;
     /// <summary>Change to hand back for a cash advance.</summary>
     private decimal? _change;
+    /// <summary>The invoice dialog, opened with "Solicitar factura" when the customer asks (paid tickets only).</summary>
+    private bool _invoiceOpen;
+    private InvoiceRequest? _invoice;
     /// <summary>Whether the branch's drawer is open: an advance needs it.</summary>
     private bool _shiftOpen;
 
@@ -169,9 +194,17 @@ else
         _saving = false;
     }
 
+    private void InvoiceDone(InvoiceRequest? request)
+    {
+        _invoiceOpen = false;
+        _invoice = request ?? _invoice;
+    }
+
     private void StartOver()
     {
         _created = null;
+        _invoice = null;
+        _invoiceOpen = false;
         _change = null;
         _guest = null;
         _lines.Clear();
@@ -192,6 +225,7 @@ else
         TicketError.MoreThanOneOptionPerGroup => "Una prenda tiene dos opciones del mismo grupo. Regresa, quítala y vuelve a capturarla.",
         TicketError.InvalidPayment => "Escribe un monto válido para el anticipo.",
         TicketError.PaymentMethodNotAccepted => "Esa forma de pago todavía no se acepta.",
+        TicketError.CardDetailsRequired => "Elige el tipo y la marca de la tarjeta.",
         TicketError.PaymentExceedsTotal => "El anticipo es mayor que el total del ticket. Revisa el monto.",
         TicketError.NoOpenShift => "La caja está cerrada. Abre la caja para cobrar, o crea el ticket sin pago.",
         _ => "No se pudo crear el ticket.",

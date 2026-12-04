@@ -1,0 +1,16 @@
+@* A saved invoice request, shown on the ticket. *@
+
+<div class="summary">
+    <h3>Factura solicitada</h3>
+    <dl>
+        <dt>RFC</dt><dd class="code">@Request.Rfc</dd>
+        <dt>Razón social</dt><dd>@Request.LegalName</dd>
+        <dt>Régimen · Uso</dt><dd>@Request.TaxRegime · @Request.CfdiUse @CfdiCatalog.CfdiUses.GetValueOrDefault(Request.CfdiUse)</dd>
+        <dt>Correo</dt><dd>@Request.Email</dd>
+        <dt>Solicitada</dt><dd>@Display.DateTime(Request.RequestedAtUtc)</dd>
+    </dl>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public InvoiceRequest Request { get; set; } = default!;
+}

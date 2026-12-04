@@ -1,0 +1,24 @@
+@* A dialog over the page. The page decides when to show it (@if) and what goes inside.
+   Clicking outside does nothing on purpose: the cashier closes it with its own buttons. *@
+
+<div class="backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="@_titleId">
+        <header>
+            <h2 id="@_titleId">@Title</h2>
+            @if (OnClose.HasDelegate)
+            {
+                <button type="button" class="close" @onclick="() => OnClose.InvokeAsync()">Cerrar</button>
+            }
+        </header>
+        <div class="body">@ChildContent</div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    /// <summary>Shows a "Cerrar" button in the header when set.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private readonly string _titleId = $"modal-{Guid.NewGuid():N}";
+}

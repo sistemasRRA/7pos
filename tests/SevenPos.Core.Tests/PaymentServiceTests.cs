@@ -20,6 +20,8 @@ public class PaymentServiceTests : IDisposable
     private readonly User _cashier, _secondCashier, _otherBranchCashier, _marketing, _inactive;
     private readonly Guest _guest = new() { Phone = "5512345678", FullName = "Ana López" };
 
+    private static readonly CardDetails VisaCredit = new(CardType.Credit, CardBrand.Visa);
+
     private DateTime Now => _clock.GetUtcNow().UtcDateTime;
 
     public PaymentServiceTests()
@@ -77,7 +79,7 @@ public class PaymentServiceTests : IDisposable
         var shift = await OpenShiftAsync();
         var ticket = AddTicket(total: 300, balanceDue: 200);
 
-        var result = await _payments.PayAsync(_secondCashier.Id, ticket.Id, 150, PaymentMethod.Card);
+        var result = await _payments.PayAsync(_secondCashier.Id, ticket.Id, new NewPayment(150, PaymentMethod.Card, Card: VisaCredit));
 
         Assert.True(result.Succeeded);
         Assert.Equal(50m, result.BalanceDue);
@@ -98,7 +100,7 @@ public class PaymentServiceTests : IDisposable
         await OpenShiftAsync();
         var ticket = AddTicket(total: 255.50m);
 
-        var result = await _payments.PayAsync(_cashier.Id, ticket.Id, 255.50m, PaymentMethod.Cash);
+        var result = await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(255.50m, PaymentMethod.Cash));
 
         Assert.Equal(0m, result.BalanceDue);
         Assert.Equal(0m, (await ReloadAsync(ticket)).BalanceDue);
@@ -110,8 +112,8 @@ public class PaymentServiceTests : IDisposable
         var shift = await OpenShiftAsync(openingCash: 500);
         var ticket = AddTicket(total: 300);
 
-        await _payments.PayAsync(_cashier.Id, ticket.Id, 120, PaymentMethod.Cash);
-        await _payments.PayAsync(_cashier.Id, ticket.Id, 80, PaymentMethod.Card);
+        await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(120, PaymentMethod.Cash));
+        await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(80, PaymentMethod.Card, Card: VisaCredit));
 
         var summary = await _shifts.GetSummaryAsync(shift.Id);
         Assert.Equal(620m, summary!.ExpectedCash);
@@ -124,7 +126,7 @@ public class PaymentServiceTests : IDisposable
         await OpenShiftAsync();
         var ticket = AddTicket(total: 300);
 
-        await _payments.PayAsync(_cashier.Id, ticket.Id, 100, PaymentMethod.Cash);
+        await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(100, PaymentMethod.Cash));
 
         await using var db = _database.CreateDbContext();
         var audit = await db.AuditLogs.SingleAsync(a => a.Action == "PAYMENT_RECEIVED");
@@ -142,7 +144,7 @@ public class PaymentServiceTests : IDisposable
         await OpenShiftAsync();
         var ticket = AddTicket(total: 300, balanceDue: 100);
 
-        var result = await _payments.PayAsync(_cashier.Id, ticket.Id, 100.01m, PaymentMethod.Cash);
+        var result = await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(100.01m, PaymentMethod.Cash));
 
         Assert.Equal(PaymentError.AmountExceedsBalance, result.Error);
         Assert.Empty((await ReloadAsync(ticket)).Payments);
@@ -154,7 +156,7 @@ public class PaymentServiceTests : IDisposable
         await OpenShiftAsync();
         var ticket = AddTicket(total: 300, balanceDue: 0);
 
-        Assert.Equal(PaymentError.AmountExceedsBalance, (await _payments.PayAsync(_cashier.Id, ticket.Id, 1, PaymentMethod.Cash)).Error);
+        Assert.Equal(PaymentError.AmountExceedsBalance, (await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(1, PaymentMethod.Cash))).Error);
     }
 
     [Theory]
@@ -166,18 +168,120 @@ public class PaymentServiceTests : IDisposable
         await OpenShiftAsync();
         var ticket = AddTicket(total: 300);
 
-        Assert.Equal(PaymentError.InvalidAmount, (await _payments.PayAsync(_cashier.Id, ticket.Id, amount, PaymentMethod.Cash)).Error);
+        Assert.Equal(PaymentError.InvalidAmount, (await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(amount, PaymentMethod.Cash))).Error);
     }
 
     [Theory]
     [InlineData(PaymentMethod.Wallet)]
-    [InlineData(PaymentMethod.PaymentLink)]
     public async Task Pay_WithAMethodNotAcceptedYet_IsRefused(PaymentMethod method)
     {
         await OpenShiftAsync();
         var ticket = AddTicket(total: 300);
 
-        Assert.Equal(PaymentError.MethodNotAccepted, (await _payments.PayAsync(_cashier.Id, ticket.Id, 100, method)).Error);
+        Assert.Equal(PaymentError.MethodNotAccepted, (await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(100, method))).Error);
+    }
+
+    // ---------- Method details and naturaleza ----------
+
+    [Fact]
+    public async Task Pay_ByCard_RecordsItsTypeAndBrand()
+    {
+        await OpenShiftAsync();
+        var ticket = AddTicket(total: 300);
+
+        await _payments.PayAsync(_cashier.Id, ticket.Id,
+            new NewPayment(100, PaymentMethod.Card, Card: new CardDetails(CardType.Debit, CardBrand.AmericanExpress)));
+
+        var payment = Assert.Single((await ReloadAsync(ticket)).Payments);
+        Assert.Equal(CardType.Debit, payment.CardType);
+        Assert.Equal(CardBrand.AmericanExpress, payment.CardBrand);
+    }
+
+    [Fact]
+    public async Task Pay_ByCard_WithoutTypeAndBrand_IsRefused()
+    {
+        await OpenShiftAsync();
+        var ticket = AddTicket(total: 300);
+
+        var result = await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(100, PaymentMethod.Card));
+
+        Assert.Equal(PaymentError.CardDetailsRequired, result.Error);
+        Assert.Equal(300m, (await ReloadAsync(ticket)).BalanceDue);
+    }
+
+    [Fact]
+    public async Task Pay_CardDetails_AreIgnored_ForOtherMethods()
+    {
+        await OpenShiftAsync();
+        var ticket = AddTicket(total: 300);
+
+        await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(100, PaymentMethod.Cash, Card: VisaCredit));
+
+        var payment = Assert.Single((await ReloadAsync(ticket)).Payments);
+        Assert.Null(payment.CardType);
+        Assert.Null(payment.CardBrand);
+    }
+
+    [Fact]
+    public async Task Pay_ByPaymentLink_IsAccepted_AndIsNotCashInTheDrawer()
+    {
+        var shift = await OpenShiftAsync(openingCash: 500);
+        var ticket = AddTicket(total: 300);
+
+        var result = await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(300, PaymentMethod.PaymentLink));
+
+        Assert.True(result.Succeeded);
+        var summary = await _shifts.GetSummaryAsync(shift.Id);
+        Assert.Equal(300m, summary!.PaymentsByMethod[PaymentMethod.PaymentLink]);
+        Assert.Equal(500m, summary.ExpectedCash);
+    }
+
+    [Fact]
+    public async Task Pay_IsASettlement_UnlessTheCashierRecordsItAsAnAdvance()
+    {
+        await OpenShiftAsync();
+        var ticket = AddTicket(total: 300);
+
+        await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(100, PaymentMethod.Cash));
+        await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(50, PaymentMethod.Cash, PaymentType.Advance));
+
+        Assert.Equal([PaymentType.Settlement, PaymentType.Advance],
+            (await ReloadAsync(ticket)).Payments.OrderBy(p => p.Amount).Reverse().Select(p => p.Type));
+    }
+
+    [Fact]
+    public async Task Corte_ShowsPaymentsByNaturaleza_AndCardsByTypeAndBrand()
+    {
+        var shift = await OpenShiftAsync();
+        var ticket = AddTicket(total: 1000);
+        await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(100, PaymentMethod.Card, PaymentType.Advance, VisaCredit));
+        await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(200, PaymentMethod.Card, Card: VisaCredit));
+        await _payments.PayAsync(_cashier.Id, ticket.Id,
+            new NewPayment(50, PaymentMethod.Card, Card: new CardDetails(CardType.Debit, CardBrand.Mastercard)));
+        await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(10, PaymentMethod.Cash));
+
+        var summary = (await _shifts.GetSummaryAsync(shift.Id))!;
+
+        Assert.Equal(100m, summary.PaymentsByType[PaymentType.Advance]);
+        Assert.Equal(260m, summary.PaymentsByType[PaymentType.Settlement]);
+        Assert.Equal(
+            [new CardLine(CardType.Credit, CardBrand.Visa, 300), new CardLine(CardType.Debit, CardBrand.Mastercard, 50)],
+            summary.Cards);
+    }
+
+    [Fact]
+    public async Task Database_RefusesCardDetails_OnAPaymentThatIsNotByCard()
+    {
+        var shift = await OpenShiftAsync();
+        var ticket = AddTicket(total: 300);
+        await using var db = _database.CreateDbContext();
+        db.Payments.Add(new Payment
+        {
+            TicketId = ticket.Id, ShiftId = shift.Id, UserId = _cashier.Id, Amount = 10,
+            Method = PaymentMethod.Cash, CardType = CardType.Credit, CardBrand = CardBrand.Visa,
+        });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
 
     [Fact]
@@ -186,7 +290,7 @@ public class PaymentServiceTests : IDisposable
         var ticket = AddTicket(total: 300);
         await OpenShiftAsync(_otherBranchCashier); // another branch's drawer does not count
 
-        Assert.Equal(PaymentError.NoOpenShift, (await _payments.PayAsync(_cashier.Id, ticket.Id, 100, PaymentMethod.Cash)).Error);
+        Assert.Equal(PaymentError.NoOpenShift, (await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(100, PaymentMethod.Cash))).Error);
     }
 
     [Fact]
@@ -195,7 +299,7 @@ public class PaymentServiceTests : IDisposable
         await OpenShiftAsync();
         var ticket = AddTicket(total: 300, branch: _otherBranch);
 
-        Assert.Equal(PaymentError.OtherBranch, (await _payments.PayAsync(_cashier.Id, ticket.Id, 100, PaymentMethod.Cash)).Error);
+        Assert.Equal(PaymentError.OtherBranch, (await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(100, PaymentMethod.Cash))).Error);
     }
 
     [Fact]
@@ -204,7 +308,7 @@ public class PaymentServiceTests : IDisposable
         await OpenShiftAsync();
         var ticket = AddTicket(total: 300, status: TicketStatus.Cancelled);
 
-        Assert.Equal(PaymentError.TicketCancelled, (await _payments.PayAsync(_cashier.Id, ticket.Id, 100, PaymentMethod.Cash)).Error);
+        Assert.Equal(PaymentError.TicketCancelled, (await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(100, PaymentMethod.Cash))).Error);
     }
 
     [Fact]
@@ -212,7 +316,7 @@ public class PaymentServiceTests : IDisposable
     {
         await OpenShiftAsync();
 
-        Assert.Equal(PaymentError.TicketNotFound, (await _payments.PayAsync(_cashier.Id, Guid.NewGuid(), 100, PaymentMethod.Cash)).Error);
+        Assert.Equal(PaymentError.TicketNotFound, (await _payments.PayAsync(_cashier.Id, Guid.NewGuid(), new NewPayment(100, PaymentMethod.Cash))).Error);
     }
 
     [Theory]
@@ -224,7 +328,7 @@ public class PaymentServiceTests : IDisposable
         var ticket = AddTicket(total: 300);
         var user = who == "marketing" ? _marketing : _inactive;
 
-        Assert.Equal(PaymentError.NotAllowed, (await _payments.PayAsync(user.Id, ticket.Id, 100, PaymentMethod.Cash)).Error);
+        Assert.Equal(PaymentError.NotAllowed, (await _payments.PayAsync(user.Id, ticket.Id, new NewPayment(100, PaymentMethod.Cash))).Error);
     }
 
     [Fact]
@@ -234,8 +338,8 @@ public class PaymentServiceTests : IDisposable
         var ticket = AddTicket(total: 100);
 
         var results = await Task.WhenAll(
-            _payments.PayAsync(_cashier.Id, ticket.Id, 60, PaymentMethod.Cash),
-            _payments.PayAsync(_secondCashier.Id, ticket.Id, 60, PaymentMethod.Card));
+            _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(60, PaymentMethod.Cash)),
+            _payments.PayAsync(_secondCashier.Id, ticket.Id, new NewPayment(60, PaymentMethod.Card, Card: VisaCredit)));
 
         Assert.Single(results, r => r.Succeeded);
         Assert.Single(results, r => r.Error == PaymentError.AmountExceedsBalance);
@@ -249,6 +353,6 @@ public class PaymentServiceTests : IDisposable
         var ticket = AddTicket(total: 300);
         await _shifts.CloseAsync(_cashier.Id, 500);
 
-        Assert.Equal(PaymentError.NoOpenShift, (await _payments.PayAsync(_cashier.Id, ticket.Id, 100, PaymentMethod.Cash)).Error);
+        Assert.Equal(PaymentError.NoOpenShift, (await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(100, PaymentMethod.Cash))).Error);
     }
 }

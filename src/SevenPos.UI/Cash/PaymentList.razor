@@ -15,7 +15,7 @@ else
                 <tr>
                     <td>@Display.DateTime(payment.PaidAtUtc)</td>
                     <td>@Display.PaymentType(payment.Type)</td>
-                    <td>@Display.Method(payment.Method)</td>
+                    <td>@Display.MethodDetail(payment)</td>
                     <td class="money">@Display.Money(payment.Amount)</td>
                 </tr>
             }
