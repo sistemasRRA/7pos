@@ -47,6 +47,8 @@
         </div>
         <div>
             @Row("Fondo inicial", Display.Money(Shift.OpeningCash))
+            @Row("Depósitos efectivo", Display.Money(Summary.CashDeposits))
+            @Row("Depósitos tarjeta", Display.Money(Summary.CardDeposits))
             @Row("Retiros de efectivo", Display.Money(Summary.WithdrawalsTotal))
         </div>
     </div>
@@ -108,13 +110,31 @@
     <h2>Cuadre</h2>
     <div class="corte-grid">
         <div>
-            @Row("Fondo + efectivo − retiros", Display.Money(Summary.ExpectedCash))
+            @Row("Efectivo esperado", Display.Money(Summary.ExpectedCash))
             @Row("Efectivo contado", Display.Money(Shift.CountedCash ?? 0))
-            <div class="corte-row @DifferenceClass">
-                <span>@DifferenceLabel</span><strong>@Display.Money(Math.Abs(Shift.CashDifference ?? 0))</strong>
+            <div class="corte-row @DifferenceClass(Shift.CashDifference)">
+                <span>Dif. efectivo · @Display.DifferenceLabel(Shift.CashDifference ?? 0)</span><strong>@Display.Money(Math.Abs(Shift.CashDifference ?? 0))</strong>
             </div>
         </div>
+        <div>
+            @Row("Tarjeta esperado", Display.Money(Summary.ExpectedCard))
+            @if (Shift.CountedCard is { } countedCard)
+            {
+                @Row("Tarjeta contado", Display.Money(countedCard))
+                <div class="corte-row @DifferenceClass(Shift.CardDifference)">
+                    <span>Dif. tarjeta · @Display.DifferenceLabel(Shift.CardDifference ?? 0)</span><strong>@Display.Money(Math.Abs(Shift.CardDifference ?? 0))</strong>
+                </div>
+            }
+            else
+            {
+                @Row("Tarjeta contado", "Sin conteo")
+            }
+        </div>
     </div>
+    @if (Shift.CashCount.Count > 0)
+    {
+        <p class="corte-empty">Conteo de efectivo: @Display.Bills(Shift.CashCount)</p>
+    }
 
     <h2>Pagos por método</h2>
     @if (Summary.PaymentsByMethod.Count == 0)
@@ -147,6 +167,17 @@
             Display.Money(card.Total))
     }
 
+    <h2>Depósitos</h2>
+    @if (Summary.Deposits.Count == 0)
+    {
+        <p class="corte-empty">Sin movimientos</p>
+    }
+    @foreach (var deposit in Summary.Deposits.OrderBy(d => d.CreatedAtUtc))
+    {
+        @Row($"{Display.DateTime(deposit.CreatedAtUtc)} · {(deposit.Kind == DepositKind.Cash ? "Efectivo" : "Tarjeta")} · {deposit.MadeBy}{(deposit.Observations is { } notes ? " · " + notes : "")}",
+            Display.Money(deposit.Amount))
+    }
+
     <h2>Retiros de efectivo</h2>
     @if (Summary.Withdrawals.Count == 0)
     {
@@ -165,14 +196,7 @@
     private Shift Shift => Report.Summary.Shift;
     private ShiftSales Sales => Report.Sales;
 
-    private string DifferenceLabel => Shift.CashDifference switch
-    {
-        > 0 => "Sobrante",
-        < 0 => "Faltante",
-        _ => "Diferencia",
-    };
-
-    private string DifferenceClass => Shift.CashDifference switch
+    private static string DifferenceClass(decimal? difference) => difference switch
     {
         > 0 => "corte-over",
         < 0 => "corte-short",

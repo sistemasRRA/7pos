@@ -41,7 +41,7 @@ else
                     <tr>
                         <th>Folio</th><th>Apertura</th><th>Cierre</th><th class="money">Efectivo</th><th class="money">Tarjeta</th>
                         <th class="money">Otros</th><th class="money">Abonos</th><th class="money">CxC turno</th><th class="money">CxC total</th>
-                        <th class="money">Diferencia</th><th>Acciones</th>
+                        <th class="money">Dif. efectivo / tarjeta</th><th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -57,7 +57,10 @@ else
                             <td class="money green">@Display.Money(row.CollectedFromEarlier)</td>
                             <td class="money">@Display.Money(row.LeftPending)</td>
                             <td class="money">@Display.Money(row.BranchOutstanding)</td>
-                            <td class="money @(row.CashDifference < 0 ? "red" : "")">@Difference(row.CashDifference)</td>
+                            <td class="money">
+                                <span class="@(row.CashDifference < 0 ? "red" : "")">@Difference(row.CashDifference)</span>
+                                <small class="@(row.CardDifference < 0 ? "red" : "")">@(row.CardDifference is { } card ? Difference(card) : "Sin conteo")</small>
+                            </td>
                             <td class="actions">
                                 <button type="button" title="Ver" aria-label="Ver" @onclick="() => OpenAsync(row.ShiftId, print: false)">👁</button>
                                 <button type="button" title="Imprimir" aria-label="Imprimir" @onclick="() => OpenAsync(row.ShiftId, print: true)">🖨</button>
