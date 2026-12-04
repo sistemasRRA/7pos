@@ -40,6 +40,12 @@ public record TicketFilter(
 /// </summary>
 public record TicketList(IReadOnlyList<TicketRow> Rows, bool Truncated, int Tickets, decimal Sales, decimal Pending, int Garments);
 
+/// <summary>
+/// The branch's tickets still to hand over (neither delivered nor cancelled), newest first, and the cards:
+/// how many, how many still owe money, how many are ready, and their garments.
+/// </summary>
+public record DeliveryList(IReadOnlyList<TicketRow> Rows, bool Truncated, int ToDeliver, int WithBalance, int Ready, int Garments);
+
 public record TicketCreation(Ticket? Ticket, TicketError? Error)
 {
     public bool Succeeded => Ticket is not null;
@@ -229,6 +235,34 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
 
         return new TicketList(rows.Take(MaxListRows).ToList(), rows.Count > MaxListRows,
             totals?.Tickets ?? 0, totals?.Sales ?? 0, totals?.Pending ?? 0, totals?.Garments ?? 0);
+    }
+
+    /// <summary>
+    /// The tickets of the user's branch still to hand over (not delivered, not cancelled) that match
+    /// <paramref name="filter"/>, newest first, with the cards. Null when the user is not active branch staff.
+    /// </summary>
+    public async Task<DeliveryList?> ListForDeliveryAsync(Guid actorUserId, TicketFilter filter)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
+        if (actor is not { IsActive: true } || actor.Role == UserRole.Marketing) return null;
+
+        var tickets = Filter(db.Tickets.Where(t => t.BranchId == actor.BranchId && t.IsActive
+            && t.Status != TicketStatus.Delivered && t.Status != TicketStatus.Cancelled), filter);
+        var rows = await RowsAsync(tickets);
+        var totals = await tickets
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                ToDeliver = g.Count(),
+                WithBalance = g.Count(t => t.BalanceDue > 0),
+                Ready = g.Count(t => t.Status == TicketStatus.Ready),
+                Garments = g.Sum(t => t.Garments.Count),
+            })
+            .SingleOrDefaultAsync();
+
+        return new DeliveryList(rows.Take(MaxListRows).ToList(), rows.Count > MaxListRows,
+            totals?.ToDeliver ?? 0, totals?.WithBalance ?? 0, totals?.Ready ?? 0, totals?.Garments ?? 0);
     }
 
     /// <summary>Newest first, one more than the limit so the caller knows the list was cut.</summary>

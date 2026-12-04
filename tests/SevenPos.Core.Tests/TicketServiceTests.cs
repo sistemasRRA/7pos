@@ -687,4 +687,69 @@ public class TicketServiceTests : IDisposable
 
         Assert.Equal("Tintorería", saved!.Garments.Single().Product!.ServiceLine!.Name);
     }
+
+    // ---------- Deliveries list ----------
+
+    private async Task SetStatusAsync(Ticket ticket, TicketStatus status)
+    {
+        await using var db = _database.CreateDbContext();
+        (await db.Tickets.SingleAsync(t => t.Id == ticket.Id)).Status = status;
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Deliveries_ListTheBranchsTicketsNotYetDelivered_NewestFirst()
+    {
+        var received = (await CreateAsync(Garment(_shirt))).Ticket!;
+        var ready = (await CreateAsync(Garment(_jeans))).Ticket!;
+        var delivered = (await CreateAsync(Garment(_shirt))).Ticket!;
+        var cancelled = (await CreateAsync(Garment(_shirt))).Ticket!;
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var newest = (await CreateAsync(Garment(_shirt))).Ticket!;
+        await _tickets.CreateAsync(new NewTicket(_otherCashier.Id, _guest.Id, [Garment(_shirt)]));
+        await SetStatusAsync(ready, TicketStatus.Ready);
+        await SetStatusAsync(delivered, TicketStatus.Delivered);
+        await SetStatusAsync(cancelled, TicketStatus.Cancelled);
+
+        var list = (await _tickets.ListForDeliveryAsync(_cashier.Id, new TicketFilter()))!;
+
+        Assert.Equal(newest.Id, list.Rows[0].Id);
+        Assert.Equal(new[] { received.Id, ready.Id, newest.Id }.Order(), list.Rows.Select(r => r.Id).Order());
+    }
+
+    [Fact]
+    public async Task Deliveries_Cards_CountToDeliverWithBalanceReadyAndGarments()
+    {
+        OpenShift();
+        await CreateAsync(Garment(_shirt), Garment(_jeans));                             // owes
+        var ready = (await _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt)],
+            new NewPayment(55, PaymentMethod.Cash)))).Ticket!;                          // paid
+        var delivered = (await CreateAsync(Garment(_jeans))).Ticket!;
+        await SetStatusAsync(ready, TicketStatus.Ready);
+        await SetStatusAsync(delivered, TicketStatus.Delivered);
+
+        var list = (await _tickets.ListForDeliveryAsync(_cashier.Id, new TicketFilter()))!;
+
+        Assert.Equal((2, 1, 1, 3), (list.ToDeliver, list.WithBalance, list.Ready, list.Garments));
+    }
+
+    [Fact]
+    public async Task Deliveries_UseTheSearch()
+    {
+        var first = (await CreateAsync(Garment(_shirt))).Ticket!;
+        await CreateAsync(Garment(_jeans));
+
+        var list = (await _tickets.ListForDeliveryAsync(_cashier.Id, new TicketFilter(Number: first.Folio.ToString())))!;
+
+        Assert.Equal([first.Id], list.Rows.Select(r => r.Id));
+        Assert.Equal(1, list.ToDeliver);
+    }
+
+    [Fact]
+    public async Task Deliveries_AreForActiveBranchStaff()
+    {
+        Assert.NotNull(await _tickets.ListForDeliveryAsync(_cashier.Id, new TicketFilter()));
+        Assert.Null(await _tickets.ListForDeliveryAsync(_marketing.Id, new TicketFilter()));
+        Assert.Null(await _tickets.ListForDeliveryAsync(_formerCashier.Id, new TicketFilter()));
+    }
 }
