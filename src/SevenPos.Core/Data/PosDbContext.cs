@@ -49,7 +49,13 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         b.Entity<Modifier>().HasIndex(x => new { x.ModifierGroupId, x.Name }).IsUnique();
         b.Entity<Product>().HasIndex(x => new { x.ServiceLineId, x.Name }).IsUnique();
         b.Entity<Payment>().HasIndex(x => x.ShiftId);
-        b.Entity<Payment>().ToTable(t => t.HasCheckConstraint("ck_payments_amount_positive", "amount > 0"));
+        b.Entity<Payment>().ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_payments_amount_positive", "amount > 0");
+            // Card type and brand belong to card payments only.
+            t.HasCheckConstraint("ck_payments_card_details_only_for_cards",
+                "method = 'Card' OR (card_type IS NULL AND card_brand IS NULL)");
+        });
         // Shifts by branch (reports), and the rule "one cash drawer per branch: at most one open shift".
         b.Entity<Shift>().HasIndex(x => x.BranchId, "ix_shifts_branch_id").HasDatabaseName("ix_shifts_branch_id");
         b.Entity<Shift>().HasIndex(x => x.BranchId, "ix_shifts_open_per_branch").HasDatabaseName("ix_shifts_open_per_branch")

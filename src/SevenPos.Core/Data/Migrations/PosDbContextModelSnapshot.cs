@@ -88,6 +88,14 @@ namespace SevenPos.Core.Data.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("amount");
 
+                    b.Property<string>("CardBrand")
+                        .HasColumnType("text")
+                        .HasColumnName("card_brand");
+
+                    b.Property<string>("CardType")
+                        .HasColumnType("text")
+                        .HasColumnName("card_type");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -142,6 +150,8 @@ namespace SevenPos.Core.Data.Migrations
                     b.ToTable("payments", null, t =>
                         {
                             t.HasCheckConstraint("ck_payments_amount_positive", "amount > 0");
+
+                            t.HasCheckConstraint("ck_payments_card_details_only_for_cards", "method = 'Card' OR (card_type IS NULL AND card_brand IS NULL)");
                         });
                 });
 

@@ -1,4 +1,4 @@
-using SevenPos.Core.Tickets;
+using SevenPos.Core.Cash;
 
 namespace SevenPos.UI.Cash;
 

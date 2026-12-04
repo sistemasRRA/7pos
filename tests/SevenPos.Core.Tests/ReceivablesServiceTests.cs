@@ -145,7 +145,7 @@ public class ReceivablesServiceTests : IDisposable
 
     private async Task<ShiftReceivables> CloseAsync() => (await _shifts.CloseAsync(_cashier.Id, 0)).Summary!.Receivables;
 
-    private Task PayAsync(Ticket ticket, decimal amount) => _payments.PayAsync(_cashier.Id, ticket.Id, amount, PaymentMethod.Cash);
+    private Task PayAsync(Ticket ticket, decimal amount) => _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(amount, PaymentMethod.Cash));
 
     [Fact]
     public async Task Corte_ShowsWhatThisShiftsTicketsStillOwe_AndTheBranchsHistoricalTotal()

@@ -4,7 +4,21 @@ using SevenPos.Core.Data;
 
 namespace SevenPos.Core.Cash;
 
-public enum PaymentError { NotAllowed, TicketNotFound, OtherBranch, TicketCancelled, NoOpenShift, InvalidAmount, AmountExceedsBalance, MethodNotAccepted }
+public enum PaymentError
+{
+    NotAllowed, TicketNotFound, OtherBranch, TicketCancelled, NoOpenShift, InvalidAmount, AmountExceedsBalance,
+    MethodNotAccepted, CardDetailsRequired,
+}
+
+/// <summary>Tipo y marca of a card payment.</summary>
+public record CardDetails(CardType Type, CardBrand Brand);
+
+/// <summary>
+/// Money the customer pays: part or all of the total when the ticket is created, or of the balance later.
+/// Type (naturaleza) is chosen by the cashier; when missing it is Advance at creation and Settlement later.
+/// Card is required for card payments and ignored for the others.
+/// </summary>
+public record NewPayment(decimal Amount, PaymentMethod Method, PaymentType? Type = null, CardDetails? Card = null);
 
 public record PaymentResult(Payment? Payment, decimal BalanceDue, PaymentError? Error)
 {
@@ -14,23 +28,32 @@ public record PaymentResult(Payment? Payment, decimal BalanceDue, PaymentError? 
 /// <summary>Money received for a ticket. Rules: docs/features/payments.md.</summary>
 public class PaymentService(IDbContextFactory<PosDbContext> dbFactory, TimeProvider clock)
 {
-    /// <summary>Wallet and payment links arrive in Phase 3.</summary>
-    public static readonly IReadOnlyList<PaymentMethod> AcceptedMethods = [PaymentMethod.Cash, PaymentMethod.Card];
+    /// <summary>
+    /// A payment link is recorded once the customer has paid it. Wallet arrives in Phase 3, when guests have a balance.
+    /// </summary>
+    public static readonly IReadOnlyList<PaymentMethod> AcceptedMethods = [PaymentMethod.Cash, PaymentMethod.Card, PaymentMethod.PaymentLink];
 
     /// <summary>More than $0, whole cents.</summary>
     public static bool IsValidAmount(decimal amount) => amount > 0 && decimal.Round(amount, 2) == amount;
 
+    /// <summary>The checks every payment passes, at creation or later. Null when it is fine.</summary>
+    public static PaymentError? Check(NewPayment payment) =>
+        !IsValidAmount(payment.Amount) ? PaymentError.InvalidAmount
+        : !AcceptedMethods.Contains(payment.Method) ? PaymentError.MethodNotAccepted
+        : payment.Method == PaymentMethod.Card && payment.Card is null ? PaymentError.CardDetailsRequired
+        : null;
+
     /// <summary>
-    /// Pays part or all of a ticket's balance after it was created (usually at pickup):
-    /// a Settlement on the branch's open shift.
+    /// Pays part or all of a ticket's balance after it was created, on the branch's open shift.
+    /// Usually a Settlement at pickup; the cashier may record it as an Advance (paid before pickup).
     /// </summary>
-    public async Task<PaymentResult> PayAsync(Guid actorUserId, Guid ticketId, decimal amount, PaymentMethod method)
+    public async Task<PaymentResult> PayAsync(Guid actorUserId, Guid ticketId, NewPayment payment)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
         if (actor is not { IsActive: true } || actor.Role == UserRole.Marketing) return Fail(PaymentError.NotAllowed);
-        if (!IsValidAmount(amount)) return Fail(PaymentError.InvalidAmount);
-        if (!AcceptedMethods.Contains(method)) return Fail(PaymentError.MethodNotAccepted);
+        if (Check(payment) is { } invalid) return Fail(invalid);
+        var amount = payment.Amount;
 
         await using var transaction = await db.Database.BeginTransactionAsync();
         // Lock the ticket: two terminals paying the same ticket run one after the other,
@@ -46,10 +69,10 @@ public class PaymentService(IDbContextFactory<PosDbContext> dbFactory, TimeProvi
         var shift = await LockOpenShiftAsync(db, actor.BranchId);
         if (shift is null) return Fail(PaymentError.NoOpenShift, ticket.BalanceDue);
 
-        var payment = Record(db, ticket, shift.Id, actor, amount, method, PaymentType.Settlement, clock.GetUtcNow().UtcDateTime);
+        var saved = Record(db, ticket, shift.Id, actor, payment, PaymentType.Settlement, clock.GetUtcNow().UtcDateTime);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
-        return new(payment, ticket.BalanceDue, null);
+        return new(saved, ticket.BalanceDue, null);
     }
 
     /// <summary>
@@ -64,18 +87,20 @@ public class PaymentService(IDbContextFactory<PosDbContext> dbFactory, TimeProvi
 
     /// <summary>
     /// Adds the payment, lowers the ticket's balance and writes PAYMENT_RECEIVED. The caller
-    /// has validated it and saves it in the same transaction as the ticket.
+    /// has validated it (<see cref="Check"/>) and saves it in the same transaction as the ticket.
     /// </summary>
     internal static Payment Record(PosDbContext db, Ticket ticket, Guid shiftId, User actor,
-        decimal amount, PaymentMethod method, PaymentType type, DateTime now)
+        NewPayment input, PaymentType defaultType, DateTime now)
     {
+        var card = input.Method == PaymentMethod.Card ? input.Card : null;
         var payment = new Payment
         {
             TicketId = ticket.Id, ShiftId = shiftId, UserId = actor.Id,
-            Amount = amount, Method = method, Type = type, PaidAtUtc = now,
+            Amount = input.Amount, Method = input.Method, Type = input.Type ?? defaultType, PaidAtUtc = now,
+            CardType = card?.Type, CardBrand = card?.Brand,
         };
         db.Payments.Add(payment);
-        ticket.BalanceDue -= amount;
+        ticket.BalanceDue -= payment.Amount;
         db.AuditLogs.Add(new AuditLog
         {
             UserId = actor.Id,
@@ -83,7 +108,8 @@ public class PaymentService(IDbContextFactory<PosDbContext> dbFactory, TimeProvi
             Action = "PAYMENT_RECEIVED",
             NewValue = JsonSerializer.Serialize(new
             {
-                ticketId = ticket.Id, folio = ticket.Folio, amount, method = method.ToString(), type = type.ToString(),
+                ticketId = ticket.Id, folio = ticket.Folio, amount = payment.Amount, method = payment.Method.ToString(),
+                type = payment.Type.ToString(), cardType = payment.CardType?.ToString(), cardBrand = payment.CardBrand?.ToString(),
                 balanceDue = ticket.BalanceDue,
             }),
             CreatedAtUtc = now,

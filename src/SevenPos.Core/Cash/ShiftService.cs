@@ -19,6 +19,9 @@ public record WithdrawalResult(CashWithdrawal? Withdrawal, ShiftError? Error)
 
 public record WithdrawalLine(decimal Amount, string Reason, string TakenBy, DateTime CreatedAtUtc);
 
+/// <summary>Card payments of a shift by type and brand. Both are null for card payments recorded before they were asked.</summary>
+public record CardLine(CardType? Type, CardBrand? Brand, decimal Total);
+
 /// <summary>
 /// The numbers of a shift, always computed from its rows (ADR 0007).
 /// ExpectedCash = opening cash + cash payments − withdrawals.
@@ -30,6 +33,8 @@ public record ShiftSummary(
     string? ClosedBy,
     IReadOnlyList<WithdrawalLine> Withdrawals,
     IReadOnlyDictionary<PaymentMethod, decimal> PaymentsByMethod,
+    IReadOnlyDictionary<PaymentType, decimal> PaymentsByType,
+    IReadOnlyList<CardLine> Cards,
     decimal CashPayments,
     decimal WithdrawalsTotal,
     decimal ExpectedCash,
@@ -156,6 +161,16 @@ public class ShiftService(IDbContextFactory<PosDbContext> dbFactory, TimeProvide
             .GroupBy(p => p.Method)
             .Select(g => new { Method = g.Key, Total = g.Sum(p => p.Amount) })
             .ToDictionaryAsync(x => x.Method, x => x.Total);
+        var byType = await db.Payments
+            .Where(p => p.ShiftId == shiftId && p.IsActive)
+            .GroupBy(p => p.Type)
+            .Select(g => new { Type = g.Key, Total = g.Sum(p => p.Amount) })
+            .ToDictionaryAsync(x => x.Type, x => x.Total);
+        var cards = await db.Payments
+            .Where(p => p.ShiftId == shiftId && p.IsActive && p.Method == PaymentMethod.Card)
+            .GroupBy(p => new { p.CardType, p.CardBrand })
+            .Select(g => new CardLine(g.Key.CardType, g.Key.CardBrand, g.Sum(p => p.Amount)))
+            .ToListAsync();
 
         var cash = byMethod.GetValueOrDefault(PaymentMethod.Cash);
         var withdrawn = withdrawals.Sum(w => w.Amount);
@@ -166,6 +181,8 @@ public class ShiftService(IDbContextFactory<PosDbContext> dbFactory, TimeProvide
             shift.ClosedByUserId is { } closedBy ? names[closedBy] : null,
             withdrawals.Select(w => new WithdrawalLine(w.Amount, w.Reason, names[w.UserId], w.CreatedAtUtc)).ToList(),
             byMethod,
+            byType,
+            cards.OrderBy(c => c.Type).ThenBy(c => c.Brand).ToList(),
             cash,
             withdrawn,
             shift.OpeningCash + cash - withdrawn,

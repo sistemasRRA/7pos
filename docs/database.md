@@ -155,6 +155,8 @@ erDiagram
         text sync_status
         bool is_active
         uuid user_id FK
+        text card_brand "nullable"
+        text card_type "nullable"
     }
     price_list_items {
         uuid id PK

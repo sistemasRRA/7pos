@@ -9,16 +9,13 @@ namespace SevenPos.Core.Tickets;
 /// <summary>One physical garment the cashier received, with the extras the customer chose.</summary>
 public record NewGarment(Guid ProductId, IReadOnlyCollection<Guid> ModifierIds);
 
-/// <summary>Money the customer pays when the ticket is created (cobro anticipado): part or all of the total.</summary>
-public record NewPayment(decimal Amount, PaymentMethod Method);
-
 /// <summary>A ticket to create. Without an advance the customer pays everything later.</summary>
 public record NewTicket(Guid CashierId, Guid GuestId, IReadOnlyList<NewGarment> Garments, NewPayment? Advance = null);
 
 public enum TicketError
 {
     NotAllowed, GuestNotFound, NoGarments, ProductNotAvailable, ModifierNotAllowed, MoreThanOneOptionPerGroup,
-    InvalidPayment, PaymentMethodNotAccepted, PaymentExceedsTotal, NoOpenShift,
+    InvalidPayment, PaymentMethodNotAccepted, CardDetailsRequired, PaymentExceedsTotal, NoOpenShift,
 }
 
 public record TicketCreation(Ticket? Ticket, TicketError? Error)
@@ -97,8 +94,12 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
         var total = priced.Sum(g => g.Price.Total);
         if (request.Advance is { } advance)
         {
-            if (!PaymentService.IsValidAmount(advance.Amount)) return new(null, TicketError.InvalidPayment);
-            if (!PaymentService.AcceptedMethods.Contains(advance.Method)) return new(null, TicketError.PaymentMethodNotAccepted);
+            switch (PaymentService.Check(advance))
+            {
+                case PaymentError.InvalidAmount: return new(null, TicketError.InvalidPayment);
+                case PaymentError.MethodNotAccepted: return new(null, TicketError.PaymentMethodNotAccepted);
+                case PaymentError.CardDetailsRequired: return new(null, TicketError.CardDetailsRequired);
+            }
             if (advance.Amount > total) return new(null, TicketError.PaymentExceedsTotal);
         }
 
@@ -139,7 +140,7 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
 
         db.Tickets.Add(ticket);
         if (request.Advance is { } paid)
-            PaymentService.Record(db, ticket, shift!.Id, cashier, paid.Amount, paid.Method, PaymentType.Advance, now);
+            PaymentService.Record(db, ticket, shift!.Id, cashier, paid, PaymentType.Advance, now);
         guest.LastVisitUtc = now;
         db.AuditLogs.Add(new AuditLog
         {

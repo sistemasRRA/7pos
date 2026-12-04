@@ -157,7 +157,7 @@ else
         if (input.Payment is not { } payment) return;
         _saving = true;
         _error = null;
-        var result = await PaymentService.PayAsync(Session.CurrentUser!.Id, _ticket!.Id, payment.Amount, payment.Method);
+        var result = await PaymentService.PayAsync(Session.CurrentUser!.Id, _ticket!.Id, payment);
         if (result.Succeeded)
         {
             _paid = payment.Amount;
