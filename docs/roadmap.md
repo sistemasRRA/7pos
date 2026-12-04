@@ -26,6 +26,7 @@ Phase 1 as specified is large for one developer, so it is split:
 8. ⏸ Garment lifecycle with status history: **on hold, waiting for the client's explanation** ([questions to send](specs/2026-11-27-garment-lifecycle-questions.md))
 9. ✅ Users and branches admin, and each terminal chooses its branch ([feature doc](features/user-admin.md)). Built while step 8 waits.
 10. ✅ Accounts receivable: Por cobrar page and receivables in the Corte Z ([feature doc](features/receivables.md)). Cancellation with double approval is ⏸ on hold ([answers](specs/2026-11-28-advance-and-receivables.md)).
+11. ✅ Invoice requests: a paid ticket has "Solicitar factura" (after the sale, or later in Cobrar); accounting issues the CFDI ([feature doc](features/invoicing.md)). Sending by email comes later.
 
 **1b · Promotions and coupons:** campaigns, rule-based promotions, coupons, ticket discounts.
 
@@ -66,7 +67,7 @@ On hold, needed for the **real catalog** (details in the [third round](specs/202
 
 Not blocking, but needed before going live:
 2. *(Answered: no manual discounts, see above.)*
-3. **IVA details:** confirm `IVA = Total − round(Total / 1.16, 2)`, per ticket; any 8% border-zone branch; are CFDI invoices needed?
+3. **IVA details:** confirm `IVA = Total − round(Total / 1.16, 2)`, per ticket; any 8% border-zone branch. *(CFDI: customers do ask for invoices; the request is built, see [invoicing](features/invoicing.md).)*
 
 Blocking the **shift close** and **garment lifecycle**:
 4. **Deposit formula:** cash collected − withdrawals? Does the opening float stay in the drawer?

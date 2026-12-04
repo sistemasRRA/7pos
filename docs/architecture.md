@@ -92,6 +92,7 @@ SevenPos.Core/
 ├── Guests/        Guest, GuestAddress, PhoneNumber, GuestService
 ├── Tickets/       Ticket, Garment, GarmentModifier, TicketService
 ├── Cash/          Shift, Payment, CashWithdrawal, ShiftService, PaymentService, ReceivablesService
+├── Invoicing/     InvoiceRequest, CfdiCatalog, InvoiceService
 ├── Data/          PosDbContext, PosDatabase, SeedData, Migrations
 └── GlobalUsings.cs  imports every area's namespace once for the whole project
 ```
@@ -112,9 +113,11 @@ SevenPos.UI/
 ├── Cash/      CashDrawer (page /cash), CollectPayment (page /pay), Receivables (page /receivables), PaymentForm, PaymentList, Withdrawals
 ├── Login/     PinLogin (page /login), PinPad, TerminalBranchStore
 ├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), PinFields
+├── Invoicing/ InvoiceRequestForm, InvoiceRequestSummary
+├── Shared/    Modal: generic components that belong to no area
 ├── Layout/    PosLayout, BlankLayout
 ├── Display.cs how values are shown (money, dates, extras)
 └── _Imports.razor  one @using per area
 ```
 
-A component used by several areas stays in the area it belongs to (`GuestPicker` lives in `Guests/` and the ticket wizard uses it). Each component's scoped CSS (`X.razor.css`) sits next to it; VS Code nests it under the `.razor` file (`.vscode/settings.json`).
+A component used by several areas stays in the area it belongs to (`GuestPicker` lives in `Guests/` and the ticket wizard uses it). Only a component with **no business meaning at all**, like `Modal`, goes in `Shared/`. Each component's scoped CSS (`X.razor.css`) sits next to it; VS Code nests it under the `.razor` file (`.vscode/settings.json`).
