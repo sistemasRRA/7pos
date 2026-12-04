@@ -3,6 +3,7 @@
 @inject TicketService TicketService
 @inject PaymentService PaymentService
 @inject ShiftService ShiftService
+@inject InvoiceService InvoiceService
 @inject PosSession Session
 
 @* Cobrar: find a ticket and pay part or all of its balance (usually at pickup). Rules: docs/features/payments.md.
@@ -31,6 +32,25 @@ else if (_ticket is not null)
 
     <TicketDetails Ticket="_ticket" />
     <PaymentList Payments="_ticket.Payments" BalanceDue="_ticket.BalanceDue" />
+
+    @if (_invoice is not null)
+    {
+        <InvoiceRequestSummary Request="_invoice" />
+    }
+    else if (_ticket.Status != TicketStatus.Cancelled && _ticket.BalanceDue == 0)
+    {
+        <p><button type="button" class="secondary" @onclick="() => _invoiceOpen = true">Solicitar factura</button></p>
+    }
+    else if (_ticket.Status != TicketStatus.Cancelled)
+    {
+        <p class="hint">La factura se puede solicitar cuando el ticket esté pagado por completo.</p>
+    }
+    @if (_invoiceOpen)
+    {
+        <Modal Title="Solicitud de factura">
+            <InvoiceRequestForm Ticket="_ticket" OnDone="InvoiceDone" />
+        </Modal>
+    }
 
     @if (_ticket.Status == TicketStatus.Cancelled)
     {
@@ -92,6 +112,8 @@ else
     private List<Ticket>? _results;
 
     private Ticket? _ticket;
+    private InvoiceRequest? _invoice;
+    private bool _invoiceOpen;
     private bool _shiftOpen;
     private bool _saving;
     private PaymentError? _error;
@@ -126,6 +148,7 @@ else
     private async Task LoadAsync(Guid ticketId)
     {
         _ticket = await TicketService.GetAsync(ticketId);
+        _invoice = await InvoiceService.GetForTicketAsync(ticketId);
         _shiftOpen = await ShiftService.GetOpenShiftAsync(Session.CurrentUser!.BranchId) is not null;
     }
 
@@ -151,9 +174,17 @@ else
         _saving = false;
     }
 
+    private void InvoiceDone(InvoiceRequest? request)
+    {
+        _invoiceOpen = false;
+        _invoice = request ?? _invoice;
+    }
+
     private void BackToSearch()
     {
         _ticket = null;
+        _invoice = null;
+        _invoiceOpen = false;
         _paid = null;
         _change = null;
         _error = null;

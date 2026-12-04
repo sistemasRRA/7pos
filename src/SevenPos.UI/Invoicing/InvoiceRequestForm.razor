@@ -1,0 +1,118 @@
+@using System.Globalization
+@inject InvoiceService InvoiceService
+@inject PosSession Session
+
+@* The customer's fiscal data for an invoice (factura) of a ticket paid in full. It records the request; accounting
+   issues the CFDI. Starts with the guest's last fiscal data, if any. Rules: docs/features/invoicing.md. *@
+
+<div class="cards">
+    <div><span>Ticket</span><strong class="code">@Ticket.PublicOrderId</strong></div>
+    <div><span>Cliente</span><strong>@Ticket.Guest!.FullName</strong></div>
+    <div><span>Total</span><strong class="total">@Display.Money(Ticket.Total)</strong></div>
+</div>
+
+<form @onsubmit="SubmitAsync">
+    <div class="grid">
+        <label>RFC *
+            <input @bind="_rfc" maxlength="15" placeholder="XAXX010101000" class="code" autocomplete="off" />
+        </label>
+        <label>Código postal fiscal *
+            <input @bind="_postalCode" maxlength="5" inputmode="numeric" placeholder="00000" />
+        </label>
+        <label class="wide">Razón social / Nombre fiscal *
+            <input @bind="_legalName" maxlength="@InvoiceService.MaxLegalNameLength" />
+            <span class="hint">Tal como aparece en la constancia de situación fiscal, sin "S.A. de C.V."</span>
+        </label>
+        <label>Régimen fiscal *
+            <select @bind="_taxRegime">
+                <option value="">Elige el régimen</option>
+                @foreach (var (key, name) in CfdiCatalog.TaxRegimes)
+                {
+                    <option value="@key">@key · @name</option>
+                }
+            </select>
+        </label>
+        <label>Uso CFDI *
+            <select @bind="_cfdiUse">
+                @foreach (var (key, name) in CfdiCatalog.CfdiUses)
+                {
+                    <option value="@key">@key · @name</option>
+                }
+            </select>
+        </label>
+        <label class="wide">Correo para envío *
+            <input type="email" @bind="_email" placeholder="cliente@correo.com" />
+        </label>
+    </div>
+
+    <p class="hint">La solicitud queda registrada para que contabilidad emita la factura y la envíe a ese correo.</p>
+
+    @if (_error is { } error)
+    {
+        <p class="error" role="alert">@ErrorMessage(error)</p>
+    }
+
+    <div class="choices">
+        <button type="button" class="secondary" @onclick="() => OnDone.InvokeAsync(null)" disabled="@_saving">Cancelar</button>
+        <button type="submit" class="primary" disabled="@_saving">@(_saving ? "Guardando…" : "Solicitar factura")</button>
+    </div>
+</form>
+
+@code {
+    /// <summary>A ticket paid in full, loaded with TicketService.GetAsync (needs its guest).</summary>
+    [Parameter, EditorRequired] public Ticket Ticket { get; set; } = default!;
+
+    /// <summary>Called with the saved request, or null when the cashier skips it.</summary>
+    [Parameter, EditorRequired] public EventCallback<InvoiceRequest?> OnDone { get; set; }
+
+    private string _rfc = "";
+    private string _postalCode = "";
+    private string _legalName = "";
+    private string _taxRegime = "";
+    private string _cfdiUse = CfdiCatalog.DefaultCfdiUse;
+    private string _email = "";
+    private bool _saving;
+    private InvoiceError? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await InvoiceService.GetLastDataAsync(Ticket.GuestId) is { } last)
+        {
+            (_rfc, _postalCode, _legalName, _taxRegime, _cfdiUse, _email) =
+                (last.Rfc, last.PostalCode, last.LegalName, last.TaxRegime, last.CfdiUse, last.Email);
+        }
+        else
+        {
+            _legalName = Ticket.Guest!.FullName.ToUpper(CultureInfo.GetCultureInfo("es-MX"));
+            _email = Ticket.Guest.Email ?? "";
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _saving = true;
+        _error = null;
+        var result = await InvoiceService.RequestAsync(Session.CurrentUser!.Id, Ticket.Id,
+            new InvoiceData(_rfc, _postalCode, _legalName, _taxRegime, _cfdiUse, _email));
+        _saving = false;
+        if (result.Request is { } request) await OnDone.InvokeAsync(request);
+        else _error = result.Error;
+    }
+
+    private static string ErrorMessage(InvoiceError error) => error switch
+    {
+        InvoiceError.NotAllowed => "Tu usuario no puede solicitar facturas.",
+        InvoiceError.TicketNotFound => "Este ticket ya no existe.",
+        InvoiceError.OtherBranch => "Este ticket es de otra sucursal.",
+        InvoiceError.TicketCancelled => "Este ticket está cancelado; no se puede facturar.",
+        InvoiceError.NotFullyPaid => "La factura se puede solicitar cuando el ticket esté pagado por completo.",
+        InvoiceError.AlreadyRequested => "Este ticket ya tiene una solicitud de factura.",
+        InvoiceError.InvalidRfc => "Revisa el RFC: 12 caracteres para empresa o 13 para persona, con la fecha válida.",
+        InvoiceError.InvalidPostalCode => "El código postal fiscal debe tener 5 números.",
+        InvoiceError.InvalidLegalName => $"Escribe la razón social (hasta {InvoiceService.MaxLegalNameLength} caracteres).",
+        InvoiceError.InvalidTaxRegime => "Elige el régimen fiscal.",
+        InvoiceError.InvalidCfdiUse => "Elige el uso CFDI.",
+        InvoiceError.InvalidEmail => "Escribe un solo correo válido.",
+        _ => "No se pudo guardar la solicitud.",
+    };
+}
