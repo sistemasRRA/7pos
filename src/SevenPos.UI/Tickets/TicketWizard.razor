@@ -119,7 +119,7 @@ else
         {
             <p class="error" role="alert">@ErrorMessage(error)</p>
         }
-        <PaymentForm @key="_shiftOpen" Title="Anticipo" Balance="LinesTotal" AllowNoPayment="true" ShiftOpen="_shiftOpen"
+        <PaymentForm @key="_shiftOpen" Title="Forma de pago" Balance="LinesTotal" AllowNoPayment="true" DefaultType="PaymentType.Advance" ShiftOpen="_shiftOpen"
                      Saving="_saving" SubmitLabel="Crear ticket" OnSubmit="CreateAsync">
             <button type="button" class="secondary" @onclick="() => _step = Step.Garments" disabled="@_saving">Regresar</button>
         </PaymentForm>
@@ -225,6 +225,7 @@ else
         TicketError.MoreThanOneOptionPerGroup => "Una prenda tiene dos opciones del mismo grupo. Regresa, quítala y vuelve a capturarla.",
         TicketError.InvalidPayment => "Escribe un monto válido para el anticipo.",
         TicketError.PaymentMethodNotAccepted => "Esa forma de pago todavía no se acepta.",
+        TicketError.CardDetailsRequired => "Elige el tipo y la marca de la tarjeta.",
         TicketError.PaymentExceedsTotal => "El anticipo es mayor que el total del ticket. Revisa el monto.",
         TicketError.NoOpenShift => "La caja está cerrada. Abre la caja para cobrar, o crea el ticket sin pago.",
         _ => "No se pudo crear el ticket.",

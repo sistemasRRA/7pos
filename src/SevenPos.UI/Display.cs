@@ -44,9 +44,30 @@ public static class Display
         PaymentMethod.Cash => "Efectivo",
         PaymentMethod.Card => "Tarjeta",
         PaymentMethod.Wallet => "Wallet",
-        PaymentMethod.PaymentLink => "Liga de pago",
+        PaymentMethod.PaymentLink => "Link",
         _ => method.ToString(),
     };
+
+    public static string CardType(CardType type) => type switch
+    {
+        Core.Cash.CardType.Credit => "Crédito",
+        Core.Cash.CardType.Debit => "Débito",
+        _ => type.ToString(),
+    };
+
+    public static string CardBrand(CardBrand brand) => brand switch
+    {
+        Core.Cash.CardBrand.Visa => "Visa",
+        Core.Cash.CardBrand.Mastercard => "Mastercard",
+        Core.Cash.CardBrand.AmericanExpress => "American Express",
+        _ => brand.ToString(),
+    };
+
+    /// <summary>A payment's method with its card details: "Tarjeta · Crédito · Visa".</summary>
+    public static string MethodDetail(Payment payment) =>
+        payment.CardType is { } type && payment.CardBrand is { } brand
+            ? $"{Method(payment.Method)} · {CardType(type)} · {CardBrand(brand)}"
+            : Method(payment.Method);
 
     public static string PaymentType(PaymentType type) => type switch
     {

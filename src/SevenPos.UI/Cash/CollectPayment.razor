@@ -200,6 +200,7 @@ else
         PaymentError.InvalidAmount => "Escribe un monto válido.",
         PaymentError.AmountExceedsBalance => "El monto es mayor que el saldo. Alguien pudo haber cobrado este ticket en otra caja; revisa el saldo.",
         PaymentError.MethodNotAccepted => "Esa forma de pago todavía no se acepta.",
+        PaymentError.CardDetailsRequired => "Elige el tipo y la marca de la tarjeta.",
         _ => "No se pudo registrar el pago.",
     };
 }

@@ -55,6 +55,35 @@ else if (_closed is not null)
             </table>
         }
 
+        @if (_closed.PaymentsByType.Count > 0)
+        {
+            <h2>Cobros por naturaleza</h2>
+            <table class="amounts">
+                <tbody>
+                    @foreach (var (type, total) in _closed.PaymentsByType.OrderBy(p => p.Key))
+                    {
+                        <tr><th>@Display.PaymentType(type)</th><td class="money">@Display.Money(total)</td></tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        @if (_closed.Cards.Count > 0)
+        {
+            <h2>Tarjetas por tipo y marca</h2>
+            <table class="amounts">
+                <tbody>
+                    @foreach (var card in _closed.Cards)
+                    {
+                        <tr>
+                            <th>@(card.Type is { } type && card.Brand is { } brand ? $"{Display.CardType(type)} · {Display.CardBrand(brand)}" : "Sin detalle")</th>
+                            <td class="money">@Display.Money(card.Total)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
         <Withdrawals Lines="_closed.Withdrawals" />
 
         <h2>Cuentas por cobrar</h2>
