@@ -560,7 +560,7 @@ public class TicketServiceTests : IDisposable
         var newer = (await _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt)],
             new NewPayment(20, PaymentMethod.Cash)))).Ticket!;
 
-        var list = await _tickets.ListAsync(_cashier.Id, fromUtc: null);
+        var list = await _tickets.ListAsync(_cashier.Id, new TicketFilter());
 
         Assert.Equal([newer.Id, older.Id], list!.Rows.Select(r => r.Id));
         var row = list.Rows[1];
@@ -583,7 +583,7 @@ public class TicketServiceTests : IDisposable
             await db.SaveChangesAsync();
         }
 
-        var list = (await _tickets.ListAsync(_cashier.Id, fromUtc: null))!;
+        var list = (await _tickets.ListAsync(_cashier.Id, new TicketFilter()))!;
 
         Assert.Equal(3, list.Rows.Count); // the cancelled ticket is listed, with its status
         Assert.Equal((2, 170m, 115m, 3), (list.Tickets, list.Sales, list.Pending, list.Garments));
@@ -597,19 +597,85 @@ public class TicketServiceTests : IDisposable
         var recent = (await CreateAsync(Garment(_jeans))).Ticket!;
         await _tickets.CreateAsync(new NewTicket(_otherCashier.Id, _guest.Id, [Garment(_shirt)]));
 
-        var list = (await _tickets.ListAsync(_cashier.Id, fromUtc: Now.AddDays(-1)))!;
+        var list = (await _tickets.ListAsync(_cashier.Id, new TicketFilter(FromUtc: Now.AddDays(-1))))!;
 
         Assert.Equal([recent.Id], list.Rows.Select(r => r.Id));
-        Assert.Equal(2, (await _tickets.ListAsync(_cashier.Id, fromUtc: null))!.Rows.Count);
+        Assert.Equal(2, (await _tickets.ListAsync(_cashier.Id, new TicketFilter()))!.Rows.Count);
         Assert.DoesNotContain(old.Id, list.Rows.Select(r => r.Id));
+    }
+
+    [Fact]
+    public async Task List_UntilADate_LeavesOutNewerTickets()
+    {
+        var old = (await CreateAsync(Garment(_shirt))).Ticket!;
+        _clock.Advance(TimeSpan.FromDays(10));
+        await CreateAsync(Garment(_jeans));
+
+        var list = (await _tickets.ListAsync(_cashier.Id, new TicketFilter(ToUtc: Now.AddDays(-1))))!;
+
+        Assert.Equal([old.Id], list.Rows.Select(r => r.Id));
+        Assert.Equal(1, list.Tickets);
+    }
+
+    [Fact]
+    public async Task List_ByNumber_FindsTheFolio_OrPartOfTheOrderNumber_AnyCase()
+    {
+        var first = (await CreateAsync(Garment(_shirt))).Ticket!;
+        var second = (await CreateAsync(Garment(_jeans))).Ticket!;
+
+        var byFolio = (await _tickets.ListAsync(_cashier.Id, new TicketFilter(Number: $"  {second.Folio:D6} ")))!;
+        var byOrder = (await _tickets.ListAsync(_cashier.Id, new TicketFilter(Number: first.PublicOrderId[2..7].ToLowerInvariant())))!;
+
+        Assert.Equal([second.Id], byFolio.Rows.Select(r => r.Id));
+        Assert.Contains(first.Id, byOrder.Rows.Select(r => r.Id));
+    }
+
+    [Fact]
+    public async Task List_ByGuest_FindsPartOfTheName_AnyCase_OrPartOfThePhone()
+    {
+        var other = new Guest { Phone = "3311112222", FullName = "Bruno Díaz" };
+        await using (var db = _database.CreateDbContext())
+        {
+            db.Guests.Add(other);
+            await db.SaveChangesAsync();
+        }
+        var ana = (await CreateAsync(Garment(_shirt))).Ticket!;
+        var bruno = (await _tickets.CreateAsync(new NewTicket(_cashier.Id, other.Id, [Garment(_shirt)]))).Ticket!;
+
+        Assert.Equal([ana.Id], (await _tickets.ListAsync(_cashier.Id, new TicketFilter(Guest: "lópez")))!.Rows.Select(r => r.Id));
+        Assert.Equal([bruno.Id], (await _tickets.ListAsync(_cashier.Id, new TicketFilter(Guest: "33 1111")))!.Rows.Select(r => r.Id));
+    }
+
+    [Fact]
+    public async Task List_ByStatusAndBalance()
+    {
+        OpenShift();
+        var owing = (await CreateAsync(Garment(_shirt))).Ticket!;
+        var paid = (await _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt)],
+            new NewPayment(55, PaymentMethod.Cash)))).Ticket!;
+        var cancelled = (await CreateAsync(Garment(_jeans))).Ticket!;
+        await using (var db = _database.CreateDbContext())
+        {
+            (await db.Tickets.SingleAsync(t => t.Id == cancelled.Id)).Status = TicketStatus.Cancelled;
+            await db.SaveChangesAsync();
+        }
+
+        var cancelledOnly = (await _tickets.ListAsync(_cashier.Id, new TicketFilter(Status: TicketStatus.Cancelled)))!;
+        var owingOnly = (await _tickets.ListAsync(_cashier.Id, new TicketFilter(Balance: BalanceFilter.Owing)))!;
+        var paidOnly = (await _tickets.ListAsync(_cashier.Id, new TicketFilter(Balance: BalanceFilter.Paid)))!;
+
+        Assert.Equal([cancelled.Id], cancelledOnly.Rows.Select(r => r.Id));
+        Assert.Equal(0, cancelledOnly.Tickets); // the cards never count cancelled tickets
+        Assert.Equal([owing.Id], owingOnly.Rows.Select(r => r.Id)); // a cancelled ticket owes nothing
+        Assert.Equal([paid.Id], paidOnly.Rows.Select(r => r.Id));
     }
 
     [Fact]
     public async Task List_IsForActiveBranchStaff()
     {
-        Assert.NotNull(await _tickets.ListAsync(_cashier.Id, null));
-        Assert.Null(await _tickets.ListAsync(_marketing.Id, null));
-        Assert.Null(await _tickets.ListAsync(_formerCashier.Id, null));
+        Assert.NotNull(await _tickets.ListAsync(_cashier.Id, new TicketFilter()));
+        Assert.Null(await _tickets.ListAsync(_marketing.Id, new TicketFilter()));
+        Assert.Null(await _tickets.ListAsync(_formerCashier.Id, new TicketFilter()));
     }
 
     [Fact]

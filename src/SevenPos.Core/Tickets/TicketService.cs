@@ -23,6 +23,17 @@ public record TicketRow(
     Guid Id, int Folio, string PublicOrderId, DateTime CreatedAtUtc, string GuestName,
     int Garments, decimal Total, decimal BalanceDue, TicketStatus Status);
 
+public enum BalanceFilter { All, Owing, Paid }
+
+/// <summary>
+/// What the Tickets page searches by. Every field is optional. ToUtc is exclusive (the start of the next day).
+/// Number matches the folio or part of the order number; Guest matches part of the name or of the phone.
+/// Owing and Paid leave out cancelled tickets.
+/// </summary>
+public record TicketFilter(
+    DateTime? FromUtc = null, DateTime? ToUtc = null, string? Number = null, string? Guest = null,
+    TicketStatus? Status = null, BalanceFilter Balance = BalanceFilter.All);
+
 /// <summary>
 /// The branch's tickets, newest first (at most <see cref="TicketService.MaxListRows"/>; Truncated says more exist),
 /// and the totals of all of them, leaving out cancelled tickets.
@@ -189,31 +200,20 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
         return ticket;
     }
 
-    /// <summary>
-    /// The branch's tickets matching what the cashier typed: the order number (any case),
-    /// the folio (with or without leading zeros) or the guest's phone. Newest first, at most 20.
-    /// </summary>
     public const int MaxListRows = 500;
 
     /// <summary>
-    /// The tickets of the user's branch created from <paramref name="fromUtc"/> (null = all), newest first,
+    /// The tickets of the user's branch that match <paramref name="filter"/>, newest first,
     /// with the totals. Null when the user is not active branch staff.
     /// </summary>
-    public async Task<TicketList?> ListAsync(Guid actorUserId, DateTime? fromUtc)
+    public async Task<TicketList?> ListAsync(Guid actorUserId, TicketFilter filter)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
         if (actor is not { IsActive: true } || actor.Role == UserRole.Marketing) return null;
 
-        var tickets = db.Tickets.Where(t => t.BranchId == actor.BranchId && t.IsActive);
-        if (fromUtc is { } from) tickets = tickets.Where(t => t.CreatedAtUtc >= from);
-
-        var rows = await tickets
-            .OrderByDescending(t => t.CreatedAtUtc).ThenByDescending(t => t.Folio)
-            .Take(MaxListRows + 1)
-            .Select(t => new TicketRow(t.Id, t.Folio, t.PublicOrderId, t.CreatedAtUtc, t.Guest!.FullName,
-                t.Garments.Count, t.Total, t.BalanceDue, t.Status))
-            .ToListAsync();
+        var tickets = Filter(db.Tickets.Where(t => t.BranchId == actor.BranchId && t.IsActive), filter);
+        var rows = await RowsAsync(tickets);
 
         var counted = tickets.Where(t => t.Status != TicketStatus.Cancelled);
         var totals = await counted
@@ -231,6 +231,58 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
             totals?.Tickets ?? 0, totals?.Sales ?? 0, totals?.Pending ?? 0, totals?.Garments ?? 0);
     }
 
+    /// <summary>Newest first, one more than the limit so the caller knows the list was cut.</summary>
+    private static Task<List<TicketRow>> RowsAsync(IQueryable<Ticket> tickets) => tickets
+        .OrderByDescending(t => t.CreatedAtUtc).ThenByDescending(t => t.Folio)
+        .Take(MaxListRows + 1)
+        .Select(t => new TicketRow(t.Id, t.Folio, t.PublicOrderId, t.CreatedAtUtc, t.Guest!.FullName,
+            t.Garments.Count, t.Total, t.BalanceDue, t.Status))
+        .ToListAsync();
+
+    /// <summary>Applies the search fields. Empty fields don't filter.</summary>
+    private static IQueryable<Ticket> Filter(IQueryable<Ticket> tickets, TicketFilter filter)
+    {
+        if (filter.FromUtc is { } from) tickets = tickets.Where(t => t.CreatedAtUtc >= from);
+        if (filter.ToUtc is { } to) tickets = tickets.Where(t => t.CreatedAtUtc < to);
+
+        var number = filter.Number?.Trim().ToUpperInvariant() ?? "";
+        if (number.Length > 0)
+        {
+            tickets = int.TryParse(number, out var folio)
+                ? tickets.Where(t => t.Folio == folio || t.PublicOrderId.Contains(number))
+                : tickets.Where(t => t.PublicOrderId.Contains(number));
+        }
+
+        var guest = filter.Guest?.Trim() ?? "";
+        if (guest.Length > 0)
+        {
+            var digits = new string(guest.Where(char.IsDigit).ToArray());
+            var looksLikePhone = digits.Length > 0 && guest.All(c => char.IsDigit(c) || c is ' ' or '-' or '(' or ')' or '+');
+            if (looksLikePhone)
+            {
+                tickets = tickets.Where(t => t.Guest!.Phone.Contains(digits));
+            }
+            else
+            {
+                var name = guest.ToLower();
+                tickets = tickets.Where(t => t.Guest!.FullName.ToLower().Contains(name));
+            }
+        }
+
+        if (filter.Status is { } status) tickets = tickets.Where(t => t.Status == status);
+        tickets = filter.Balance switch
+        {
+            BalanceFilter.Owing => tickets.Where(t => t.BalanceDue > 0 && t.Status != TicketStatus.Cancelled),
+            BalanceFilter.Paid => tickets.Where(t => t.BalanceDue == 0 && t.Status != TicketStatus.Cancelled),
+            _ => tickets,
+        };
+        return tickets;
+    }
+
+    /// <summary>
+    /// The branch's tickets matching what the cashier typed: the order number (any case),
+    /// the folio (with or without leading zeros) or the guest's phone. Newest first, at most 20.
+    /// </summary>
     public async Task<List<Ticket>> FindAsync(Guid branchId, string query)
     {
         query = query.Trim();

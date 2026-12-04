@@ -93,7 +93,7 @@ else
     private async Task LoadAsync()
     {
         if (Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
-        _list = await TicketService.ListAsync(user.Id, From(_period));
+        _list = await TicketService.ListAsync(user.Id, new TicketFilter(FromUtc: From(_period)));
     }
 
     private async Task ChangePeriodAsync(Period period)
