@@ -1,9 +1,6 @@
 .notice { padding: .8rem 1rem; border-radius: 8px; background: #fff4e5; color: #7a4a00; }
 .hint { color: #667; margin: .4rem 0 1rem; }
 
-.periods { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
-.period { padding: .5rem 1rem; border: 1px solid #1a75a8; border-radius: 999px; background: #fff; color: #1a75a8; cursor: pointer; font-size: .95rem; }
-.period.chosen { background: #1a75a8; color: #fff; font-weight: bold; }
 
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }
 .cards div { display: flex; flex-direction: column; gap: .35rem; padding: .9rem 1.1rem; border: 1px solid #dde3ee; border-radius: 12px; background: #fff; }

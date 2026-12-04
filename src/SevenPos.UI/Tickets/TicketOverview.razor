@@ -4,11 +4,11 @@
 @inject PosSession Session
 @inject TimeProvider Clock
 
-@* Tickets: the branch's tickets with their totals; "Ver" opens a ticket in a dialog. Rules: docs/features/tickets.md. *@
+@* Consultar tickets: the branch's tickets, searched by number, customer, dates, status and balance, with their totals; "Ver" opens a ticket in a dialog. Rules: docs/features/tickets.md. *@
 
-<PageTitle>Tickets · 7Pos</PageTitle>
+<PageTitle>Consultar tickets · 7Pos</PageTitle>
 
-<h1>Tickets</h1>
+<h1>Consultar tickets</h1>
 
 @if (Session.CurrentUser?.Role == UserRole.Marketing)
 {
@@ -16,13 +16,6 @@
 }
 else
 {
-    <div class="periods" role="radiogroup" aria-label="Periodo">
-        @foreach (var period in Enum.GetValues<Period>())
-        {
-            <button type="button" class="period @(_period == period ? "chosen" : "")" @onclick="() => ChangePeriodAsync(period)">@Label(period)</button>
-        }
-    </div>
-
     @if (_list is null)
     {
         <p>Cargando…</p>
@@ -35,11 +28,17 @@ else
             <div><span>Saldo pendiente</span><strong class="@(_list.Pending > 0 ? "red" : "grey")">@Display.Money(_list.Pending)</strong></div>
             <div><span>Prendas</span><strong class="grey">@_list.Garments</strong></div>
         </div>
-        <p class="hint">Los totales no cuentan los tickets cancelados.</p>
+        <p class="hint">Los totales cuentan los tickets de la búsqueda, sin los cancelados.</p>
+    }
 
+    <TicketSearchForm Title="Histórico de la sucursal" Fields="_fields" Applied="@_applied.RangeText()"
+                      ShowStatusAndBalance="true" OnSearch="SearchAsync" OnClear="ClearAsync" />
+
+    @if (_list is not null)
+    {
         @if (_list.Rows.Count == 0)
         {
-            <p class="hint">No hay tickets en este periodo.</p>
+            <p class="hint">No hay tickets con esta búsqueda.</p>
         }
         else
         {
@@ -69,7 +68,7 @@ else
             </table>
             @if (_list.Truncated)
             {
-                <p class="hint">Se muestran los @TicketService.MaxListRows más recientes. Elige un periodo más corto para ver el resto.</p>
+                <p class="hint">Se muestran los @TicketService.MaxListRows más recientes. Acorta las fechas para ver el resto.</p>
             }
         }
     }
@@ -81,26 +80,33 @@ else
 }
 
 @code {
-    private enum Period { Today, Week, Month, All }
-
-    private Period _period = Period.Week;
+    /// <summary>What the form shows; it changes as the cashier types.</summary>
+    private TicketSearchFields _fields = new();
+    /// <summary>The search behind the list on screen; it changes only on "Buscar" or "Limpiar".</summary>
+    private TicketSearchFields _applied = new();
     private TicketList? _list;
     /// <summary>The ticket shown in the dialog.</summary>
     private Guid? _open;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync() => await ClearAsync();
+
+    private async Task SearchAsync()
+    {
+        _applied = _fields.Copy();
+        await LoadAsync();
+    }
+
+    /// <summary>Back to the default search: from the 1st of the month to today.</summary>
+    private async Task ClearAsync()
+    {
+        _fields = TicketSearchFields.MonthToDate(Display.LocalToday(Clock));
+        await SearchAsync();
+    }
 
     private async Task LoadAsync()
     {
         if (Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
-        _list = await TicketService.ListAsync(user.Id, new TicketFilter(FromUtc: From(_period)));
-    }
-
-    private async Task ChangePeriodAsync(Period period)
-    {
-        _period = period;
-        _list = null;
-        await LoadAsync();
+        _list = await TicketService.ListAsync(user.Id, _applied.ToFilter());
     }
 
     /// <summary>Reload on close: the dialog may have added an invoice request.</summary>
@@ -109,25 +115,4 @@ else
         _open = null;
         await LoadAsync();
     }
-
-    /// <summary>Periods count calendar days in Mexico City: "Hoy" starts at 00:00 local time.</summary>
-    private DateTime? From(Period period)
-    {
-        var today = Display.LocalToday(Clock);
-        return period switch
-        {
-            Period.Today => Display.StartOfLocalDayUtc(today),
-            Period.Week => Display.StartOfLocalDayUtc(today.AddDays(-6)),
-            Period.Month => Display.StartOfLocalDayUtc(today.AddDays(-29)),
-            _ => null,
-        };
-    }
-
-    private static string Label(Period period) => period switch
-    {
-        Period.Today => "Hoy",
-        Period.Week => "Últimos 7 días",
-        Period.Month => "Últimos 30 días",
-        _ => "Todos",
-    };
 }
