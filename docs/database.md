@@ -107,6 +107,22 @@ erDiagram
         bool marketing_consent
         timestamptz marketing_consent_at_utc "nullable"
     }
+    invoice_requests {
+        uuid id PK
+        uuid ticket_id FK, UK
+        uuid guest_id FK
+        uuid requested_by_user_id FK
+        timestamptz requested_at_utc
+        varchar rfc
+        varchar postal_code
+        varchar legal_name
+        varchar tax_regime
+        varchar cfdi_use
+        varchar email
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
+    }
     modifier_groups {
         uuid id PK
         uuid service_line_id FK
@@ -240,6 +256,7 @@ erDiagram
     categories ||--o{ products : "category_id"
     garments ||--o{ garment_modifiers : "garment_id"
     guests ||--o{ guest_addresses : "guest_id"
+    guests ||--o{ invoice_requests : "guest_id"
     guests ||--o{ tickets : "guest_id"
     modifier_groups ||--o{ modifiers : "modifier_group_id"
     modifiers ||--o{ garment_modifiers : "modifier_id"
@@ -255,10 +272,12 @@ erDiagram
     shifts ||--o{ payments : "shift_id"
     shifts |o--o{ tickets : "shift_id"
     tickets ||--o{ garments : "ticket_id"
+    tickets ||--o{ invoice_requests : "ticket_id"
     tickets ||--o{ payments : "ticket_id"
     users ||--o{ attendances : "user_id"
     users |o--o{ audit_logs : "user_id"
     users ||--o{ cash_withdrawals : "user_id"
+    users ||--o{ invoice_requests : "requested_by_user_id"
     users ||--o{ payments : "user_id"
     users ||--o{ price_list_items : "set_by_user_id"
     users |o--o{ shifts : "closed_by_user_id"

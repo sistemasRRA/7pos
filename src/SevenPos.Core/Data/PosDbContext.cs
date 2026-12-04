@@ -24,6 +24,7 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
     public DbSet<Garment> Garments => Set<Garment>();
     public DbSet<GarmentModifier> GarmentModifiers => Set<GarmentModifier>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<InvoiceRequest> InvoiceRequests => Set<InvoiceRequest>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -57,6 +58,18 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         // One price per product per moment; also the index used to find the current price.
         b.Entity<PriceListItem>().HasIndex(x => new { x.PriceListId, x.ProductId, x.EffectiveFromUtc }).IsUnique();
         b.Entity<Modifier>().Property(x => x.ChargeValue).HasPrecision(12, 4);
+        // One invoice request per ticket; the guest's latest one fills the next form.
+        b.Entity<InvoiceRequest>().HasIndex(x => x.TicketId).IsUnique();
+        b.Entity<InvoiceRequest>().HasIndex(x => x.GuestId);
+        b.Entity<InvoiceRequest>(e =>
+        {
+            e.Property(x => x.Rfc).HasMaxLength(13);
+            e.Property(x => x.PostalCode).HasMaxLength(5);
+            e.Property(x => x.LegalName).HasMaxLength(300);
+            e.Property(x => x.TaxRegime).HasMaxLength(3);
+            e.Property(x => x.CfdiUse).HasMaxLength(4);
+            e.Property(x => x.Email).HasMaxLength(254);
+        });
 
         ConfigureForeignKeys(b);
 
@@ -89,6 +102,9 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         b.Entity<Ticket>().HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId);
 
         b.Entity<PriceListItem>().HasOne<User>().WithMany().HasForeignKey(x => x.SetByUserId);
+
+        b.Entity<InvoiceRequest>().HasOne<Guest>().WithMany().HasForeignKey(x => x.GuestId);
+        b.Entity<InvoiceRequest>().HasOne<User>().WithMany().HasForeignKey(x => x.RequestedByUserId);
     }
 
     /// <summary>Automatically flags every change as pending sync.</summary>
