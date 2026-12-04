@@ -29,6 +29,7 @@ Phase 1 as specified is large for one developer, so it is split:
 11. ✅ Invoice requests: a paid ticket has "Solicitar factura" (after the sale, or later in Cobrar); accounting issues the CFDI ([feature doc](features/invoicing.md)). Sending by email comes later.
 12. ✅ Consultar tickets: search the branch's tickets with totals, and a dialog with garments, payments and the factura ([feature doc](features/tickets.md)). Delivery and printing come later; "Público general" is ⏸ on hold.
 13. ✅ Entregas: the tickets still to hand over, with cards and a confirmation dialog ([feature doc](features/deliveries.md)). Confirming is ⏸ on hold with step 8.
+14. ✅ Inventario de prendas: the garments in the branch by stage, by service and product, and by label ([feature doc](features/garment-inventory.md)). Every garment stays in "Recepción" until step 8.
 
 **1b · Promotions and coupons:** campaigns, rule-based promotions, coupons, ticket discounts.
 

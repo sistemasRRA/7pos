@@ -90,7 +90,7 @@ SevenPos.Core/
 │                  PriceList, PriceListItem, PriceCalculator, TaxCalculator,
 │                  PriceListService, CatalogImporter
 ├── Guests/        Guest, GuestAddress, PhoneNumber, GuestService
-├── Tickets/       Ticket, Garment, GarmentModifier, TicketService
+├── Tickets/       Ticket, Garment, GarmentModifier, TicketService, GarmentInventoryService
 ├── Cash/          Shift, Payment, CashWithdrawal, ShiftService, PaymentService, ReceivablesService
 ├── Invoicing/     InvoiceRequest, CfdiCatalog, InvoiceService
 ├── Data/          PosDbContext, PosDatabase, SeedData, Migrations
@@ -107,7 +107,7 @@ A new business area gets its own folder plus a line in `GlobalUsings.cs`.
 
 ```
 SevenPos.UI/
-├── Tickets/   TicketOverview (page /tickets), TicketSearchForm, Deliveries (page /deliveries), DeliveryDialog, TicketDialog, StatusBadge, TicketWizard (page /tickets/new), TicketDetails, GarmentCapture, ProductPicker, LineList, Totals, TicketLine
+├── Tickets/   TicketOverview (page /tickets), TicketSearchForm, Deliveries (page /deliveries), DeliveryDialog, Inventory (page /inventory), TicketDialog, StatusBadge, TicketWizard (page /tickets/new), TicketDetails, GarmentCapture, ProductPicker, LineList, Totals, TicketLine
 ├── Guests/    GuestSearch (page /guests), GuestPicker, GuestForm, GuestCard
 ├── Catalog/   BranchCatalog (page /), Prices (page /prices)
 ├── Cash/      CashDrawer (page /cash), CollectPayment (page /pay), Receivables (page /receivables), PaymentForm, PaymentList, Withdrawals
