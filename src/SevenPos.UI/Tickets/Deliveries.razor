@@ -1,0 +1,121 @@
+@page "/deliveries"
+@layout PosLayout
+@inject TicketService TicketService
+@inject PosSession Session
+@inject TimeProvider Clock
+
+@* Entregas: the branch's tickets still to hand over, with the cards and a search. "Entregar" opens the
+   confirmation dialog; confirming is on hold until the garment lifecycle is defined. Rules: docs/features/deliveries.md. *@
+
+<PageTitle>Entregas · 7Pos</PageTitle>
+
+<h1>Entregas</h1>
+
+@if (Session.CurrentUser?.Role == UserRole.Marketing)
+{
+    <p class="notice">Mercadotecnia no entrega tickets. Entra con un usuario de sucursal.</p>
+}
+else
+{
+    @if (_list is not null)
+    {
+        <div class="cards">
+            <div><span>Por entregar</span><strong class="blue">@_list.ToDeliver</strong></div>
+            <div><span>Con saldo</span><strong class="@(_list.WithBalance > 0 ? "red" : "grey")">@_list.WithBalance</strong></div>
+            <div><span>Listos</span><strong class="green">@_list.Ready</strong></div>
+            <div><span>Prendas</span><strong class="grey">@_list.Garments</strong></div>
+        </div>
+    }
+
+    <TicketSearchForm Title="Buscar ticket" Fields="_fields" Applied="@_applied.RangeText()" OnSearch="SearchAsync" OnClear="ClearAsync" />
+
+    @if (_list is null)
+    {
+        <p>Cargando…</p>
+    }
+    else if (_list.Rows.Count == 0)
+    {
+        <p class="hint">No hay tickets por entregar con esta búsqueda.</p>
+    }
+    else
+    {
+        <table class="list">
+            <thead>
+                <tr>
+                    <th>Folio</th><th>Fecha</th><th>Cliente</th><th class="money">Prendas</th>
+                    <th class="money">Total</th><th class="money">Saldo</th><th>Estatus</th><th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _list.Rows)
+                {
+                    <tr>
+                        <td>@row.Folio.ToString("D6") <small class="code">@row.PublicOrderId</small></td>
+                        <td>@Display.DateTime(row.CreatedAtUtc)</td>
+                        <td>@row.GuestName</td>
+                        <td class="money">@row.Garments</td>
+                        <td class="money total">@Display.Money(row.Total)</td>
+                        <td class="money @(row.BalanceDue > 0 ? "owed" : "")">@Display.Money(row.BalanceDue)</td>
+                        <td><StatusBadge Status="row.Status" /></td>
+                        <td class="actions">
+                            <button type="button" class="view" title="Ver ticket" @onclick="() => _viewing = row.Id">Ver</button>
+                            <button type="button" class="deliver" @onclick="() => _delivering = row">Entregar</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (_list.Truncated)
+        {
+            <p class="hint">Se muestran los @TicketService.MaxListRows más recientes. Acorta las fechas para ver el resto.</p>
+        }
+    }
+
+    @if (_viewing is { } ticketId)
+    {
+        <TicketDialog TicketId="ticketId" OnClose="CloseViewAsync" />
+    }
+    @if (_delivering is { } ticket)
+    {
+        <DeliveryDialog Ticket="ticket" OnClose="() => _delivering = null" />
+    }
+}
+
+@code {
+    private TicketSearchFields _fields = new();
+    private TicketSearchFields _applied = new();
+    private DeliveryList? _list;
+    private Guid? _viewing;
+    private TicketRow? _delivering;
+
+    protected override async Task OnInitializedAsync() => await ClearAsync();
+
+    private async Task SearchAsync()
+    {
+        _applied = _fields.Copy();
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Entregas starts with no dates: a ticket from months ago that was never picked up still has to be
+    /// handed over, so it must not hide behind a date range.
+    /// </summary>
+    private async Task ClearAsync()
+    {
+        _fields = new TicketSearchFields();
+        await SearchAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
+        _list = await TicketService.ListForDeliveryAsync(user.Id, _applied.ToFilter());
+    }
+
+    /// <summary>Reload on close: the ticket dialog may have changed the ticket (an invoice request).</summary>
+    private async Task CloseViewAsync()
+    {
+        _viewing = null;
+        await LoadAsync();
+    }
+}
