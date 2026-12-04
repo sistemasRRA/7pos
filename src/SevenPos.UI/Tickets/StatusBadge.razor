@@ -1,0 +1,7 @@
+@* A ticket's status as a small colored label. *@
+
+<span class="badge @Status.ToString().ToLowerInvariant()">@Display.Status(Status)</span>
+
+@code {
+    [Parameter, EditorRequired] public TicketStatus Status { get; set; }
+}

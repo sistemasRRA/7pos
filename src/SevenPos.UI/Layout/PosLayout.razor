@@ -11,6 +11,7 @@
             @if (Session.CurrentUser?.Role != UserRole.Marketing)
             {
                 <NavLink href="tickets/new">Nuevo ticket</NavLink>
+                <NavLink href="tickets" Match="NavLinkMatch.All">Tickets</NavLink>
                 <NavLink href="pay">Cobrar</NavLink>
                 <NavLink href="receivables">Por cobrar</NavLink>
                 <NavLink href="cash">Caja</NavLink>
