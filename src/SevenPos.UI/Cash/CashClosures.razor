@@ -1,0 +1,188 @@
+@page "/cash/closures"
+@layout PosLayout
+@implements IAsyncDisposable
+@inject ShiftReportService ReportService
+@inject PosSession Session
+@inject IJSRuntime JS
+@inject IServiceProvider Services
+@inject Microsoft.Extensions.Logging.ILoggerFactory LoggerFactory
+
+@* Cierres de caja: the log of the branch's closed shifts. Each one can be seen (Ver), printed (Imprimir) or
+   saved as an HTML file (Archivo). Rules: docs/features/shift-closures.md. *@
+
+<PageTitle>Cierres de caja · 7Pos</PageTitle>
+
+<h1>Caja</h1>
+<CashTabs />
+
+@if (Session.CurrentUser?.Role == UserRole.Marketing)
+{
+    <p class="notice">Mercadotecnia no maneja la caja. Entra con un usuario de sucursal.</p>
+}
+else if (_closures is null)
+{
+    <p>Cargando…</p>
+}
+else
+{
+    <section class="panel">
+        <header>
+            <h2>Cierres de caja</h2>
+            <span>Bitácora de cortes Z; no se pueden modificar</span>
+        </header>
+        @if (_closures.Rows.Count == 0)
+        {
+            <p class="hint">Todavía no hay cierres de caja en esta sucursal.</p>
+        }
+        else
+        {
+            <table class="list">
+                <thead>
+                    <tr>
+                        <th>Folio</th><th>Apertura</th><th>Cierre</th><th class="money">Efectivo</th><th class="money">Tarjeta</th>
+                        <th class="money">Otros</th><th class="money">Abonos</th><th class="money">CxC turno</th><th class="money">CxC total</th>
+                        <th class="money">Diferencia</th><th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _closures.Rows)
+                    {
+                        <tr>
+                            <td class="code">@Display.ClosureFolio(row.ShiftId, row.ClosedAtUtc)</td>
+                            <td>@Display.DateTime(row.OpenedAtUtc)<small>@row.OpenedBy</small></td>
+                            <td>@Display.DateTime(row.ClosedAtUtc)<small>@row.ClosedBy</small></td>
+                            <td class="money green">@Display.Money(row.Cash)</td>
+                            <td class="money green">@Display.Money(row.Card)</td>
+                            <td class="money green">@Display.Money(row.Other)</td>
+                            <td class="money green">@Display.Money(row.CollectedFromEarlier)</td>
+                            <td class="money">@Display.Money(row.LeftPending)</td>
+                            <td class="money">@Display.Money(row.BranchOutstanding)</td>
+                            <td class="money @(row.CashDifference < 0 ? "red" : "")">@Difference(row.CashDifference)</td>
+                            <td class="actions">
+                                <button type="button" title="Ver" aria-label="Ver" @onclick="() => OpenAsync(row.ShiftId, print: false)">👁</button>
+                                <button type="button" title="Imprimir" aria-label="Imprimir" @onclick="() => OpenAsync(row.ShiftId, print: true)">🖨</button>
+                                <button type="button" title="Guardar archivo" aria-label="Guardar archivo" disabled="@_saving" @onclick="() => SaveFileAsync(row.ShiftId)">📄</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (_closures.HasMore)
+            {
+                <p><button type="button" class="secondary" @onclick="MoreAsync">Ver más</button></p>
+            }
+        }
+        @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+    </section>
+}
+
+@if (_report is not null)
+{
+    <Modal Title="Corte Z" OnClose="() => _report = null">
+        <CorteReport Report="_report" />
+        <div class="dialog-actions">
+            <button type="button" class="secondary" @onclick="PrintAsync">Imprimir</button>
+            <button type="button" class="primary" disabled="@_saving" @onclick="() => SaveFileAsync(_report.Summary.Shift.Id)">Guardar archivo</button>
+        </div>
+    </Modal>
+}
+
+@code {
+    private const int PageSize = 20;
+
+    private int _take = PageSize;
+    private ShiftClosures? _closures;
+    private ShiftReport? _report;
+    private bool _printPending;
+    private bool _saving;
+    private string? _error;
+    private IJSObjectReference? _download;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
+        _closures = await ReportService.ListClosuresAsync(user.Id, _take);
+    }
+
+    private async Task MoreAsync()
+    {
+        _take += PageSize;
+        await LoadAsync();
+    }
+
+    private async Task<ShiftReport?> ReportAsync(Guid shiftId)
+    {
+        _error = null;
+        var report = await ReportService.GetReportAsync(Session.CurrentUser!.Id, shiftId);
+        if (report is null) _error = "No se pudo abrir este cierre.";
+        return report;
+    }
+
+    /// <summary>Opens the report in the dialog; with print, the browser's print window opens once it is on screen.</summary>
+    private async Task OpenAsync(Guid shiftId, bool print)
+    {
+        _report = await ReportAsync(shiftId);
+        _printPending = print && _report is not null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_printPending) return;
+        _printPending = false;
+        await PrintAsync();
+    }
+
+    /// <summary>window.print(). The report's own print styles hide everything else on the page.</summary>
+    private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
+
+    /// <summary>
+    /// Renders the report to HTML on the server (HtmlRenderer, like React's renderToString) and hands it to
+    /// the browser to save as a file that opens without 7Pos.
+    /// </summary>
+    private async Task SaveFileAsync(Guid shiftId)
+    {
+        _saving = true;
+        try
+        {
+            if (await ReportAsync(shiftId) is not { } report) return;
+            await using var renderer = new HtmlRenderer(Services, LoggerFactory);
+            var body = await renderer.Dispatcher.InvokeAsync(async () =>
+            {
+                var output = await renderer.RenderComponentAsync<CorteReport>(
+                    ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(CorteReport.Report)] = report }));
+                return output.ToHtmlString();
+            });
+            var folio = Display.ClosureFolio(shiftId, report.Summary.Shift.ClosedAtUtc!.Value);
+            var title = System.Net.WebUtility.HtmlEncode($"Cierre de caja - {report.BranchName} - {folio}");
+            var html = $"<!DOCTYPE html>\n<html lang=\"es\">\n<head><meta charset=\"utf-8\"><title>{title}</title></head>\n<body>\n{body}\n</body>\n</html>\n";
+
+            _download ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SevenPos.UI/download.js");
+            await _download.InvokeVoidAsync("downloadText", $"cierre-caja-{FileSafe(report.BranchName)}-{folio}.html", "text/html", html);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private static string FileSafe(string text) =>
+        new(text.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
+
+    private static string Difference(decimal difference) =>
+        difference == 0 ? Display.Money(0) : $"{(difference > 0 ? "Sobra" : "Falta")} {Display.Money(Math.Abs(difference))}";
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_download is null) return;
+        try
+        {
+            await _download.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser is already gone; nothing to clean up.
+        }
+    }
+}

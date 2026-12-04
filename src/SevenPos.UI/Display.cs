@@ -106,6 +106,13 @@ public static class Display
         _ => stage.ToString(),
     };
 
+    /// <summary>
+    /// A closed shift's folio for people: "Z-" + local close date + the start of its id, e.g. Z-20261204-3F2A1.
+    /// Only for showing and naming files; the shift is always found by its id.
+    /// </summary>
+    public static string ClosureFolio(Guid shiftId, DateTime closedAtUtc) =>
+        $"Z-{BusinessTime.LocalDate(closedAtUtc):yyyyMMdd}-{shiftId.ToString("N")[..5].ToUpperInvariant()}";
+
     public static string Role(UserRole role) => role switch
     {
         UserRole.Cashier => "Cajero",
