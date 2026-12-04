@@ -21,7 +21,7 @@ Phase 1 as specified is large for one developer, so it is split:
 4. ✅ Guests: search by phone and register ([feature doc](features/guests.md))
 5. ✅ Ticket capture wizard, one row per garment ([feature doc](features/ticket-wizard.md))
    ✅ Real catalog: service lines, modifier groups in step order, the 2026 price lists, a list per branch area ([feature doc](features/real-catalog.md)). Sastrería, 7shoes and Lavandería wait for the client.
-6. ✅ Shift open / close (Corte Z), cash withdrawals, blind count ([feature doc](features/shifts.md)). Built before payments so every payment belongs to a shift. Corte X and the deposit wait for the client.
+6. ✅ Shift open / close (Corte Z), cash withdrawals ([feature doc](features/shifts.md)); the blind count was later replaced (step 16). Built before payments so every payment belongs to a shift. Corte X and the deposit wait for the client.
 7. ✅ Payments: advance when the ticket is created and settlement later, by cash, card (type and brand) or link, with the naturaleza chosen by the cashier, on the open shift ([feature doc](features/payments.md)). The advance is only recommended, and nothing is delivered until paid ([answers](specs/2026-11-28-advance-and-receivables.md)).
 8. ⏸ Garment lifecycle with status history: **on hold, waiting for the client's explanation** ([questions to send](specs/2026-11-27-garment-lifecycle-questions.md))
 9. ✅ Users and branches admin, and each terminal chooses its branch ([feature doc](features/user-admin.md)). Built while step 8 waits.
@@ -30,7 +30,8 @@ Phase 1 as specified is large for one developer, so it is split:
 12. ✅ Consultar tickets: search the branch's tickets with totals, and a dialog with garments, payments and the factura ([feature doc](features/tickets.md)). Delivery and printing come later; "Público general" is ⏸ on hold.
 13. ✅ Entregas: the tickets still to hand over, with cards and a confirmation dialog ([feature doc](features/deliveries.md)). Confirming is ⏸ on hold with step 8.
 14. ✅ Inventario de prendas: the garments in the branch by stage, by service and product, and by label ([feature doc](features/garment-inventory.md)). Every garment stays in "Recepción" until step 8.
-15. ✅ Cierres de caja: the log of closed shifts, with the Corte Z report to view, print or save as a file ([feature doc](features/shift-closures.md)). The Efectivo and Tarjetas tabs and deposits come later (deposits wait for question 4).
+15. ✅ Cierres de caja: the log of closed shifts, with the Corte Z report to view, print or save as a file ([feature doc](features/shift-closures.md)). 
+16. ✅ Caja with Efectivo and Tarjetas tabs: count by bill and by card, deposits (cash and card batch), Recibido and change on cash payments, and a close with the cash and card cuadre ([feature doc](features/shifts.md)). The count is no longer blind ([ADR 0015](decisions/0015-caja-shows-expected-amounts.md)).
 
 **1b · Promotions and coupons:** campaigns, rule-based promotions, coupons, ticket discounts.
 
@@ -74,13 +75,14 @@ Not blocking, but needed before going live:
 3. **IVA details:** confirm `IVA = Total − round(Total / 1.16, 2)`, per ticket; any 8% border-zone branch. *(CFDI: customers do ask for invoices; the request is built, see [invoicing](features/invoicing.md).)*
 
 Blocking the **shift close** and **garment lifecycle**:
-4. **Deposit formula:** cash collected − withdrawals? Does the opening float stay in the drawer?
+4. **Deposit formula:** cash collected − withdrawals? Does the opening float stay in the drawer? (Deposits are recorded as typed meanwhile.)
 5. **Withdrawal fields:** reason, who authorizes, signature or receipt?
 6. **Status history details:** who / when / from → to, location, per garment or per ticket, when to notify the customer.
 
 Not blocking yet:
 7. **Several PCs per branch:** affects folio generation, especially offline in Phase 2.
 8. **Automatic logout** after how many idle minutes? Manager unlock? PIN length? (see [PIN login](features/pin-login.md))
+9. **Blind count:** may the cashier see the expected amounts while counting? ([ADR 0015](decisions/0015-caja-shows-expected-amounts.md))
 9. **ID types:** ER rev. 2 mixes integer and UUID keys; we use UUIDs everywhere. Acceptable?
 10. **Offline points and wallet (Phase 2):** can points be spent offline? How do we prevent double spending?
 11. **Hash chain scope** for the audit log and ledger: per branch, per guest, or global?

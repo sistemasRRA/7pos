@@ -26,8 +26,8 @@ The customer can pay **part or all** of a ticket when it is created (an **advanc
 11. Any amount up to the **balance**.
 12. Tickets of another branch and cancelled tickets cannot be paid.
 
-**Cash and change** (page only)
-13. For cash, the cashier may type what the customer hands over; the screen shows the **change**. Only the amount paid is recorded and counted in the drawer, never the cash received.
+**Cash and change**
+13. For cash, the cashier may type what the customer hands over (**Recibido**), and optionally the bills and coins; the screen shows the **change**. Both are stored on the payment (`CashReceived`, `ReceivedBills`) and listed in Caja → Efectivo. Recibido is never less than the amount, has whole cents, and the bills (when given) add up to it. Only the amount paid counts in the drawer; the change goes back out. The database refuses Recibido on a payment that isn't cash, or below the amount.
 
 **Concurrency**
 14. Two terminals paying the same ticket run one after the other (the ticket row is locked `FOR UPDATE`), so together they can never pay more than the balance.

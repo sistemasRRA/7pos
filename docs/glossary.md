@@ -21,7 +21,7 @@ The client documents are in Spanish; the code is in English. Use this table to t
 | Ticket_Items_Modificadores | `GarmentModifier` | Extras sold on that exact garment. Cargo_Aplicado → `ChargeApplied`. |
 | Transacciones_Pagos | `Payment` | Naturaleza → `Type`; Metodo_Pago → `Method`. |
 | Cajas_Turnos | `Shift` | A cashier shift. Fondo_Inicial → `OpeningCash`. |
-| Declaración ciega | `BlindCashCount` | Cash counted before seeing the expected amount. |
+| Declaración ciega | (not used) | A count made without seeing the expected amount. 7Pos shows the expected amounts instead ([ADR 0015](decisions/0015-caja-shows-expected-amounts.md)). |
 | Faltante / Sobrante | `CashDifference` | Negative = short, positive = over. |
 | Salidas de efectivo | `CashWithdrawal` | Cash taken out of the drawer (supplier, expenses, pickups). |
 | Asistencias_RRHH | `Attendance` | Time clock entries. |
@@ -43,8 +43,11 @@ The client documents are in Spanish; the code is in English. Use this table to t
 | Client term | Meaning | Code (when it exists) |
 |---|---|---|
 | Corte X | Mid-shift report that does not close the drawer. Not built: what it shows is an open question ([shifts](features/shifts.md#open-questions-for-the-client)) | `Shift` (planned) |
-| Corte Z | Closing a shift: blind count, then expected vs counted cash. Also used at a shift change | `ShiftService.CloseAsync` |
-| Conteo ciego | The cash counted at the close **before** seeing the expected amount | `Shift.BlindCashCount` |
+| Corte Z | Closing a shift with the saved counts: expected vs counted cash and card. Also used at a shift change | `ShiftService.CloseAsync`, `ShiftReportService.GetReportAsync` |
+| Conteo físico | The cash counted by bill and coin, saved on the shift and used at the close | `Shift.CashCount`, `Shift.CountedCash` |
+| Conteo de terminal / cierre de lote | The card terminal's totals by type and brand | `Shift.CardCount`, `Shift.CountedCard` |
+| Depósito | Cash taken to the bank, or a card batch settled by the terminal | `Deposit`, `ShiftService.DepositAsync` |
+| Recibido / Cambio | What the customer hands over in cash, and the change given back | `Payment.CashReceived`, `Payment.Change` |
 | Efectivo esperado | Opening cash + cash payments − withdrawals | `ShiftSummary.ExpectedCash` |
 | Sobrante / Faltante | Counted cash above / below the expected cash | `Shift.CashDifference` (+ / −) |
 | Pulverizar | Splitting a ticket into one row per garment | `Garment` |
