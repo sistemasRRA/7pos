@@ -87,6 +87,25 @@ public static class Display
         _ => status.ToString(),
     };
 
+    public static string GarmentStatus(GarmentStatus status) => status switch
+    {
+        Core.Tickets.GarmentStatus.Dirty => "Recepción",
+        Core.Tickets.GarmentStatus.InTransit => "En tránsito",
+        Core.Tickets.GarmentStatus.Washed => "Lavado",
+        Core.Tickets.GarmentStatus.Ironed => "Planchado",
+        Core.Tickets.GarmentStatus.Assembled => "Listo para entregar",
+        Core.Tickets.GarmentStatus.Delivered => "Entregado",
+        _ => status.ToString(),
+    };
+
+    public static string Stage(GarmentStage stage) => stage switch
+    {
+        GarmentStage.Received => "Recepcionadas sin iniciar",
+        GarmentStage.InProcess => "En proceso",
+        GarmentStage.ReadyForPickup => "Por entregar",
+        _ => stage.ToString(),
+    };
+
     public static string Role(UserRole role) => role switch
     {
         UserRole.Cashier => "Cajero",
