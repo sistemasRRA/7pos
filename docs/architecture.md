@@ -91,7 +91,7 @@ SevenPos.Core/
 │                  PriceListService, CatalogImporter
 ├── Guests/        Guest, GuestAddress, PhoneNumber, GuestService
 ├── Tickets/       Ticket, Garment, GarmentModifier, TicketService, GarmentInventoryService
-├── Cash/          Shift, Payment, CashWithdrawal, ShiftService, PaymentService, ReceivablesService
+├── Cash/          Shift, Payment, CashWithdrawal, ShiftService, ShiftReportService, PaymentService, ReceivablesService
 ├── Invoicing/     InvoiceRequest, CfdiCatalog, InvoiceService
 ├── Data/          PosDbContext, PosDatabase, SeedData, Migrations
 └── GlobalUsings.cs  imports every area's namespace once for the whole project
@@ -110,7 +110,7 @@ SevenPos.UI/
 ├── Tickets/   TicketOverview (page /tickets), TicketSearchForm, Deliveries (page /deliveries), DeliveryDialog, Inventory (page /inventory), TicketDialog, StatusBadge, TicketWizard (page /tickets/new), TicketDetails, GarmentCapture, ProductPicker, LineList, Totals, TicketLine
 ├── Guests/    GuestSearch (page /guests), GuestPicker, GuestForm, GuestCard
 ├── Catalog/   BranchCatalog (page /), Prices (page /prices)
-├── Cash/      CashDrawer (page /cash), CollectPayment (page /pay), Receivables (page /receivables), PaymentForm, PaymentList, Withdrawals
+├── Cash/      CashDrawer (page /cash), CashClosures (page /cash/closures), CorteReport, CashTabs, CollectPayment (page /pay), Receivables (page /receivables), PaymentForm, PaymentList, Withdrawals
 ├── Login/     PinLogin (page /login), PinPad, TerminalBranchStore
 ├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), PinFields
 ├── Invoicing/ InvoiceRequestForm, InvoiceRequestSummary

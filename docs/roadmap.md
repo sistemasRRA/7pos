@@ -30,6 +30,7 @@ Phase 1 as specified is large for one developer, so it is split:
 12. ✅ Consultar tickets: search the branch's tickets with totals, and a dialog with garments, payments and the factura ([feature doc](features/tickets.md)). Delivery and printing come later; "Público general" is ⏸ on hold.
 13. ✅ Entregas: the tickets still to hand over, with cards and a confirmation dialog ([feature doc](features/deliveries.md)). Confirming is ⏸ on hold with step 8.
 14. ✅ Inventario de prendas: the garments in the branch by stage, by service and product, and by label ([feature doc](features/garment-inventory.md)). Every garment stays in "Recepción" until step 8.
+15. ✅ Cierres de caja: the log of closed shifts, with the Corte Z report to view, print or save as a file ([feature doc](features/shift-closures.md)). The Efectivo and Tarjetas tabs and deposits come later (deposits wait for question 4).
 
 **1b · Promotions and coupons:** campaigns, rule-based promotions, coupons, ticket discounts.
 

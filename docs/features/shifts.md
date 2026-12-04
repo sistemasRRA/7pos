@@ -49,7 +49,7 @@ Source: ER rev. 2 (`Cajas_Turnos`, `Salidas de efectivo`) and the [client answer
 ## Not built yet
 - **Corte X** (see the open questions).
 - **The deposit:** how much cash to take to the bank the next day.
-- Printing the close report and emailing it to `Branch.AlertEmails`.
+- Emailing the close report to `Branch.AlertEmails`. (Earlier closures can be seen, printed and saved in [Cierres de caja](shift-closures.md).)
 - A list of past closes for managers.
 
 ## Open questions (for the client)
