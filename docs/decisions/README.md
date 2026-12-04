@@ -30,3 +30,4 @@ Statuses: **Proposed** → **Accepted** → (optionally) **Superseded by NNNN**.
 | [0012](0012-percentage-modifiers-on-list-price.md) | Percentage modifiers apply to the list price | Accepted |
 | [0013](0013-no-manual-discounts.md) | No manual discounts | Accepted |
 | [0014](0014-service-lines-and-modifier-groups.md) | Service lines and modifier groups | Accepted |
+| [0015](0015-caja-shows-expected-amounts.md) | The Caja shows the expected amounts while the shift is open | Accepted |
