@@ -18,6 +18,17 @@ public enum TicketError
     InvalidPayment, PaymentMethodNotAccepted, CardDetailsRequired, PaymentExceedsTotal, NoOpenShift,
 }
 
+/// <summary>One row of the Tickets list.</summary>
+public record TicketRow(
+    Guid Id, int Folio, string PublicOrderId, DateTime CreatedAtUtc, string GuestName,
+    int Garments, decimal Total, decimal BalanceDue, TicketStatus Status);
+
+/// <summary>
+/// The branch's tickets, newest first (at most <see cref="TicketService.MaxListRows"/>; Truncated says more exist),
+/// and the totals of all of them, leaving out cancelled tickets.
+/// </summary>
+public record TicketList(IReadOnlyList<TicketRow> Rows, bool Truncated, int Tickets, decimal Sales, decimal Pending, int Garments);
+
 public record TicketCreation(Ticket? Ticket, TicketError? Error)
 {
     public bool Succeeded => Ticket is not null;
@@ -165,7 +176,7 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
         var ticket = await db.Tickets
             .Include(t => t.Guest)
             .Include(t => t.Payments.OrderBy(p => p.PaidAtUtc))
-            .Include(t => t.Garments).ThenInclude(g => g.Product)
+            .Include(t => t.Garments).ThenInclude(g => g.Product).ThenInclude(p => p!.ServiceLine)
             .Include(t => t.Garments).ThenInclude(g => g.Modifiers).ThenInclude(m => m.Modifier).ThenInclude(m => m!.Group)
             .AsNoTracking()
             .AsSplitQuery()
@@ -182,6 +193,44 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
     /// The branch's tickets matching what the cashier typed: the order number (any case),
     /// the folio (with or without leading zeros) or the guest's phone. Newest first, at most 20.
     /// </summary>
+    public const int MaxListRows = 500;
+
+    /// <summary>
+    /// The tickets of the user's branch created from <paramref name="fromUtc"/> (null = all), newest first,
+    /// with the totals. Null when the user is not active branch staff.
+    /// </summary>
+    public async Task<TicketList?> ListAsync(Guid actorUserId, DateTime? fromUtc)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
+        if (actor is not { IsActive: true } || actor.Role == UserRole.Marketing) return null;
+
+        var tickets = db.Tickets.Where(t => t.BranchId == actor.BranchId && t.IsActive);
+        if (fromUtc is { } from) tickets = tickets.Where(t => t.CreatedAtUtc >= from);
+
+        var rows = await tickets
+            .OrderByDescending(t => t.CreatedAtUtc).ThenByDescending(t => t.Folio)
+            .Take(MaxListRows + 1)
+            .Select(t => new TicketRow(t.Id, t.Folio, t.PublicOrderId, t.CreatedAtUtc, t.Guest!.FullName,
+                t.Garments.Count, t.Total, t.BalanceDue, t.Status))
+            .ToListAsync();
+
+        var counted = tickets.Where(t => t.Status != TicketStatus.Cancelled);
+        var totals = await counted
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                Tickets = g.Count(),
+                Sales = g.Sum(t => t.Total),
+                Pending = g.Sum(t => t.BalanceDue),
+                Garments = g.Sum(t => t.Garments.Count),
+            })
+            .SingleOrDefaultAsync();
+
+        return new TicketList(rows.Take(MaxListRows).ToList(), rows.Count > MaxListRows,
+            totals?.Tickets ?? 0, totals?.Sales ?? 0, totals?.Pending ?? 0, totals?.Garments ?? 0);
+    }
+
     public async Task<List<Ticket>> FindAsync(Guid branchId, string query)
     {
         query = query.Trim();

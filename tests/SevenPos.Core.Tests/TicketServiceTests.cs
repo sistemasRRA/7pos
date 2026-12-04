@@ -548,4 +548,77 @@ public class TicketServiceTests : IDisposable
     {
         Assert.Null(await _tickets.GetAsync(Guid.NewGuid()));
     }
+
+    // ---------- Tickets list ----------
+
+    [Fact]
+    public async Task List_ShowsTheBranchsTickets_NewestFirst_WithGuestGarmentsAndBalance()
+    {
+        OpenShift();
+        var older = (await CreateAsync(Garment(_shirt), Garment(_jeans))).Ticket!;   // 55 + 60
+        _clock.Advance(TimeSpan.FromHours(1));
+        var newer = (await _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt)],
+            new NewPayment(20, PaymentMethod.Cash)))).Ticket!;
+
+        var list = await _tickets.ListAsync(_cashier.Id, fromUtc: null);
+
+        Assert.Equal([newer.Id, older.Id], list!.Rows.Select(r => r.Id));
+        var row = list.Rows[1];
+        Assert.Equal((older.Folio, older.PublicOrderId, "Ana López", 2, 115m, 115m, TicketStatus.Received),
+            (row.Folio, row.PublicOrderId, row.GuestName, row.Garments, row.Total, row.BalanceDue, row.Status));
+        Assert.Equal(35m, list.Rows[0].BalanceDue);
+    }
+
+    [Fact]
+    public async Task List_Totals_CountTicketsSalesPendingAndGarments_LeavingOutCancelled()
+    {
+        OpenShift();
+        await CreateAsync(Garment(_shirt), Garment(_jeans));                              // 115, owes 115
+        await _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt)],
+            new NewPayment(55, PaymentMethod.Cash)));                                    // 55, paid
+        var cancelled = (await CreateAsync(Garment(_jeans))).Ticket!;
+        await using (var db = _database.CreateDbContext())
+        {
+            (await db.Tickets.SingleAsync(t => t.Id == cancelled.Id)).Status = TicketStatus.Cancelled;
+            await db.SaveChangesAsync();
+        }
+
+        var list = (await _tickets.ListAsync(_cashier.Id, fromUtc: null))!;
+
+        Assert.Equal(3, list.Rows.Count); // the cancelled ticket is listed, with its status
+        Assert.Equal((2, 170m, 115m, 3), (list.Tickets, list.Sales, list.Pending, list.Garments));
+    }
+
+    [Fact]
+    public async Task List_FromADate_LeavesOutOlderTickets_AndOtherBranches()
+    {
+        var old = (await CreateAsync(Garment(_shirt))).Ticket!;
+        _clock.Advance(TimeSpan.FromDays(10));
+        var recent = (await CreateAsync(Garment(_jeans))).Ticket!;
+        await _tickets.CreateAsync(new NewTicket(_otherCashier.Id, _guest.Id, [Garment(_shirt)]));
+
+        var list = (await _tickets.ListAsync(_cashier.Id, fromUtc: Now.AddDays(-1)))!;
+
+        Assert.Equal([recent.Id], list.Rows.Select(r => r.Id));
+        Assert.Equal(2, (await _tickets.ListAsync(_cashier.Id, fromUtc: null))!.Rows.Count);
+        Assert.DoesNotContain(old.Id, list.Rows.Select(r => r.Id));
+    }
+
+    [Fact]
+    public async Task List_IsForActiveBranchStaff()
+    {
+        Assert.NotNull(await _tickets.ListAsync(_cashier.Id, null));
+        Assert.Null(await _tickets.ListAsync(_marketing.Id, null));
+        Assert.Null(await _tickets.ListAsync(_formerCashier.Id, null));
+    }
+
+    [Fact]
+    public async Task Get_IncludesEachGarmentsServiceLine()
+    {
+        var ticket = (await CreateAsync(Garment(_shirt))).Ticket!;
+
+        var saved = await _tickets.GetAsync(ticket.Id);
+
+        Assert.Equal("Tintorería", saved!.Garments.Single().Product!.ServiceLine!.Name);
+    }
 }
