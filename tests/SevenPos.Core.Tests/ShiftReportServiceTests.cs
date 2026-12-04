@@ -59,7 +59,7 @@ public class ShiftReportServiceTests : IDisposable
         {
             BranchId = (branch ?? _branch).Id, UserId = _cashier.Id, OpeningCash = openingCash, OpenedAtUtc = openedAtUtc,
             ClosedAtUtc = closedAtUtc, ClosedByUserId = closedAtUtc is null ? null : _manager.Id,
-            BlindCashCount = closedAtUtc is null ? null : openingCash + difference, CashDifference = closedAtUtc is null ? null : difference,
+            CountedCash = closedAtUtc is null ? null : openingCash + difference, CashDifference = closedAtUtc is null ? null : difference,
         };
         db.Shifts.Add(shift);
         db.SaveChanges();
@@ -243,7 +243,7 @@ public class ShiftReportServiceTests : IDisposable
         var report = (await _reports.GetReportAsync(_cashier.Id, shift.Id))!;
 
         Assert.Equal("Leones", report.BranchName);
-        Assert.Equal((300m, 305m, 5m), (report.Summary.ExpectedCash, report.Summary.Shift.BlindCashCount, report.Summary.Shift.CashDifference));
+        Assert.Equal((300m, 305m, 5m), (report.Summary.ExpectedCash, report.Summary.Shift.CountedCash, report.Summary.Shift.CashDifference));
     }
 
     [Fact]

@@ -351,7 +351,8 @@ public class PaymentServiceTests : IDisposable
     {
         await OpenShiftAsync();
         var ticket = AddTicket(total: 300);
-        await _shifts.CloseAsync(_cashier.Id, 500);
+        await _shifts.SaveCashCountAsync(_cashier.Id, [new BillCount { Value = 500, Count = 1 }]);
+        await _shifts.CloseAsync(_cashier.Id);
 
         Assert.Equal(PaymentError.NoOpenShift, (await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(100, PaymentMethod.Cash))).Error);
     }

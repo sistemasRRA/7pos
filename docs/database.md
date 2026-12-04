@@ -57,6 +57,20 @@ erDiagram
         text sync_status
         bool is_active
     }
+    deposits {
+        uuid id PK
+        uuid shift_id FK
+        uuid user_id FK
+        text kind
+        numeric amount
+        text observations "nullable"
+        timestamptz created_at_utc
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
+        jsonb bills "nullable"
+        jsonb cards "nullable"
+    }
     garment_modifiers {
         uuid id PK
         uuid garment_id FK
@@ -211,12 +225,18 @@ erDiagram
         numeric opening_cash
         timestamptz opened_at_utc
         timestamptz closed_at_utc "nullable"
-        numeric blind_cash_count "nullable"
+        numeric counted_cash "nullable"
         numeric cash_difference "nullable"
         timestamptz last_modified_utc
         text sync_status
         bool is_active
         uuid closed_by_user_id FK "nullable"
+        jsonb card_count "nullable"
+        timestamptz card_counted_at_utc "nullable"
+        numeric card_difference "nullable"
+        jsonb cash_count "nullable"
+        timestamptz cash_counted_at_utc "nullable"
+        numeric counted_card "nullable"
     }
     tickets {
         uuid id PK
@@ -273,6 +293,7 @@ erDiagram
     service_lines ||--o{ modifier_groups : "service_line_id"
     service_lines ||--o{ products : "service_line_id"
     shifts ||--o{ cash_withdrawals : "shift_id"
+    shifts ||--o{ deposits : "shift_id"
     shifts ||--o{ payments : "shift_id"
     shifts |o--o{ tickets : "shift_id"
     tickets ||--o{ garments : "ticket_id"
@@ -281,6 +302,7 @@ erDiagram
     users ||--o{ attendances : "user_id"
     users |o--o{ audit_logs : "user_id"
     users ||--o{ cash_withdrawals : "user_id"
+    users ||--o{ deposits : "user_id"
     users ||--o{ invoice_requests : "requested_by_user_id"
     users ||--o{ payments : "user_id"
     users ||--o{ price_list_items : "set_by_user_id"

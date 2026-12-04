@@ -109,7 +109,7 @@
     <div class="corte-grid">
         <div>
             @Row("Fondo + efectivo − retiros", Display.Money(Summary.ExpectedCash))
-            @Row("Efectivo contado", Display.Money(Shift.BlindCashCount ?? 0))
+            @Row("Efectivo contado", Display.Money(Shift.CountedCash ?? 0))
             <div class="corte-row @DifferenceClass">
                 <span>@DifferenceLabel</span><strong>@Display.Money(Math.Abs(Shift.CashDifference ?? 0))</strong>
             </div>

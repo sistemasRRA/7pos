@@ -143,7 +143,12 @@ public class ReceivablesServiceTests : IDisposable
 
     private async Task<Shift> OpenShiftAsync() => (await _shifts.OpenAsync(_cashier.Id, 500)).Shift!;
 
-    private async Task<ShiftReceivables> CloseAsync() => (await _shifts.CloseAsync(_cashier.Id, 0)).Summary!.Receivables;
+    /// <summary>Closes with an empty cash count: the receivables don't depend on the count.</summary>
+    private async Task<ShiftReceivables> CloseAsync()
+    {
+        await _shifts.SaveCashCountAsync(_cashier.Id, []);
+        return (await _shifts.CloseAsync(_cashier.Id)).Summary!.Receivables;
+    }
 
     private Task PayAsync(Ticket ticket, decimal amount) => _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(amount, PaymentMethod.Cash));
 

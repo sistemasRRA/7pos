@@ -31,7 +31,7 @@ else if (_closed is not null)
                 <tr><th>+ Cobros en efectivo</th><td class="money">@Display.Money(_closed.CashPayments)</td></tr>
                 <tr><th>− Retiros</th><td class="money">@Display.Money(_closed.WithdrawalsTotal)</td></tr>
                 <tr class="total"><th>Efectivo esperado</th><td class="money">@Display.Money(_closed.ExpectedCash)</td></tr>
-                <tr><th>Efectivo contado</th><td class="money">@Display.Money(_closed.Shift.BlindCashCount!.Value)</td></tr>
+                <tr><th>Efectivo contado</th><td class="money">@Display.Money(_closed.Shift.CountedCash!.Value)</td></tr>
                 <tr class="@DifferenceClass(_closed.Shift.CashDifference!.Value)">
                     <th>@DifferenceLabel(_closed.Shift.CashDifference.Value)</th>
                     <td class="money">@Display.Money(Math.Abs(_closed.Shift.CashDifference.Value))</td>
@@ -128,10 +128,9 @@ else
     {
         <form class="panel" @onsubmit="CloseAsync">
             <h2>Cerrar caja (Corte Z)</h2>
-            <p>Cuenta todo el efectivo del cajón y escribe el total. Verás si sobra o falta <strong>después</strong> de cerrar.</p>
-            <label>Efectivo contado
-                <input type="number" step="0.01" min="0" @bind="_countedCash" required />
-            </label>
+            <p>Cuenta los billetes y monedas del cajón.</p>
+            <BillCounter Counts="_cashCount" />
+            <p>Efectivo contado: <strong>@Display.Money(BillCounter.Total(_cashCount))</strong></p>
             @if (_error is not null) { <p class="error" role="alert">@_error</p> }
             <div class="choices">
                 <button type="button" class="secondary" @onclick="CancelClose" disabled="@_saving">Cancelar</button>
@@ -174,7 +173,7 @@ else
     private string? _withdrawReason;
     private bool _withdrawn;
     private bool _closing;
-    private decimal? _countedCash;
+    private Dictionary<decimal, int> _cashCount = [];
 
     private Guid UserId => Session.CurrentUser!.Id;
 
@@ -220,11 +219,12 @@ else
     {
         await SaveAsync(async () =>
         {
-            var result = await ShiftService.CloseAsync(UserId, _countedCash ?? -1);
+            if (await ShiftService.SaveCashCountAsync(UserId, BillCounter.ToBills(_cashCount)) is { } countError) return countError;
+            var result = await ShiftService.CloseAsync(UserId);
             if (result.Error is { } error) return error;
             _closed = result.Summary;
             _closing = false;
-            _countedCash = null;
+            _cashCount = [];
             return null;
         });
     }
@@ -270,6 +270,8 @@ else
         ShiftError.NoOpenShift => "La caja ya está cerrada.",
         ShiftError.ReasonRequired => "Escribe el motivo del retiro.",
         ShiftError.NotEnoughCash => "El retiro es mayor que el efectivo que debe haber en la caja.",
+        ShiftError.InvalidCount => "Revisa el conteo: solo números enteros de 0 en adelante.",
+        ShiftError.CountRequired => "Guarda el conteo de efectivo antes de cerrar la caja.",
         _ => "No se pudo guardar.",
     };
 }

@@ -76,6 +76,67 @@ namespace SevenPos.Core.Data.Migrations
                     b.ToTable("cash_withdrawals", (string)null);
                 });
 
+            modelBuilder.Entity("SevenPos.Core.Cash.Deposit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTime>("LastModifiedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified_utc");
+
+                    b.Property<string>("Observations")
+                        .HasColumnType("text")
+                        .HasColumnName("observations");
+
+                    b.Property<Guid>("ShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shift_id");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sync_status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_deposits");
+
+                    b.HasIndex("ShiftId")
+                        .HasDatabaseName("ix_deposits_shift_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_deposits_user_id");
+
+                    b.ToTable("deposits", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_deposits_amount_positive", "amount > 0");
+                        });
+                });
+
             modelBuilder.Entity("SevenPos.Core.Cash.Payment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -169,14 +230,22 @@ namespace SevenPos.Core.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<decimal?>("BlindCashCount")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("numeric(12,2)")
-                        .HasColumnName("blind_cash_count");
-
                     b.Property<Guid>("BranchId")
                         .HasColumnType("uuid")
                         .HasColumnName("branch_id");
+
+                    b.Property<DateTime?>("CardCountedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("card_counted_at_utc");
+
+                    b.Property<decimal?>("CardDifference")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("card_difference");
+
+                    b.Property<DateTime?>("CashCountedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cash_counted_at_utc");
 
                     b.Property<decimal?>("CashDifference")
                         .HasPrecision(12, 2)
@@ -190,6 +259,16 @@ namespace SevenPos.Core.Data.Migrations
                     b.Property<Guid?>("ClosedByUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("closed_by_user_id");
+
+                    b.Property<decimal?>("CountedCard")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("counted_card");
+
+                    b.Property<decimal?>("CountedCash")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("counted_cash");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -1259,6 +1338,86 @@ namespace SevenPos.Core.Data.Migrations
                         .HasConstraintName("fk_cash_withdrawals_users_user_id");
                 });
 
+            modelBuilder.Entity("SevenPos.Core.Cash.Deposit", b =>
+                {
+                    b.HasOne("SevenPos.Core.Cash.Shift", null)
+                        .WithMany("Deposits")
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_deposits_shifts_shift_id");
+
+                    b.HasOne("SevenPos.Core.Organization.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_deposits_users_user_id");
+
+                    b.OwnsMany("SevenPos.Core.Cash.BillCount", "Bills", b1 =>
+                        {
+                            b1.Property<Guid>("DepositId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Count")
+                                .HasColumnType("integer");
+
+                            b1.Property<decimal>("Value")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)");
+
+                            b1.HasKey("DepositId", "Id");
+
+                            b1.ToTable("deposits");
+
+                            b1.ToJson("bills");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DepositId")
+                                .HasConstraintName("fk_deposits_deposits_deposit_id");
+                        });
+
+                    b.OwnsMany("SevenPos.Core.Cash.CardCount", "Cards", b1 =>
+                        {
+                            b1.Property<Guid>("DepositId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)");
+
+                            b1.Property<string>("Brand")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.HasKey("DepositId", "Id");
+
+                            b1.ToTable("deposits");
+
+                            b1.ToJson("cards");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DepositId")
+                                .HasConstraintName("fk_deposits_deposits_deposit_id");
+                        });
+
+                    b.Navigation("Bills");
+
+                    b.Navigation("Cards");
+                });
+
             modelBuilder.Entity("SevenPos.Core.Cash.Payment", b =>
                 {
                     b.HasOne("SevenPos.Core.Cash.Shift", null)
@@ -1298,7 +1457,8 @@ namespace SevenPos.Core.Data.Migrations
                                 .HasPrecision(12, 2)
                                 .HasColumnType("numeric(12,2)");
 
-                            b1.HasKey("PaymentId", "Id");
+                            b1.HasKey("PaymentId", "Id")
+                                .HasName("pk_payments");
 
                             b1.ToTable("payments");
 
@@ -1333,6 +1493,70 @@ namespace SevenPos.Core.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_shifts_users_user_id");
+
+                    b.OwnsMany("SevenPos.Core.Cash.CardCount", "CardCount", b1 =>
+                        {
+                            b1.Property<Guid>("ShiftId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)");
+
+                            b1.Property<string>("Brand")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.HasKey("ShiftId", "Id")
+                                .HasName("pk_shifts");
+
+                            b1.ToTable("shifts");
+
+                            b1.ToJson("card_count");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ShiftId")
+                                .HasConstraintName("fk_shifts_shifts_shift_id");
+                        });
+
+                    b.OwnsMany("SevenPos.Core.Cash.BillCount", "CashCount", b1 =>
+                        {
+                            b1.Property<Guid>("ShiftId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Count")
+                                .HasColumnType("integer");
+
+                            b1.Property<decimal>("Value")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)");
+
+                            b1.HasKey("ShiftId", "Id");
+
+                            b1.ToTable("shifts");
+
+                            b1.ToJson("cash_count");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ShiftId")
+                                .HasConstraintName("fk_shifts_shifts_shift_id");
+                        });
+
+                    b.Navigation("CardCount");
+
+                    b.Navigation("CashCount");
                 });
 
             modelBuilder.Entity("SevenPos.Core.Catalog.Modifier", b =>
@@ -1589,6 +1813,8 @@ namespace SevenPos.Core.Data.Migrations
 
             modelBuilder.Entity("SevenPos.Core.Cash.Shift", b =>
                 {
+                    b.Navigation("Deposits");
+
                     b.Navigation("Payments");
 
                     b.Navigation("Withdrawals");
