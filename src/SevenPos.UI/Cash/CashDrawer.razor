@@ -1,10 +1,9 @@
 @page "/cash"
-@page "/cash/cards"
+@page "/cash/{Tab}"
 @layout PosLayout
 @inject ShiftService ShiftService
 @inject ShiftReportService ReportService
 @inject PosSession Session
-@inject NavigationManager Navigation
 
 @* The branch's cash drawer. Closed: open it with the opening cash. Open: the Efectivo and Tarjetas tabs
    (expected amounts, counts, deposits, payments), "Realizar depósito" and "Cerrar caja". The expected
@@ -95,6 +94,13 @@ else
 }
 
 @code {
+    /// <summary>
+    /// "cards" for Tarjetas; empty for Efectivo. A route parameter, so Blazor updates the page when the
+    /// cashier switches tabs (the same page serves both addresses). /cash/closures is its own page:
+    /// a fixed route wins over a parameter.
+    /// </summary>
+    [Parameter] public string? Tab { get; set; }
+
     private bool _loading = true;
     private bool _saving;
     private string? _error;
@@ -111,9 +117,10 @@ else
     /// <summary>The Corte Z of the shift just closed.</summary>
     private ShiftReport? _report;
 
-    private bool CardsTab => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("cash/cards", StringComparison.OrdinalIgnoreCase);
+    private bool CardsTab => string.Equals(Tab, "cards", StringComparison.OrdinalIgnoreCase);
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    /// <summary>Runs on the first visit and on every tab switch: reload, so each tab shows the latest numbers.</summary>
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
 
     private async Task LoadAsync()
     {
