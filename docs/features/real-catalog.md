@@ -1,7 +1,7 @@
 # Real catalog (2026 price lists)
 
 ## What it does
-Loads Marketing's 2026 price lists into the POS and sells them the way the client works: products belong to a **service line** (Tintorería, Planchado, 7PLUS…), and the extras are **groups** asked **step by step** in the order of the lists (1 Tamaño, 2 Textil, 3 Suciedad, 4 Relleno, 5 Espesor, 6 Almidón, 7 Extra, 8 Urgente), one option or none per group. Each branch sells from the list (A, AA, B, C) of the **area where it is located**, and Marketing sets that list per branch.
+Loads Marketing's 2026 price lists into the POS and sells them the way the client works: products belong to a **service line** (Tintorería, Planchado, 7PLUS…), and the extras are **groups** shown **in the step order** of the lists (1 Tamaño, 2 Textil, 3 Suciedad, 4 Relleno, 5 Espesor, 6 Almidón, 7 Extra, 8 Urgente), one option or none per group. Each branch sells from the list (A, AA, B, C) of the **area where it is located**, and Marketing sets that list per branch.
 
 Source: [client answers, third round](../specs/2026-11-26-modifier-groups-and-full-list-a.md) and the transcribed CSVs in [docs/specs](../specs/README.md).
 
@@ -13,7 +13,7 @@ Source: [client answers, third round](../specs/2026-11-26-modifier-groups-and-fu
 3. A product offers **only the options assigned to it** (`ProductModifier`). A group with no assigned option is never asked for that product.
 
 **Capture** (`TicketService`, `GarmentCapture`)
-4. The wizard asks the groups in step order. For each one the cashier picks **one option or "Ninguno"**; "Atrás" changes the last answer.
+4. The wizard shows **all the product's groups at once**, in step order, so the cashier picks the options they need without going question by question (developer's decision, 2026-12-04). Each group starts on **"Ninguno"** and takes **one option at most**: tapping another option replaces it. The price updates as they pick.
 5. A garment with two options of the same group is refused (`MoreThanOneOptionPerGroup`).
 6. Every percentage is of the list price ([ADR 0012](../decisions/0012-percentage-modifiers-on-list-price.md)): an EDREDON at $235, Mediano (15%) and Urgente (50%) costs $235 + $35.25 + $117.50 = $387.75.
 

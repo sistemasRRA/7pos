@@ -62,7 +62,7 @@ The desktop shell is needed for what a browser cannot do: work fully offline, re
 ## How a request flows (example: pricing a garment)
 
 1. `Catalog/BranchCatalog.razor` asks `PriceListService.GetBranchCatalogAsync` for what the branch sells, with its list prices.
-2. The cashier picks a product (`Tickets/ProductPicker.razor`) and answers its modifier groups step by step (`Tickets/GarmentCapture.razor`).
+2. The cashier picks a product (`Tickets/ProductPicker.razor`) and picks its extras, with every modifier group shown at once in step order (`Tickets/GarmentCapture.razor`).
 3. The component calls `PriceCalculator.Calculate(listPrice, modifiers)` in Core.
 4. The calculator applies the modifiers in step order, every percentage on the list price, and returns the total and each charge.
 5. The component displays the result. When the ticket is saved, `TicketService` prices it again from the database; the screen's numbers are only a preview.

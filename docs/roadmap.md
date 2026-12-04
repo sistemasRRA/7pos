@@ -20,7 +20,7 @@ Phase 1 as specified is large for one developer, so it is split:
 3. ✅ Catalog with price lists per zone ([feature doc](features/price-lists.md))
 4. ✅ Guests: search by phone and register ([feature doc](features/guests.md))
 5. ✅ Ticket capture wizard, one row per garment ([feature doc](features/ticket-wizard.md))
-   ✅ Real catalog: service lines, modifier groups step by step, the 2026 price lists, a list per branch area ([feature doc](features/real-catalog.md)). Sastrería, 7shoes and Lavandería wait for the client.
+   ✅ Real catalog: service lines, modifier groups in step order, the 2026 price lists, a list per branch area ([feature doc](features/real-catalog.md)). Sastrería, 7shoes and Lavandería wait for the client.
 6. ✅ Shift open / close (Corte Z), cash withdrawals, blind count ([feature doc](features/shifts.md)). Built before payments so every payment belongs to a shift. Corte X and the deposit wait for the client.
 7. ✅ Payments: advance when the ticket is created and settlement later, by cash, card (type and brand) or link, with the naturaleza chosen by the cashier, on the open shift ([feature doc](features/payments.md)). The advance is only recommended, and nothing is delivered until paid ([answers](specs/2026-11-28-advance-and-receivables.md)).
 8. ⏸ Garment lifecycle with status history: **on hold, waiting for the client's explanation** ([questions to send](specs/2026-11-27-garment-lifecycle-questions.md))
