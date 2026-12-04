@@ -52,7 +52,8 @@ public class ShiftReportServiceTests : IDisposable
         new() { Name = name, PinHash = "x", Role = role, BranchId = branch.Id };
 
     /// <summary>Inserts a shift directly. Closed when closedAtUtc is given, with that count and difference.</summary>
-    private Shift AddShift(DateTime openedAtUtc, DateTime? closedAtUtc, decimal openingCash = 500, decimal difference = 0, Branch? branch = null)
+    private Shift AddShift(DateTime openedAtUtc, DateTime? closedAtUtc, decimal openingCash = 500, decimal difference = 0, Branch? branch = null,
+        decimal? cardDifference = null)
     {
         using var db = _database.CreateDbContext();
         var shift = new Shift
@@ -60,6 +61,7 @@ public class ShiftReportServiceTests : IDisposable
             BranchId = (branch ?? _branch).Id, UserId = _cashier.Id, OpeningCash = openingCash, OpenedAtUtc = openedAtUtc,
             ClosedAtUtc = closedAtUtc, ClosedByUserId = closedAtUtc is null ? null : _manager.Id,
             CountedCash = closedAtUtc is null ? null : openingCash + difference, CashDifference = closedAtUtc is null ? null : difference,
+            CardDifference = closedAtUtc is null ? null : cardDifference,
         };
         db.Shifts.Add(shift);
         db.SaveChanges();
@@ -116,6 +118,7 @@ public class ShiftReportServiceTests : IDisposable
         Assert.Equal([newer.Id, older.Id], closures.Rows.Select(r => r.ShiftId));
         Assert.False(closures.HasMore);
         Assert.Equal(("Carla", "Gema"), (closures.Rows[0].OpenedBy, closures.Rows[0].ClosedBy));
+        Assert.Null(closures.Rows[0].CardDifference); // closed before the terminal was counted
     }
 
     [Fact]
@@ -123,7 +126,7 @@ public class ShiftReportServiceTests : IDisposable
     {
         var first = AddShift(Now.AddDays(-2), Now.AddDays(-2).AddHours(8));
         var earlier = AddTicket(first, Now.AddDays(-2).AddHours(1), subtotal: 300);         // left owing 300
-        var second = AddShift(Now.AddDays(-1), Now.AddDays(-1).AddHours(8), difference: -2.5m);
+        var second = AddShift(Now.AddDays(-1), Now.AddDays(-1).AddHours(8), difference: -2.5m, cardDifference: 4);
         var t = Now.AddDays(-1).AddHours(1);
         var sale = AddTicket(second, t, subtotal: 200);
         Pay(sale, second, 50, PaymentMethod.Cash, t);
@@ -138,7 +141,7 @@ public class ShiftReportServiceTests : IDisposable
         Assert.Equal(120m, row.CollectedFromEarlier);
         Assert.Equal(100m, row.LeftPending);
         Assert.Equal(280m, row.BranchOutstanding);
-        Assert.Equal(-2.5m, row.CashDifference);
+        Assert.Equal((-2.5m, 4m), (row.CashDifference, row.CardDifference));
     }
 
     [Fact]

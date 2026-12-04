@@ -8,12 +8,13 @@ namespace SevenPos.Core.Cash;
 /// <summary>
 /// One row of "Cierres de caja". Cash, Card and Other (link, wallet) are the shift's payments by method.
 /// Receivables are as of the close (ADR 0007): LeftPending = what the shift's tickets still owed,
-/// BranchOutstanding = what the whole branch owed.
+/// BranchOutstanding = what the whole branch owed. CardDifference is empty for shifts closed before the
+/// terminal was counted.
 /// </summary>
 public record ShiftClosureRow(
     Guid ShiftId, DateTime OpenedAtUtc, DateTime ClosedAtUtc, string OpenedBy, string ClosedBy,
     decimal Cash, decimal Card, decimal Other, decimal CollectedFromEarlier, decimal LeftPending, decimal BranchOutstanding,
-    decimal CashDifference);
+    decimal CashDifference, decimal? CardDifference);
 
 /// <summary>The newest closures first; HasMore says older ones exist.</summary>
 public record ShiftClosures(IReadOnlyList<ShiftClosureRow> Rows, bool HasMore);
@@ -83,7 +84,7 @@ public class ShiftReportService(IDbContextFactory<PosDbContext> dbFactory, Shift
                 payments.Where(p => p.Method == PaymentMethod.Card).Sum(p => p.Total),
                 payments.Where(p => p.Method is not (PaymentMethod.Cash or PaymentMethod.Card)).Sum(p => p.Total),
                 receivables.CollectedFromEarlier, receivables.LeftPending, receivables.BranchOutstanding,
-                shift.CashDifference ?? 0));
+                shift.CashDifference ?? 0, shift.CardDifference));
         }
         return new ShiftClosures(rows, closed.Count > take);
     }
