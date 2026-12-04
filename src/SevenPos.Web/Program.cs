@@ -28,6 +28,7 @@ builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<GuestService>();
 builder.Services.AddScoped<PriceListService>();
 builder.Services.AddScoped<TicketService>();
+builder.Services.AddScoped<GarmentInventoryService>();
 builder.Services.AddScoped<ShiftService>();
 builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<ReceivablesService>();
