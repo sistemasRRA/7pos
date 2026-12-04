@@ -14,7 +14,7 @@ One file per business area, written **when the feature is built** (not before). 
 | [Payments](payments.md) (advance, settlement, Cobrar page) | Built for cash and card |
 | [Users and branches admin](user-admin.md) (and the terminal's branch) | Built |
 | [Accounts receivable](receivables.md) (Por cobrar, receivables in the Corte Z) | Built (cancellation with double approval on hold) |
-| [Tickets](tickets.md) (list with totals, ticket view) | Built (delivery and printing not yet) |
+| [Consultar tickets](tickets.md) (search with totals, ticket view) | Built (delivery and printing not yet) |
 | [Invoice requests](invoicing.md) (factura at the end of the ticket, or later) | Built: records the request; accounting issues the CFDI |
 | Garment lifecycle | On hold: waiting for the client ([questions](../specs/2026-11-27-garment-lifecycle-questions.md)) |
 

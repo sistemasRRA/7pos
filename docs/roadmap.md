@@ -27,7 +27,7 @@ Phase 1 as specified is large for one developer, so it is split:
 9. ✅ Users and branches admin, and each terminal chooses its branch ([feature doc](features/user-admin.md)). Built while step 8 waits.
 10. ✅ Accounts receivable: Por cobrar page and receivables in the Corte Z ([feature doc](features/receivables.md)). Cancellation with double approval is ⏸ on hold ([answers](specs/2026-11-28-advance-and-receivables.md)).
 11. ✅ Invoice requests: a paid ticket has "Solicitar factura" (after the sale, or later in Cobrar); accounting issues the CFDI ([feature doc](features/invoicing.md)). Sending by email comes later.
-12. ✅ Tickets page: the branch's tickets with totals, and a dialog with garments, payments and the factura ([feature doc](features/tickets.md)). Delivery and printing come later; "Público general" is ⏸ on hold.
+12. ✅ Consultar tickets: search the branch's tickets with totals, and a dialog with garments, payments and the factura ([feature doc](features/tickets.md)). Delivery and printing come later; "Público general" is ⏸ on hold.
 
 **1b · Promotions and coupons:** campaigns, rule-based promotions, coupons, ticket discounts.
 
