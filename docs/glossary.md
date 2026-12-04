@@ -60,6 +60,9 @@ The client documents are in Spanish; the code is in English. Use this table to t
 | Franquiciatario | Franchise owner | |
 | PROFECO | Mexican consumer protection agency; published promotion text is binding | |
 | LFPDPPP | Mexican personal data protection law; requires consent for marketing | |
+| Naturaleza (Anticipo / Liquidación) | Whether a payment is an advance or settles the balance; the cashier chooses it | `Payment.Type` (`PaymentType.Advance / Settlement`) |
+| Link (de pago) | A payment link the customer pays online; recorded once paid | `PaymentMethod.PaymentLink` |
+| Tipo / Marca de tarjeta | Crédito or Débito; Visa, Mastercard or American Express | `Payment.CardType`, `Payment.CardBrand` |
 | CFDI / Factura | Mexican electronic invoice. 7Pos records the request; accounting issues it | `InvoiceRequest`, `InvoiceService` |
 | RFC | Mexican tax ID: 12 characters (company) or 13 (person) | `InvoiceRequest.Rfc` |
 | Razón social | Legal name, as on the *constancia de situación fiscal* | `InvoiceRequest.LegalName` |
