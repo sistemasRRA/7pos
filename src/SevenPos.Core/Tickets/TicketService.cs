@@ -15,7 +15,7 @@ public record NewTicket(Guid CashierId, Guid GuestId, IReadOnlyList<NewGarment> 
 public enum TicketError
 {
     NotAllowed, GuestNotFound, NoGarments, ProductNotAvailable, ModifierNotAllowed, MoreThanOneOptionPerGroup,
-    InvalidPayment, PaymentMethodNotAccepted, CardDetailsRequired, PaymentExceedsTotal, NoOpenShift,
+    InvalidPayment, PaymentMethodNotAccepted, CardDetailsRequired, InvalidCashReceived, PaymentExceedsTotal, NoOpenShift,
 }
 
 /// <summary>One row of the Tickets list.</summary>
@@ -127,6 +127,7 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
                 case PaymentError.InvalidAmount: return new(null, TicketError.InvalidPayment);
                 case PaymentError.MethodNotAccepted: return new(null, TicketError.PaymentMethodNotAccepted);
                 case PaymentError.CardDetailsRequired: return new(null, TicketError.CardDetailsRequired);
+                case PaymentError.InvalidCashReceived: return new(null, TicketError.InvalidCashReceived);
             }
             if (advance.Amount > total) return new(null, TicketError.PaymentExceedsTotal);
         }

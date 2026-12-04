@@ -352,6 +352,21 @@ public class TicketServiceTests : IDisposable
         _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt), Garment(_jeans)], new NewPayment(amount, method, Card: method == PaymentMethod.Card ? new CardDetails(CardType.Debit, CardBrand.Mastercard) : null)));
 
     [Fact]
+    public async Task Create_WithACashAdvance_StoresWhatWasReceived_AndRefusesLessThanTheAmount()
+    {
+        OpenShift();
+
+        var ok = await _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt)],
+            new NewPayment(55, PaymentMethod.Cash, CashReceived: 100)));
+        var wrong = await _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt)],
+            new NewPayment(55, PaymentMethod.Cash, CashReceived: 50)));
+
+        Assert.Equal(TicketError.InvalidCashReceived, wrong.Error);
+        await using var db = _database.CreateDbContext();
+        Assert.Equal(100m, (await db.Payments.SingleAsync(p => p.TicketId == ok.Ticket!.Id)).CashReceived);
+    }
+
+    [Fact]
     public async Task Create_WithAnAdvance_RecordsItOnTheOpenShift_AndLowersTheBalance()
     {
         var shift = OpenShift();

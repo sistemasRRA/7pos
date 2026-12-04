@@ -7,7 +7,7 @@ namespace SevenPos.Core.Cash;
 public enum PaymentError
 {
     NotAllowed, TicketNotFound, OtherBranch, TicketCancelled, NoOpenShift, InvalidAmount, AmountExceedsBalance,
-    MethodNotAccepted, CardDetailsRequired,
+    MethodNotAccepted, CardDetailsRequired, InvalidCashReceived,
 }
 
 /// <summary>Tipo y marca of a card payment.</summary>
@@ -17,8 +17,11 @@ public record CardDetails(CardType Type, CardBrand Brand);
 /// Money the customer pays: part or all of the total when the ticket is created, or of the balance later.
 /// Type (naturaleza) is chosen by the cashier; when missing it is Advance at creation and Settlement later.
 /// Card is required for card payments and ignored for the others.
+/// CashReceived (Recibido) and ReceivedBills are optional and only for cash: what the customer handed over.
 /// </summary>
-public record NewPayment(decimal Amount, PaymentMethod Method, PaymentType? Type = null, CardDetails? Card = null);
+public record NewPayment(
+    decimal Amount, PaymentMethod Method, PaymentType? Type = null, CardDetails? Card = null,
+    decimal? CashReceived = null, IReadOnlyList<BillCount>? ReceivedBills = null);
 
 public record PaymentResult(Payment? Payment, decimal BalanceDue, PaymentError? Error)
 {
@@ -41,7 +44,21 @@ public class PaymentService(IDbContextFactory<PosDbContext> dbFactory, TimeProvi
         !IsValidAmount(payment.Amount) ? PaymentError.InvalidAmount
         : !AcceptedMethods.Contains(payment.Method) ? PaymentError.MethodNotAccepted
         : payment.Method == PaymentMethod.Card && payment.Card is null ? PaymentError.CardDetailsRequired
+        : !IsValidCashReceived(payment) ? PaymentError.InvalidCashReceived
         : null;
+
+    /// <summary>
+    /// Recibido is only for cash, at least the amount, in whole cents. The bills, when given, are real bills
+    /// or coins and add up to Recibido.
+    /// </summary>
+    private static bool IsValidCashReceived(NewPayment payment)
+    {
+        var bills = payment.ReceivedBills ?? [];
+        if (payment.CashReceived is not { } received) return bills.Count == 0;
+        return payment.Method == PaymentMethod.Cash
+            && received >= payment.Amount && decimal.Round(received, 2) == received
+            && (bills.Count == 0 || (Denominations.IsValid(bills) && Denominations.Total(bills) == received));
+    }
 
     /// <summary>
     /// Pays part or all of a ticket's balance after it was created, on the branch's open shift.
@@ -98,6 +115,8 @@ public class PaymentService(IDbContextFactory<PosDbContext> dbFactory, TimeProvi
             TicketId = ticket.Id, ShiftId = shiftId, UserId = actor.Id,
             Amount = input.Amount, Method = input.Method, Type = input.Type ?? defaultType, PaidAtUtc = now,
             CardType = card?.Type, CardBrand = card?.Brand,
+            CashReceived = input.CashReceived,
+            ReceivedBills = Denominations.Clean(input.ReceivedBills ?? []),
         };
         db.Payments.Add(payment);
         ticket.BalanceDue -= payment.Amount;
@@ -110,6 +129,7 @@ public class PaymentService(IDbContextFactory<PosDbContext> dbFactory, TimeProvi
             {
                 ticketId = ticket.Id, folio = ticket.Folio, amount = payment.Amount, method = payment.Method.ToString(),
                 type = payment.Type.ToString(), cardType = payment.CardType?.ToString(), cardBrand = payment.CardBrand?.ToString(),
+                cashReceived = payment.CashReceived,
                 balanceDue = ticket.BalanceDue,
             }),
             CreatedAtUtc = now,

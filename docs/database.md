@@ -157,6 +157,8 @@ erDiagram
         uuid user_id FK
         text card_brand "nullable"
         text card_type "nullable"
+        numeric cash_received "nullable"
+        jsonb received_bills "nullable"
     }
     price_list_items {
         uuid id PK

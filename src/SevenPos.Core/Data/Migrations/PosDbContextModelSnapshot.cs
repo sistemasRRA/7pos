@@ -96,6 +96,11 @@ namespace SevenPos.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("card_type");
 
+                    b.Property<decimal?>("CashReceived")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("cash_received");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -152,6 +157,8 @@ namespace SevenPos.Core.Data.Migrations
                             t.HasCheckConstraint("ck_payments_amount_positive", "amount > 0");
 
                             t.HasCheckConstraint("ck_payments_card_details_only_for_cards", "method = 'Card' OR (card_type IS NULL AND card_brand IS NULL)");
+
+                            t.HasCheckConstraint("ck_payments_cash_received_only_for_cash", "cash_received IS NULL OR (method = 'Cash' AND cash_received >= amount)");
                         });
                 });
 
@@ -1274,6 +1281,35 @@ namespace SevenPos.Core.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_payments_users_user_id");
+
+                    b.OwnsMany("SevenPos.Core.Cash.BillCount", "ReceivedBills", b1 =>
+                        {
+                            b1.Property<Guid>("PaymentId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Count")
+                                .HasColumnType("integer");
+
+                            b1.Property<decimal>("Value")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)");
+
+                            b1.HasKey("PaymentId", "Id");
+
+                            b1.ToTable("payments");
+
+                            b1.ToJson("received_bills");
+
+                            b1.WithOwner()
+                                .HasForeignKey("PaymentId")
+                                .HasConstraintName("fk_payments_payments_payment_id");
+                        });
+
+                    b.Navigation("ReceivedBills");
                 });
 
             modelBuilder.Entity("SevenPos.Core.Cash.Shift", b =>

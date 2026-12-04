@@ -55,7 +55,12 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
             // Card type and brand belong to card payments only.
             t.HasCheckConstraint("ck_payments_card_details_only_for_cards",
                 "method = 'Card' OR (card_type IS NULL AND card_brand IS NULL)");
+            // Recibido belongs to cash payments only and is never less than what stays in the drawer.
+            t.HasCheckConstraint("ck_payments_cash_received_only_for_cash",
+                "cash_received IS NULL OR (method = 'Cash' AND cash_received >= amount)");
         });
+        // The bills the customer handed over: a small list read only with its payment, so it lives in a jsonb column.
+        b.Entity<Payment>().OwnsMany(x => x.ReceivedBills, o => o.ToJson());
         // Shifts by branch (reports), and the rule "one cash drawer per branch: at most one open shift".
         b.Entity<Shift>().HasIndex(x => x.BranchId, "ix_shifts_branch_id").HasDatabaseName("ix_shifts_branch_id");
         b.Entity<Shift>().HasIndex(x => x.BranchId, "ix_shifts_open_per_branch").HasDatabaseName("ix_shifts_open_per_branch")
