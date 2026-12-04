@@ -1,0 +1,160 @@
+using Microsoft.EntityFrameworkCore;
+using SevenPos.Core.Data;
+using SevenPos.Core.Organization;
+using SevenPos.Core.Tickets;
+
+namespace SevenPos.Core.Cash;
+
+/// <summary>
+/// One row of "Cierres de caja". Cash, Card and Other (link, wallet) are the shift's payments by method.
+/// Receivables are as of the close (ADR 0007): LeftPending = what the shift's tickets still owed,
+/// BranchOutstanding = what the whole branch owed.
+/// </summary>
+public record ShiftClosureRow(
+    Guid ShiftId, DateTime OpenedAtUtc, DateTime ClosedAtUtc, string OpenedBy, string ClosedBy,
+    decimal Cash, decimal Card, decimal Other, decimal CollectedFromEarlier, decimal LeftPending, decimal BranchOutstanding,
+    decimal CashDifference);
+
+/// <summary>The newest closures first; HasMore says older ones exist.</summary>
+public record ShiftClosures(IReadOnlyList<ShiftClosureRow> Rows, bool HasMore);
+
+/// <summary>
+/// What was sold and collected in a shift. Tickets, Garments and the sales count the tickets created in the
+/// shift that are not cancelled. "Earlier" payments are those taken in the shift for tickets of other shifts (abonos).
+/// </summary>
+public record ShiftSales(
+    int Tickets, int Garments, decimal GrossSales, decimal Discounts, decimal NetSales,
+    decimal CollectedTotal, decimal CollectedOnNewTickets, int CancelledTickets, int NewGuests,
+    decimal CollectedFromEarlier, int EarlierPayments, int EarlierTickets, decimal EarlierCash, decimal EarlierCard, decimal EarlierOther)
+{
+    public decimal AverageTicket => Tickets == 0 ? 0 : Math.Round(NetSales / Tickets, 2);
+    public decimal GarmentsPerTicket => Tickets == 0 ? 0 : Math.Round((decimal)Garments / Tickets, 2);
+}
+
+/// <summary>The branch's tickets from the start up to the close, without cancelled ones.</summary>
+public record ShiftHistory(int Tickets, int Garments, decimal Sales)
+{
+    public decimal AverageTicket => Tickets == 0 ? 0 : Math.Round(Sales / Tickets, 2);
+    public decimal GarmentsPerTicket => Tickets == 0 ? 0 : Math.Round((decimal)Garments / Tickets, 2);
+}
+
+/// <summary>The Corte Z report of a closed shift: the summary (cash, methods, receivables) plus sales and history.</summary>
+public record ShiftReport(ShiftSummary Summary, string BranchName, ShiftSales Sales, ShiftHistory History);
+
+/// <summary>Cierres de caja: the log of closed shifts and the Corte Z report of each. Rules: docs/features/shift-closures.md.</summary>
+public class ShiftReportService(IDbContextFactory<PosDbContext> dbFactory, ShiftService shifts)
+{
+    /// <summary>
+    /// The closed shifts of the user's branch, newest close first, at most <paramref name="take"/>.
+    /// Null when the user is not active branch staff.
+    /// </summary>
+    public async Task<ShiftClosures?> ListClosuresAsync(Guid actorUserId, int take)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var actor = await AllowedUserAsync(db, actorUserId);
+        if (actor is null) return null;
+
+        var closed = await db.Shifts
+            .Where(s => s.BranchId == actor.BranchId && s.ClosedAtUtc != null)
+            .OrderByDescending(s => s.ClosedAtUtc)
+            .Take(take + 1)
+            .AsNoTracking()
+            .ToListAsync();
+        var page = closed.Take(take).ToList();
+        var ids = page.Select(s => s.Id).ToList();
+
+        var userIds = page.Select(s => s.UserId).Concat(page.Select(s => s.ClosedByUserId!.Value)).Distinct().ToList();
+        var names = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Name);
+        var byMethod = await db.Payments
+            .Where(p => ids.Contains(p.ShiftId) && p.IsActive)
+            .GroupBy(p => new { p.ShiftId, p.Method })
+            .Select(g => new { g.Key.ShiftId, g.Key.Method, Total = g.Sum(p => p.Amount) })
+            .ToListAsync();
+
+        var rows = new List<ShiftClosureRow>();
+        foreach (var shift in page)
+        {
+            // One shift at a time: receivables are "as of" each close. Pages keep this to a few shifts.
+            var receivables = await ReceivablesService.ForShiftAsync(db, shift, shift.ClosedAtUtc!.Value);
+            var payments = byMethod.Where(p => p.ShiftId == shift.Id).ToList();
+            rows.Add(new ShiftClosureRow(
+                shift.Id, shift.OpenedAtUtc, shift.ClosedAtUtc.Value, names[shift.UserId], names[shift.ClosedByUserId!.Value],
+                payments.Where(p => p.Method == PaymentMethod.Cash).Sum(p => p.Total),
+                payments.Where(p => p.Method == PaymentMethod.Card).Sum(p => p.Total),
+                payments.Where(p => p.Method is not (PaymentMethod.Cash or PaymentMethod.Card)).Sum(p => p.Total),
+                receivables.CollectedFromEarlier, receivables.LeftPending, receivables.BranchOutstanding,
+                shift.CashDifference ?? 0));
+        }
+        return new ShiftClosures(rows, closed.Count > take);
+    }
+
+    /// <summary>
+    /// The Corte Z report of a closed shift of the user's branch. Null for an open shift (it would show the
+    /// expected cash and break the blind count), another branch's shift, or a user who is not active branch staff.
+    /// </summary>
+    public async Task<ShiftReport?> GetReportAsync(Guid actorUserId, Guid shiftId)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var actor = await AllowedUserAsync(db, actorUserId);
+        if (actor is null) return null;
+        var shift = await db.Shifts.AsNoTracking().SingleOrDefaultAsync(s => s.Id == shiftId);
+        if (shift is not { ClosedAtUtc: { } closedAt } || shift.BranchId != actor.BranchId) return null;
+
+        var summary = (await shifts.GetSummaryAsync(shiftId))!;
+        var branchName = await db.Branches.Where(b => b.Id == shift.BranchId).Select(b => b.Name).SingleAsync();
+
+        var shiftTickets = db.Tickets.Where(t => t.ShiftId == shiftId && t.IsActive);
+        var sold = shiftTickets.Where(t => t.Status != TicketStatus.Cancelled);
+        var sales = await sold
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                Tickets = g.Count(),
+                Garments = g.Sum(t => t.Garments.Count),
+                Gross = g.Sum(t => t.Subtotal),
+                Discounts = g.Sum(t => t.Discounts),
+                Net = g.Sum(t => t.Total),
+            })
+            .SingleOrDefaultAsync();
+        var cancelled = await shiftTickets.CountAsync(t => t.Status == TicketStatus.Cancelled);
+
+        var payments = db.Payments.Where(p => p.ShiftId == shiftId && p.IsActive);
+        var collected = await payments.SumAsync(p => p.Amount);
+        var earlier = await payments
+            .Where(p => db.Tickets.Any(t => t.Id == p.TicketId && t.ShiftId != shiftId))
+            .Select(p => new { p.TicketId, p.Method, p.Amount })
+            .ToListAsync();
+
+        // A new guest is one whose first ticket anywhere was created in this shift.
+        var newGuests = await sold
+            .Select(t => t.GuestId)
+            .Distinct()
+            .CountAsync(g => !db.Tickets.Any(t => t.GuestId == g && t.CreatedAtUtc < shift.OpenedAtUtc));
+
+        var history = await db.Tickets
+            .Where(t => t.BranchId == shift.BranchId && t.IsActive && t.Status != TicketStatus.Cancelled && t.CreatedAtUtc <= closedAt)
+            .GroupBy(_ => 1)
+            .Select(g => new { Tickets = g.Count(), Garments = g.Sum(t => t.Garments.Count), Sales = g.Sum(t => t.Total) })
+            .SingleOrDefaultAsync();
+
+        var collectedFromEarlier = earlier.Sum(p => p.Amount);
+        return new ShiftReport(
+            summary,
+            branchName,
+            new ShiftSales(
+                sales?.Tickets ?? 0, sales?.Garments ?? 0, sales?.Gross ?? 0, sales?.Discounts ?? 0, sales?.Net ?? 0,
+                collected, collected - collectedFromEarlier, cancelled, newGuests,
+                collectedFromEarlier, earlier.Count, earlier.Select(p => p.TicketId).Distinct().Count(),
+                earlier.Where(p => p.Method == PaymentMethod.Cash).Sum(p => p.Amount),
+                earlier.Where(p => p.Method == PaymentMethod.Card).Sum(p => p.Amount),
+                earlier.Where(p => p.Method is not (PaymentMethod.Cash or PaymentMethod.Card)).Sum(p => p.Amount)),
+            new ShiftHistory(history?.Tickets ?? 0, history?.Garments ?? 0, history?.Sales ?? 0));
+    }
+
+    /// <summary>Branch staff only: Marketing does not run the cash drawer.</summary>
+    private static async Task<User?> AllowedUserAsync(PosDbContext db, Guid userId)
+    {
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId);
+        return user is { IsActive: true } && user.Role != UserRole.Marketing ? user : null;
+    }
+}
