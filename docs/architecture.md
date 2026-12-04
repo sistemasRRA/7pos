@@ -107,7 +107,7 @@ A new business area gets its own folder plus a line in `GlobalUsings.cs`.
 
 ```
 SevenPos.UI/
-├── Tickets/   TicketWizard (page /tickets/new), TicketDetails, GarmentCapture, ProductPicker, LineList, Totals, TicketLine
+├── Tickets/   TicketOverview (page /tickets), TicketDialog, StatusBadge, TicketWizard (page /tickets/new), TicketDetails, GarmentCapture, ProductPicker, LineList, Totals, TicketLine
 ├── Guests/    GuestSearch (page /guests), GuestPicker, GuestForm, GuestCard
 ├── Catalog/   BranchCatalog (page /), Prices (page /prices)
 ├── Cash/      CashDrawer (page /cash), CollectPayment (page /pay), Receivables (page /receivables), PaymentForm, PaymentList, Withdrawals
