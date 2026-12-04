@@ -1,0 +1,71 @@
+@inject ShiftService ShiftService
+@inject PosSession Session
+
+@* "Realizar depósito": cash taken to the bank (bills and coins) or a card batch close (by type and brand).
+   Cash can't be more than the drawer should have. Rules: docs/features/shifts.md. *@
+
+<Modal Title="Realizar depósito" OnClose="() => OnClose.InvokeAsync()">
+    <div class="kinds" role="radiogroup" aria-label="Tipo de depósito">
+        <button type="button" class="kind @(_kind == DepositKind.Cash ? "chosen" : "")" @onclick="() => _kind = DepositKind.Cash">Efectivo</button>
+        <button type="button" class="kind @(_kind == DepositKind.Card ? "chosen" : "")" @onclick="() => _kind = DepositKind.Card">Tarjetas (cierre de lote)</button>
+    </div>
+
+    @if (_kind == DepositKind.Cash)
+    {
+        <p class="hint">Billetes y monedas que salen de la caja al banco. En caja debe haber @Display.Money(ExpectedCash).</p>
+        <BillCounter Counts="_bills" />
+    }
+    else
+    {
+        <p class="hint">El total del cierre de lote de la terminal, por tipo y marca.</p>
+        <CardCounter Amounts="_cards" />
+    }
+
+    <label class="notes">Observaciones
+        <input type="text" maxlength="300" placeholder="Ej. ficha Banorte 123456" @bind="_observations" />
+    </label>
+
+    <p class="total">Total del depósito: <strong>@Display.Money(Total)</strong></p>
+    @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+
+    <footer>
+        <button type="button" class="secondary" @onclick="() => OnClose.InvokeAsync()">Cancelar</button>
+        <button type="button" class="primary" disabled="@(_saving || Total <= 0)" @onclick="SaveAsync">Guardar depósito</button>
+    </footer>
+</Modal>
+
+@code {
+    /// <summary>The kind selected at first: the tab the cashier was on.</summary>
+    [Parameter] public DepositKind Kind { get; set; }
+    [Parameter, EditorRequired] public decimal ExpectedCash { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private DepositKind _kind;
+    private Dictionary<decimal, int> _bills = [];
+    private Dictionary<(CardType Type, CardBrand Brand), decimal> _cards = [];
+    private string? _observations;
+    private bool _saving;
+    private string? _error;
+
+    private decimal Total => _kind == DepositKind.Cash ? BillCounter.Total(_bills) : _cards.Values.Sum();
+
+    protected override void OnInitialized() => _kind = Kind;
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        _error = null;
+        var input = _kind == DepositKind.Cash
+            ? new NewDeposit(DepositKind.Cash, Bills: BillCounter.ToBills(_bills), Observations: _observations)
+            : new NewDeposit(DepositKind.Card, Cards: CardCounter.ToLines(_cards), Observations: _observations);
+        var result = await ShiftService.DepositAsync(Session.CurrentUser!.Id, input);
+        _saving = false;
+        if (result.Error is { } error)
+        {
+            _error = CashMessages.Error(error);
+            return;
+        }
+        await OnSaved.InvokeAsync();
+    }
+}

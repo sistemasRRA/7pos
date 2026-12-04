@@ -1,0 +1,71 @@
+@inject ShiftService ShiftService
+@inject PosSession Session
+
+@* "Cerrar caja (Corte Z)": the counts on screen against what is expected, then the close. The counts on
+   screen are saved first, so the close uses exactly what the cashier sees here. *@
+
+<Modal Title="Cerrar caja (Corte Z)" OnClose="() => OnClose.InvokeAsync()">
+    <table class="check">
+        <thead><tr><th></th><th class="money">Contado</th><th class="money">Esperado</th><th class="money">Diferencia</th></tr></thead>
+        <tbody>
+            <tr>
+                <th>Efectivo</th>
+                <td class="money">@Display.Money(CashCounted)</td>
+                <td class="money">@Display.Money(Summary.ExpectedCash)</td>
+                <td class="money @Tone(CashCounted - Summary.ExpectedCash)">@Signed(CashCounted - Summary.ExpectedCash)</td>
+            </tr>
+            <tr>
+                <th>Tarjetas</th>
+                <td class="money">@Display.Money(CardCounted)</td>
+                <td class="money">@Display.Money(Summary.ExpectedCard)</td>
+                <td class="money @Tone(CardCounted - Summary.ExpectedCard)">@Signed(CardCounted - Summary.ExpectedCard)</td>
+            </tr>
+        </tbody>
+    </table>
+    <p class="hint">Se guardan los conteos de las pestañas Efectivo y Tarjetas tal como están. Después de cerrar ya no se pueden cambiar.</p>
+    @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+    <footer>
+        <button type="button" class="secondary" disabled="@_saving" @onclick="() => OnClose.InvokeAsync()">Cancelar</button>
+        <button type="button" class="primary" disabled="@_saving" @onclick="CloseAsync">@(_saving ? "Cerrando…" : "Cerrar caja")</button>
+    </footer>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public ShiftSummary Summary { get; set; } = default!;
+    [Parameter, EditorRequired] public Dictionary<decimal, int> CashCount { get; set; } = [];
+    [Parameter, EditorRequired] public Dictionary<(CardType Type, CardBrand Brand), decimal> CardCount { get; set; } = [];
+    [Parameter] public EventCallback OnClose { get; set; }
+    /// <summary>The shift closed: called with its id, to show its Corte Z report.</summary>
+    [Parameter] public EventCallback<Guid> OnClosed { get; set; }
+
+    private bool _saving;
+    private string? _error;
+
+    private decimal CashCounted => BillCounter.Total(CashCount);
+    private decimal CardCounted => CardCount.Values.Sum();
+
+    private async Task CloseAsync()
+    {
+        _saving = true;
+        _error = null;
+        var user = Session.CurrentUser!.Id;
+        var error = await ShiftService.SaveCashCountAsync(user, BillCounter.ToBills(CashCount))
+            ?? await ShiftService.SaveCardCountAsync(user, CardCounter.ToLines(CardCount));
+        if (error is null)
+        {
+            var result = await ShiftService.CloseAsync(user);
+            error = result.Error;
+            if (result.Summary is { } closed)
+            {
+                await OnClosed.InvokeAsync(closed.Shift.Id);
+                return;
+            }
+        }
+        _error = CashMessages.Error(error!.Value);
+        _saving = false;
+    }
+
+    private static string Signed(decimal amount) => (amount > 0 ? "+" : amount < 0 ? "−" : "") + Display.Money(Math.Abs(amount));
+
+    private static string Tone(decimal difference) => difference < 0 ? "red" : difference > 0 ? "over" : "";
+}

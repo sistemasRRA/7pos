@@ -1,0 +1,13 @@
+.kinds { display: flex; gap: .5rem; margin-bottom: .8rem; }
+.kind { padding: .5rem 1rem; border: 1px solid #1a75a8; border-radius: 999px; background: #fff; color: #1a75a8; cursor: pointer; }
+.kind.chosen { background: #1a75a8; color: #fff; font-weight: bold; }
+.hint { color: #667; }
+.notes { display: flex; flex-direction: column; gap: .3rem; margin-top: 1rem; font-size: .85rem; color: #445; }
+.notes input { padding: .55rem .7rem; border: 1px solid #cfdbe6; border-radius: 8px; font-size: .95rem; }
+.total { font-size: 1.05rem; margin: 1rem 0 0; }
+.error { padding: .6rem .8rem; border-radius: 8px; background: #fdecec; color: #8a1c1c; }
+footer { display: flex; justify-content: space-between; gap: .5rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e3e6ee; }
+footer button { border: 0; border-radius: 8px; padding: .6rem 1rem; font-size: .95rem; font-weight: bold; cursor: pointer; color: #fff; }
+.secondary { background: #a9adb3; }
+.primary { background: #8db92e; }
+.primary:disabled { opacity: .5; cursor: default; }

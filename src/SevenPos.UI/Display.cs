@@ -63,6 +63,20 @@ public static class Display
         _ => brand.ToString(),
     };
 
+    /// <summary>A card line: "Crédito · Visa".</summary>
+    public static string Card(CardType type, CardBrand brand) => $"{CardType(type)} · {CardBrand(brand)}";
+
+    /// <summary>Bills and coins: "3 × $200.00, 1 × $0.50". A dash when there are none.</summary>
+    public static string Bills(IEnumerable<BillCount> bills)
+    {
+        var text = string.Join(", ", bills.Where(b => b.Count > 0).OrderByDescending(b => b.Value).Select(b => $"{b.Count} × {Money(b.Value)}"));
+        return text.Length == 0 ? "—" : text;
+    }
+
+    /// <summary>A count against what was expected: "Faltante", "Sobrante" or "Diferencia" when they match.</summary>
+    public static string DifferenceLabel(decimal difference) =>
+        difference > 0 ? "Sobrante" : difference < 0 ? "Faltante" : "Diferencia";
+
     /// <summary>A payment's method with its card details: "Tarjeta · Crédito · Visa".</summary>
     public static string MethodDetail(Payment payment) =>
         payment.CardType is { } type && payment.CardBrand is { } brand

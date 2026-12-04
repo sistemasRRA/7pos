@@ -24,3 +24,4 @@ input { padding: .5rem .7rem; font-size: 1.1rem; border: 1px solid #ccd; border-
 .primary { background: #1a75a8; color: #fff; border: 0; border-radius: 8px; padding: .7rem 1.2rem; font-size: 1rem; cursor: pointer; }
 .primary:disabled { background: #9bb8cc; cursor: default; }
 .link { background: none; border: 0; color: #1a75a8; text-decoration: underline; cursor: pointer; padding: 0; font-size: 1rem; }
+.toggle { flex-direction: row !important; align-items: center; gap: .4rem; font-weight: normal; font-size: .9rem; }

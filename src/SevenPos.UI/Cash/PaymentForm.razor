@@ -88,8 +88,16 @@
             @if (_method == PaymentMethod.Cash)
             {
                 <label>Recibido en efectivo
-                    <input type="number" step="0.01" min="0" placeholder="@(_amount?.ToString("0.00", CultureInfo.InvariantCulture) ?? "")" @bind="_received" />
+                    <input type="number" step="0.01" min="0" placeholder="@(_amount?.ToString("0.00", CultureInfo.InvariantCulture) ?? "")"
+                           disabled="@_withBills" @bind="_received" />
                 </label>
+                <label class="toggle">
+                    <input type="checkbox" checked="@_withBills" @onchange="ToggleBills" /> Capturar billetes y monedas recibidos (opcional)
+                </label>
+                @if (_withBills)
+                {
+                    <BillCounter Counts="_bills" OnChange="BillsChanged" />
+                }
                 @if (Change is { } change)
                 {
                     <p class="change">Cambio: <strong>@Display.Money(change)</strong></p>
@@ -139,6 +147,9 @@
     private CardBrand? _cardBrand;
     private decimal? _amount;
     private decimal? _received;
+    /// <summary>When on, "Recibido" is the total of the bills the cashier captures.</summary>
+    private bool _withBills;
+    private Dictionary<decimal, int> _bills = [];
 
     protected override void OnInitialized()
     {
@@ -153,6 +164,21 @@
         _method = method;
         _amount ??= Balance;
         _received = null;
+        _withBills = false;
+        _bills = [];
+    }
+
+    private void ToggleBills(ChangeEventArgs e)
+    {
+        _withBills = e.Value is true;
+        _bills = [];
+        _received = null;
+    }
+
+    private void BillsChanged()
+    {
+        var total = BillCounter.Total(_bills);
+        _received = total > 0 ? total : null;
     }
 
     /// <summary>What the cashier hands back. Empty "Recibido" means the exact amount.</summary>
@@ -166,6 +192,7 @@
         { } amount when !PaymentService.IsValidAmount(amount) => "El monto solo puede tener centavos (dos decimales).",
         { } amount when amount > Balance => $"El monto no puede ser mayor que {Display.Money(Balance)}.",
         { } amount when _method == PaymentMethod.Cash && _received is { } received && received < amount => "Lo recibido es menos que el monto a cobrar.",
+        _ when _method == PaymentMethod.Cash && _received is { } received && decimal.Round(received, 2) != received => "Lo recibido solo puede tener centavos (dos decimales).",
         _ when _method == PaymentMethod.Card && (_cardType is null || _cardBrand is null) => "Elige el tipo y la marca de la tarjeta.",
         _ => null,
     };
@@ -173,7 +200,9 @@
     private Task SubmitAsync() => OnSubmit.InvokeAsync(_method is { } method && _amount is { } amount
         ? new PaymentInput(
             new NewPayment(amount, method, _type,
-                method == PaymentMethod.Card && _cardType is { } type && _cardBrand is { } brand ? new CardDetails(type, brand) : null),
+                method == PaymentMethod.Card && _cardType is { } type && _cardBrand is { } brand ? new CardDetails(type, brand) : null,
+                CashReceived: method == PaymentMethod.Cash ? _received : null,
+                ReceivedBills: method == PaymentMethod.Cash && _withBills ? BillCounter.ToBills(_bills) : null),
             Change)
         : new PaymentInput(null, null));
 }

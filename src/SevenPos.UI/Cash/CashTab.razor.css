@@ -1,0 +1,29 @@
+.list { width: 100%; border-collapse: collapse; }
+.list th { text-align: left; padding: .55rem .7rem; background: #eef4f9; color: #1a75a8; font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; }
+.list td { padding: .5rem .7rem; border-top: 1px solid #eef; vertical-align: top; }
+.money { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.code { font-family: ui-monospace, monospace; }
+.empty { text-align: center; color: #667; padding: 1.4rem 0; margin: 0; }
+.hint { color: #667; }
+.success { padding: .6rem .8rem; border-radius: 8px; background: #e7f5e1; color: #2f5a12; }
+.error { padding: .6rem .8rem; border-radius: 8px; background: #fdecec; color: #8a1c1c; }
+.primary { background: #8db92e; color: #fff; border: 0; border-radius: 8px; padding: .55rem 1.1rem; font-weight: bold; cursor: pointer; }
+.primary:disabled { opacity: .5; cursor: default; }
+.secondary { background: #a9adb3; color: #fff; border: 0; border-radius: 8px; padding: .55rem 1.1rem; font-weight: bold; cursor: pointer; }
+.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-top: .8rem; }
+.totals div { display: flex; flex-direction: column; gap: .2rem; padding: .6rem .8rem; border: 1px solid #dde3ee; border-radius: 10px; }
+.totals span { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #445; font-weight: bold; }
+.totals strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.green { color: #4d8a17; }
+.red { color: #8a1c1c; }
+.blue { color: #1a75a8; }
+.row-actions { display: flex; justify-content: space-between; gap: .5rem; margin-top: .9rem; }
+@media (max-width: 800px) {
+    .list { display: block; overflow-x: auto; }
+    .totals { grid-template-columns: minmax(0, 1fr); }
+}
+.list small { display: block; color: #667; }
+.withdraw { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; margin-top: .8rem; }
+.withdraw label { display: flex; flex-direction: column; gap: .3rem; font-size: .85rem; color: #445; }
+.withdraw input { padding: .5rem .7rem; border: 1px solid #cfdbe6; border-radius: 8px; font-size: .95rem; }
+.withdraw label:nth-child(2) { flex: 1; min-width: 220px; }
