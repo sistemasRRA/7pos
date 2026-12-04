@@ -3,6 +3,7 @@ using SevenPos.Core.Cash;
 using SevenPos.Core.Catalog;
 using SevenPos.Core.Data;
 using SevenPos.Core.Guests;
+using SevenPos.Core.Invoicing;
 using SevenPos.Core.Organization;
 using SevenPos.Core.Tickets;
 using SevenPos.Web.Components;
@@ -30,6 +31,7 @@ builder.Services.AddScoped<TicketService>();
 builder.Services.AddScoped<ShiftService>();
 builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<ReceivablesService>();
+builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddScoped<BranchService>();
 builder.Services.AddScoped<UserService>();
 // Who is logged in. Scoped = one per browser connection (Blazor Server circuit).
