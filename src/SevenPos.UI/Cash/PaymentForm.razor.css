@@ -1,27 +1,61 @@
-.payment { display: flex; flex-direction: column; gap: .7rem; max-width: 520px; margin: 1.2rem 0; padding: 1rem 1.2rem;
-           border: 1px solid #ccd; border-radius: 10px; }
-h2 { margin: 0; font-size: 1.1rem; }
-.notice { margin: 0; padding: .6rem .8rem; border-radius: 8px; background: #fff4e5; color: #7a4a00; }
-.error { margin: 0; padding: .6rem .8rem; border-radius: 8px; background: #fdecec; color: #8a1c1c; }
-.group { display: flex; flex-direction: column; gap: .35rem; }
-.label { font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; color: #667; }
-.options { display: flex; flex-wrap: wrap; gap: .5rem; }
-.option { display: inline-flex; flex-direction: column; align-items: center; padding: .7rem 1.1rem; font-size: 1.05rem;
-          border: 1px solid #1a75a8; border-radius: 8px; background: #fff; color: #1a75a8; cursor: pointer; }
-.option.chosen { background: #1a75a8; color: #fff; font-weight: bold; }
-.option:disabled { border-color: #ccd; color: #aab; cursor: default; }
-.option.chosen:disabled { background: #9bb8cc; border-color: #9bb8cc; color: #fff; }
-.option small { font-size: .7rem; }
-.card-box { display: flex; flex-direction: column; gap: .4rem; padding: .8rem 1rem; border: 1px solid #d5e3ef; border-radius: 10px; background: #f7fafd; }
-.hint { margin: 0; color: #667; }
-.fields { display: flex; flex-direction: column; gap: .6rem; }
-label { display: flex; flex-direction: column; gap: .3rem; font-weight: bold; }
-input { padding: .5rem .7rem; font-size: 1.1rem; border: 1px solid #ccd; border-radius: 8px; font-weight: normal; max-width: 220px; }
-.quick { display: flex; gap: 1rem; }
-.change { margin: 0; font-size: 1.3rem; color: #2f5a12; }
-.remaining { margin: 0; color: #445; }
-.choices { display: flex; gap: .6rem; }
-.primary { background: #1a75a8; color: #fff; border: 0; border-radius: 8px; padding: .7rem 1.2rem; font-size: 1rem; cursor: pointer; }
-.primary:disabled { background: #9bb8cc; cursor: default; }
-.link { background: none; border: 0; color: #1a75a8; text-decoration: underline; cursor: pointer; padding: 0; font-size: 1rem; }
-.toggle { flex-direction: row !important; align-items: center; gap: .4rem; font-weight: normal; font-size: .9rem; }
+/* Payment form: "¿Cómo paga?" and the amount side by side when there is room, one under the other when not.
+   Buttons, chips, fields and messages come from components.css. */
+.payment { display: grid; gap: var(--space-5); padding: var(--space-6); }
+h2 { margin: 0; font-size: var(--text-xl); }
+h3 { margin: 0; font-size: var(--text-base); font-weight: var(--weight-semibold); }
+.notice, .error, .hint { margin: 0; }
+
+/* Two columns from about 640px of form width, without a media query: each column needs at least 300px. */
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--space-6); align-items: start; }
+.how, .amount { display: grid; gap: var(--space-4); min-width: 0; }
+
+.label { font-size: var(--text-xs); font-weight: var(--weight-semibold); letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-muted); }
+
+/* Method tiles: an even grid, every tile the same height. */
+.methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--space-3); }
+.method {
+    display: grid; justify-items: center; align-content: center; gap: var(--space-1);
+    min-height: 88px; padding: var(--space-3) var(--space-2);
+    border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface);
+    color: var(--color-text); font-size: var(--text-sm); font-weight: var(--weight-semibold); text-align: center;
+    transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+.method ::deep .icon { color: var(--color-text-muted); }
+.method:hover:not(:disabled) { border-color: var(--color-border-strong); background: var(--color-surface-muted); }
+.method[aria-checked="true"] { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary-strong); box-shadow: inset 0 0 0 1px var(--color-primary); }
+.method[aria-checked="true"] ::deep .icon { color: var(--color-primary); }
+.method:disabled { opacity: .5; cursor: not-allowed; }
+.soon { margin: calc(-1 * var(--space-2)) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+
+.type { display: grid; gap: var(--space-2); justify-items: start; }
+
+.card-details { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: none; }
+.card-details legend { padding: 0; margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+
+/* Amount fields with a "$" in front. */
+.money-input { position: relative; display: block; }
+.money-input > span { position: absolute; left: var(--space-3); top: 50%; transform: translateY(-50%); color: var(--color-text-muted); font-weight: var(--weight-semibold); pointer-events: none; }
+.money-input input.input { padding-left: calc(var(--space-3) + 16px); font-variant-numeric: tabular-nums; }
+.money-input input.input.big { min-height: 56px; font-size: var(--text-2xl); font-weight: var(--weight-semibold); }
+.money-input:has(input.big) > span { font-size: var(--text-xl); }
+
+.toggle { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--color-text-muted); }
+.toggle input { width: 18px; height: 18px; accent-color: var(--color-primary); }
+
+.summary { display: grid; gap: var(--space-2); margin: 0; }
+.summary > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.summary dt { color: var(--color-text-muted); }
+.summary dd { margin: 0; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.summary .change { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-success-soft); color: var(--color-success); }
+.summary .change dt { color: inherit; font-weight: var(--weight-semibold); }
+.summary .change dd { font-size: var(--text-2xl); }
+
+/* The main action fills the row; "Regresar" (passed in by the page) stays at its own size. */
+.actions { display: flex; gap: var(--space-3); padding-top: var(--space-5); border-top: 1px solid var(--color-border); }
+.actions .submit { flex: 1; }
+.actions ::deep button.secondary { min-height: 52px; }
+.actions .submit { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 640px) {
+    .payment { padding: var(--space-4); }
+}

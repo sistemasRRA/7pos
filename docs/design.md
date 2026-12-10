@@ -1,6 +1,6 @@
 # Design
 
-How 7Pos looks, and where each decision lives. The redesign goes by parts, each its own branch from `dev` (see CLAUDE.md): **side menu + tokens** (done), then shared components, then one screen at a time.
+How 7Pos looks, and where each decision lives. The redesign goes by parts, each its own branch from `dev` (see CLAUDE.md): **side menu + tokens** (done), **Nueva venta with the shared components** (done), then one screen at a time.
 
 ## Sources
 - **Brand:** 7Clean's colors and fonts, read from the stylesheet of [7clean.mx](https://www.7clean.mx) (2026-12-10). The white logo is the site's footer logo (`wwwroot/brand/7clean-white.png`).
@@ -26,6 +26,21 @@ Every text color pair was checked to be at least 4.5:1 (WCAG AA).
 - **Inter** (variable) and **Bebas Neue**, both SIL Open Font License, served from `wwwroot/fonts` (no Google Fonts request). Licenses are next to the files.
 - **Lucide** icons (ISC license), outline, 2px stroke. `Shared/Icons.cs` holds the ones we use; `<Icon Name="cart" />` draws one. To add an icon, copy the shapes inside its `<svg>` from the `lucide-static` package into `Icons.cs`.
 - An icon next to visible text is decorative (hidden from screen readers). An icon alone needs `Label`.
+
+## Shared components
+- **`wwwroot/components.css`** (global, loaded after `base.css`): buttons (`button.primary`, `.secondary`, `.danger`, `.link`, `.icon-only`, sizes `.large` and `.block`), fields (`.field`, `input.input`, `.input-icon` for a search box), chips (`.chips` + `button.chip`, selected with `aria-pressed` or, in a radio group, `aria-checked`), the segmented control (`.segmented`, selected with `aria-selected`), `.card`, `.badge`, and messages (`.hint`, `.notice`, `.success`, `.error`). Like Tailwind's `@layer components`: one class name, the same look everywhere.
+- A page's scoped CSS beats these globals, so screens not redesigned yet keep their old buttons until their own branch.
+- **`Shared/SidePanel`**: a panel that slides in from the right over the page (title, subtitle, close button, scrolling body, optional fixed footer). Escape closes it. Used for a garment's options in Nueva venta.
+- **Category icons** (`Tickets/CategoryIcons.cs`): each catalog category has a Lucide icon (shirt, bed, sofa…), used on the product cards and chips until there are product photos.
+
+## Nueva venta (`/tickets/new`)
+Follows a "point of sale" layout: the catalog on the left, the ticket always visible on the right.
+- **Prendas:** service line as a segmented control, a search box, category chips ("Todas" groups the grid by category), and big product cards (icon, name, price, "×n" when it is already on the ticket). Tapping a card opens its options in the side panel: chips per modifier group, the price breakdown, the quantity and "Agregar al ticket · $total".
+- **Ticket panel** (`Tickets/TicketPanel`): the customer, the lines, the totals and "Continuar a cobrar". On the Cobrar step it stays on the right, read-only.
+- **Cobrar:** the payment form (`Cash/PaymentForm`, also used in Pagos → Cobrar) has two columns: "¿Cómo paga?" (method tiles with icons, methods not available yet listed as "Próximamente", Naturaleza as a segmented control, card type and brand as chips) and the amount (a large field, "Todo" / "Mitad" chips, "Recibido en efectivo", the change in green). One wide main button shows the amount: "Crear ticket · $178.00".
+- Amounts are typed in text fields with a numeric keypad (`inputmode="decimal"`), so they always show "89.00", whatever the computer's regional settings; "89,50" is accepted too.
+- A stepper (Cliente → Prendas → Cobrar) sits in the page header.
+- Below 1200px the ticket panel moves under the catalog and a fixed bar at the bottom shows the total and "Continuar".
 
 ## Rules
 1. One primary color (blue) for actions; green is an accent, not a text color.
