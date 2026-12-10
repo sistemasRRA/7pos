@@ -1,0 +1,186 @@
+@page "/inventory"
+@layout PosLayout
+@inject GarmentInventoryService InventoryService
+@inject PosSession Session
+@inject TimeProvider Clock
+
+@* Inventario de prendas: the garments still in the branch, by stage, by service and product, and one by one.
+   The filters apply as soon as they change. Rules: docs/features/garment-inventory.md. *@
+
+<PageTitle>Inventario de prendas · 7Pos</PageTitle>
+
+<h1>Inventario de prendas</h1>
+
+@if (Session.CurrentUser?.Role == UserRole.Marketing)
+{
+    <p class="notice">Mercadotecnia no ve el inventario. Entra con un usuario de sucursal.</p>
+}
+else
+{
+    @if (_inventory is not null)
+    {
+        <div class="cards">
+            <div><span>Prendas en sucursal</span><strong class="blue">@_inventory.InBranch</strong></div>
+            <div><span>@Display.Stage(GarmentStage.Received)</span><strong class="grey">@_inventory.Received</strong></div>
+            <div><span>@Display.Stage(GarmentStage.InProcess)</span><strong class="grey">@_inventory.InProcess</strong></div>
+            <div><span>@Display.Stage(GarmentStage.ReadyForPickup)</span><strong class="green">@_inventory.ReadyForPickup</strong></div>
+        </div>
+    }
+
+    <section class="panel filters">
+        <header>
+            <h2>Corte desde día 1 a la fecha</h2>
+            <span>@RangeText</span>
+        </header>
+        <div class="fields">
+            <label>Desde <input type="date" @bind="_from" @bind:after="LoadAsync" /></label>
+            <label>Hasta <input type="date" @bind="_to" @bind:after="LoadAsync" /></label>
+            <label>Servicio
+                <select @bind="_serviceLineId" @bind:after="LoadAsync">
+                    <option value="">Todos los servicios</option>
+                    @foreach (var line in _serviceLines)
+                    {
+                        <option value="@line.Id">@line.Name</option>
+                    }
+                </select>
+            </label>
+            <label>Estatus operativo
+                <select @bind="_stage" @bind:after="LoadAsync">
+                    <option value="">Todos</option>
+                    @foreach (var stage in Enum.GetValues<GarmentStage>())
+                    {
+                        <option value="@stage">@Display.Stage(stage)</option>
+                    }
+                </select>
+            </label>
+        </div>
+        <div class="actions">
+            <button type="button" class="secondary" @onclick="ClearAsync">Limpiar filtros</button>
+        </div>
+    </section>
+
+    @if (_inventory is null)
+    {
+        <p>Cargando…</p>
+    }
+    else
+    {
+        <section class="panel">
+            <header>
+                <h2>Resumen por servicio y prenda</h2>
+                <span>@_inventory.Lines.Count líneas</span>
+            </header>
+            @if (_inventory.Lines.Count == 0)
+            {
+                <p class="hint">No hay prendas con estos filtros.</p>
+            }
+            else
+            {
+                <table class="list">
+                    <thead>
+                        <tr>
+                            <th>Servicio</th><th>Prenda</th><th class="money">Recepción</th><th class="money">Proceso</th>
+                            <th class="money">Por entregar</th><th class="money">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var line in _inventory.Lines)
+                        {
+                            <tr>
+                                <td>@line.Service</td>
+                                <td>@line.Product</td>
+                                <td class="money">@line.Received</td>
+                                <td class="money">@line.InProcess</td>
+                                <td class="money">@line.ReadyForPickup</td>
+                                <td class="money"><strong>@line.Total</strong></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </section>
+
+        <section class="panel">
+            <header>
+                <h2>Detalle por marcador</h2>
+                <span>@_inventory.InBranch prendas</span>
+            </header>
+            @if (_inventory.Garments.Count > 0)
+            {
+                <table class="list">
+                    <thead>
+                        <tr><th>Marcador</th><th>Ticket</th><th>Fecha</th><th>Cliente</th><th>Servicio</th><th>Prenda</th><th>Estatus</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var garment in _inventory.Garments)
+                        {
+                            <tr class="clickable" title="Ver ticket" @onclick="() => _open = garment.TicketId">
+                                <td class="code">@garment.Code</td>
+                                <td>@garment.Folio.ToString("D6")</td>
+                                <td>@Display.Date(garment.CreatedAtUtc)</td>
+                                <td>@garment.GuestName</td>
+                                <td>@garment.Service</td>
+                                <td>@garment.Product</td>
+                                <td><span class="badge @GarmentInventoryService.StageOf(garment.Status).ToString().ToLowerInvariant()">@Display.GarmentStatus(garment.Status)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (_inventory.Truncated)
+                {
+                    <p class="hint">Se muestran las @GarmentInventoryService.MaxGarments prendas más recientes. Acorta las fechas para ver el resto.</p>
+                }
+            }
+        </section>
+        <p class="hint">Mientras no se defina el ciclo de las prendas con el cliente, todas quedan en "Recepción".</p>
+    }
+
+    @if (_open is { } ticketId)
+    {
+        <TicketDialog TicketId="ticketId" OnClose="() => _open = null" />
+    }
+}
+
+@code {
+    private DateOnly? _from, _to;
+    private Guid? _serviceLineId;
+    private GarmentStage? _stage;
+    private List<ServiceLine> _serviceLines = [];
+    private GarmentInventory? _inventory;
+    private Guid? _open;
+
+    private string RangeText => (_from, _to) switch
+    {
+        ({ } from, { } to) => $"Del {Display.Date(from)} al {Display.Date(to)}",
+        ({ } from, null) => $"Desde {Display.Date(from)}",
+        (null, { } to) => $"Hasta {Display.Date(to)}",
+        _ => "Todas las fechas",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _serviceLines = await InventoryService.ServiceLinesAsync();
+        await ClearAsync();
+    }
+
+    /// <summary>Back to the default: tickets from the 1st of the month to today, every service and status.</summary>
+    private async Task ClearAsync()
+    {
+        var today = Display.LocalToday(Clock);
+        _from = new DateOnly(today.Year, today.Month, 1);
+        _to = today;
+        _serviceLineId = null;
+        _stage = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
+        _inventory = await InventoryService.GetAsync(user.Id, new InventoryFilter(
+            FromUtc: _from is { } from ? Display.StartOfLocalDayUtc(from) : null,
+            ToUtc: _to is { } to ? Display.StartOfLocalDayUtc(to.AddDays(1)) : null,
+            ServiceLineId: _serviceLineId,
+            Stage: _stage));
+    }
+}

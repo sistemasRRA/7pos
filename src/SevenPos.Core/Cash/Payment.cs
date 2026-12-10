@@ -28,4 +28,12 @@ public class Payment : SyncEntity
     /// <summary>Only for card payments (required for new ones; older card payments may not have it).</summary>
     public CardBrand? CardBrand { get; set; }
     public DateTime PaidAtUtc { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Cash payments only: what the customer handed over (Recibido), when the cashier typed it. At least Amount.</summary>
+    public decimal? CashReceived { get; set; }
+    /// <summary>Cash payments only, optional: the bills and coins the customer handed over. They add up to CashReceived.</summary>
+    public List<BillCount> ReceivedBills { get; set; } = [];
+
+    /// <summary>The change handed back. Amount is what stays in the drawer, so the change never counts as income.</summary>
+    public decimal Change => CashReceived is { } received ? received - Amount : 0;
 }

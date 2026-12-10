@@ -90,8 +90,8 @@ SevenPos.Core/
 │                  PriceList, PriceListItem, PriceCalculator, TaxCalculator,
 │                  PriceListService, CatalogImporter
 ├── Guests/        Guest, GuestAddress, PhoneNumber, GuestService
-├── Tickets/       Ticket, Garment, GarmentModifier, TicketService
-├── Cash/          Shift, Payment, CashWithdrawal, ShiftService, PaymentService, ReceivablesService
+├── Tickets/       Ticket, Garment, GarmentModifier, TicketService, GarmentInventoryService
+├── Cash/          Shift, Payment, CashWithdrawal, Deposit, BillCount, CardCount, ShiftService, ShiftReportService, PaymentService, ReceivablesService
 ├── Invoicing/     InvoiceRequest, CfdiCatalog, InvoiceService
 ├── Data/          PosDbContext, PosDatabase, SeedData, Migrations
 └── GlobalUsings.cs  imports every area's namespace once for the whole project
@@ -107,15 +107,15 @@ A new business area gets its own folder plus a line in `GlobalUsings.cs`.
 
 ```
 SevenPos.UI/
-├── Tickets/   TicketWizard (page /tickets/new), TicketDetails, GarmentCapture, ProductPicker, LineList, Totals, TicketLine
+├── Tickets/   TicketOverview (page /tickets), TicketSearchForm, Deliveries (page /deliveries), DeliveryDialog, Inventory (page /inventory), TicketDialog, StatusBadge, TicketWizard (page /tickets/new), TicketDetails, GarmentCapture, ProductPicker, LineList, Totals, TicketLine
 ├── Guests/    GuestSearch (page /guests), GuestPicker, GuestForm, GuestCard
-├── Catalog/   BranchCatalog (page /), Prices (page /prices)
-├── Cash/      CashDrawer (page /cash), CollectPayment (page /pay), Receivables (page /receivables), PaymentForm, PaymentList, Withdrawals
+├── Catalog/   BranchCatalog (pages / and /admin/catalog), Prices (pages /admin/prices and /prices)
+├── Cash/      CashDrawer (pages /cash and /cash/cards: CashTab, CardTab, DepositDialog, CloseShiftDialog, BillCounter, CardCounter), CashClosures (page /cash/closures), CorteReport, CashTabs, PaymentTabs, CollectPayment (page /pay), Receivables (page /receivables), PaymentForm, PaymentList, Withdrawals
 ├── Login/     PinLogin (page /login), PinPad, TerminalBranchStore
-├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), PinFields
+├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), AdminTabs, PinFields
 ├── Invoicing/ InvoiceRequestForm, InvoiceRequestSummary
-├── Shared/    Modal: generic components that belong to no area
-├── Layout/    PosLayout, BlankLayout
+├── Shared/    Modal, Panel, StatRow, StatCard, TabBar: generic components that belong to no area
+├── Layout/    PosLayout (with the side menu), BlankLayout
 ├── Display.cs how values are shown (money, dates, extras)
 └── _Imports.razor  one @using per area
 ```

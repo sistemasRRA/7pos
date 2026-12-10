@@ -1,0 +1,7 @@
+.stat { display: flex; flex-direction: column; gap: .35rem; padding: .9rem 1.1rem; border: 1px solid #dde3ee; border-radius: 12px; background: #fff; min-width: 0; }
+span { font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: #667; }
+strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.blue { color: #1a75a8; }
+.green { color: #6f9e1c; }
+.grey { color: #8a8f99; }
+.red { color: #8a1c1c; }

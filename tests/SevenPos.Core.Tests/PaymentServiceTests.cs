@@ -351,8 +351,83 @@ public class PaymentServiceTests : IDisposable
     {
         await OpenShiftAsync();
         var ticket = AddTicket(total: 300);
-        await _shifts.CloseAsync(_cashier.Id, 500);
+        await _shifts.SaveCashCountAsync(_cashier.Id, [new BillCount { Value = 500, Count = 1 }]);
+        await _shifts.CloseAsync(_cashier.Id);
 
         Assert.Equal(PaymentError.NoOpenShift, (await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(100, PaymentMethod.Cash))).Error);
+    }
+
+    // ---------- Cash received and change ----------
+
+    private static List<BillCount> Bills(params (decimal Value, int Count)[] lines) =>
+        lines.Select(l => new BillCount { Value = l.Value, Count = l.Count }).ToList();
+
+    [Fact]
+    public async Task Pay_InCash_StoresWhatTheCustomerHandedOver_AndItsBills()
+    {
+        await OpenShiftAsync();
+        var ticket = AddTicket(total: 300);
+
+        var result = await _payments.PayAsync(_cashier.Id, ticket.Id,
+            new NewPayment(130, PaymentMethod.Cash, CashReceived: 200, ReceivedBills: Bills((100, 1), (50, 2))));
+
+        Assert.Null(result.Error);
+        var payment = Assert.Single((await ReloadAsync(ticket)).Payments);
+        Assert.Equal((130m, 200m, 70m), (payment.Amount, payment.CashReceived, payment.Change));
+        Assert.Equal([(100m, 1), (50m, 2)], payment.ReceivedBills.Select(b => (b.Value, b.Count)));
+    }
+
+    [Fact]
+    public async Task Pay_InCash_WithoutWhatWasReceived_StoresNothing_AndHasNoChange()
+    {
+        await OpenShiftAsync();
+        var ticket = AddTicket(total: 300);
+
+        await _payments.PayAsync(_cashier.Id, ticket.Id, new NewPayment(130, PaymentMethod.Cash));
+
+        var payment = Assert.Single((await ReloadAsync(ticket)).Payments);
+        Assert.Null(payment.CashReceived);
+        Assert.Equal(0m, payment.Change);
+        Assert.Empty(payment.ReceivedBills);
+    }
+
+    public static TheoryData<NewPayment> WrongCashReceived => new()
+    {
+        new NewPayment(130, PaymentMethod.Cash, CashReceived: 100),                                     // less than the amount
+        new NewPayment(130, PaymentMethod.Cash, CashReceived: 200.005m),                                // not whole cents
+        new NewPayment(130, PaymentMethod.Card, Card: VisaCredit, CashReceived: 200),                   // not cash
+        new NewPayment(130, PaymentMethod.Cash, CashReceived: 200, ReceivedBills: Bills((100, 1))),     // bills add up to 100
+        new NewPayment(130, PaymentMethod.Cash, CashReceived: 300, ReceivedBills: Bills((300, 1))),     // no $300 bill
+        new NewPayment(130, PaymentMethod.Cash, CashReceived: 200, ReceivedBills: Bills((100, 3), (100, -1))), // negative, repeated
+        new NewPayment(130, PaymentMethod.Cash, ReceivedBills: Bills((200, 1))),                        // bills without the total
+    };
+
+    [Theory]
+    [MemberData(nameof(WrongCashReceived))]
+    public async Task Pay_WithAWrongCashReceived_IsRefused(NewPayment payment)
+    {
+        await OpenShiftAsync();
+        var ticket = AddTicket(total: 300);
+
+        var result = await _payments.PayAsync(_cashier.Id, ticket.Id, payment);
+
+        Assert.Equal(PaymentError.InvalidCashReceived, result.Error);
+        Assert.Empty((await ReloadAsync(ticket)).Payments);
+    }
+
+    [Fact]
+    public async Task Database_RefusesCashReceived_OnACardPayment_OrBelowTheAmount()
+    {
+        var shift = await OpenShiftAsync();
+        var ticket = AddTicket(total: 300);
+        foreach (var (method, received) in new[] { (PaymentMethod.Card, 200m), (PaymentMethod.Cash, 5m) })
+        {
+            await using var db = _database.CreateDbContext();
+            db.Payments.Add(new Payment
+            {
+                TicketId = ticket.Id, ShiftId = shift.Id, UserId = _cashier.Id, Amount = 10, Method = method, CashReceived = received,
+            });
+            await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        }
     }
 }

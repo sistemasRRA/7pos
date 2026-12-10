@@ -63,6 +63,20 @@ public static class Display
         _ => brand.ToString(),
     };
 
+    /// <summary>A card line: "Crédito · Visa".</summary>
+    public static string Card(CardType type, CardBrand brand) => $"{CardType(type)} · {CardBrand(brand)}";
+
+    /// <summary>Bills and coins: "3 × $200.00, 1 × $0.50". A dash when there are none.</summary>
+    public static string Bills(IEnumerable<BillCount> bills)
+    {
+        var text = string.Join(", ", bills.Where(b => b.Count > 0).OrderByDescending(b => b.Value).Select(b => $"{b.Count} × {Money(b.Value)}"));
+        return text.Length == 0 ? "—" : text;
+    }
+
+    /// <summary>A count against what was expected: "Faltante", "Sobrante" or "Diferencia" when they match.</summary>
+    public static string DifferenceLabel(decimal difference) =>
+        difference > 0 ? "Sobrante" : difference < 0 ? "Faltante" : "Diferencia";
+
     /// <summary>A payment's method with its card details: "Tarjeta · Crédito · Visa".</summary>
     public static string MethodDetail(Payment payment) =>
         payment.CardType is { } type && payment.CardBrand is { } brand
@@ -86,6 +100,32 @@ public static class Display
         TicketStatus.Cancelled => "Cancelado",
         _ => status.ToString(),
     };
+
+    public static string GarmentStatus(GarmentStatus status) => status switch
+    {
+        Core.Tickets.GarmentStatus.Dirty => "Recepción",
+        Core.Tickets.GarmentStatus.InTransit => "En tránsito",
+        Core.Tickets.GarmentStatus.Washed => "Lavado",
+        Core.Tickets.GarmentStatus.Ironed => "Planchado",
+        Core.Tickets.GarmentStatus.Assembled => "Listo para entregar",
+        Core.Tickets.GarmentStatus.Delivered => "Entregado",
+        _ => status.ToString(),
+    };
+
+    public static string Stage(GarmentStage stage) => stage switch
+    {
+        GarmentStage.Received => "Recepcionadas sin iniciar",
+        GarmentStage.InProcess => "En proceso",
+        GarmentStage.ReadyForPickup => "Por entregar",
+        _ => stage.ToString(),
+    };
+
+    /// <summary>
+    /// A closed shift's folio for people: "Z-" + local close date + the start of its id, e.g. Z-20261204-3F2A1.
+    /// Only for showing and naming files; the shift is always found by its id.
+    /// </summary>
+    public static string ClosureFolio(Guid shiftId, DateTime closedAtUtc) =>
+        $"Z-{BusinessTime.LocalDate(closedAtUtc):yyyyMMdd}-{shiftId.ToString("N")[..5].ToUpperInvariant()}";
 
     public static string Role(UserRole role) => role switch
     {

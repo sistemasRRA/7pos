@@ -30,7 +30,7 @@ At the counter, the cashier creates a ticket for a customer in three steps: **Cl
 16. A refused ticket saves nothing.
 
 ## Screen
-- `/tickets/new`, header link "Nuevo ticket" (hidden for Marketing).
+- `/tickets/new`, menu item "Nueva venta" (hidden for Marketing).
 - In Prendas, the cashier picks the service line and the garment, then answers each of its modifier groups in step order (1 Tamaño, 2 Textil…), one option or "Ninguno" each, then the quantity ([real catalog](real-catalog.md)). "3 × CAMISA, Almidón Medio" becomes 3 garment rows with 3 labels.
 - The result screen shows the folio, the public order number, each label code, the payments, the balance due and the change for a cash advance.
 

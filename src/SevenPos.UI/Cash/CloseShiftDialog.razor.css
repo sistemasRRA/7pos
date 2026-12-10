@@ -1,0 +1,13 @@
+.check { width: 100%; border-collapse: collapse; }
+.check th, .check td { padding: .55rem .6rem; border-bottom: 1px solid #e3e6ee; text-align: left; }
+.check thead th { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: #667; }
+.money { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.red { color: #8a1c1c; font-weight: bold; }
+.over { color: #7a4a00; font-weight: bold; }
+.hint { color: #667; }
+.error { padding: .6rem .8rem; border-radius: 8px; background: #fdecec; color: #8a1c1c; }
+footer { display: flex; justify-content: space-between; gap: .5rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e3e6ee; }
+footer button { border: 0; border-radius: 8px; padding: .6rem 1rem; font-size: .95rem; font-weight: bold; cursor: pointer; color: #fff; }
+.secondary { background: #a9adb3; }
+.primary { background: #8db92e; }
+button:disabled { opacity: .5; cursor: default; }

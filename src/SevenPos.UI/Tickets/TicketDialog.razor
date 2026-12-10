@@ -1,0 +1,142 @@
+@inject TicketService TicketService
+@inject InvoiceService InvoiceService
+
+@* A ticket in a dialog: guest, garments with their service, label and extras, totals, payments with the
+   balance each one left, and its invoice request. Opened from the Tickets list. *@
+
+<Modal Title="@(_ticket is null ? "Ticket" : $"Ticket {_ticket.Folio:D6} · {_ticket.PublicOrderId}")" OnClose="() => OnClose.InvokeAsync()">
+    @if (_ticket is null)
+    {
+        <p>Cargando…</p>
+    }
+    else if (_requestingInvoice)
+    {
+        <InvoiceRequestForm Ticket="_ticket" OnDone="InvoiceDoneAsync" />
+    }
+    else
+    {
+        <div class="facts">
+            <div><span>Cliente</span>@_ticket.Guest!.FullName</div>
+            <div><span>Fecha</span>@Display.DateTime(_ticket.CreatedAtUtc)</div>
+            <div><span>Estatus</span><StatusBadge Status="_ticket.Status" /></div>
+        </div>
+
+        <h3>Prendas (@_ticket.Garments.Count)</h3>
+        <ol class="garments">
+            @foreach (var (garment, index) in _ticket.Garments.Select((g, i) => (g, i + 1)))
+            {
+                <li>
+                    <span class="number">@index</span>
+                    <div class="what">
+                        <strong>@garment.Product!.Name</strong>
+                        <small>Servicio: @(garment.Product.ServiceLine?.Name ?? "—") · Marcador: <span class="code">@garment.Code</span></small>
+                        @foreach (var extra in garment.Modifiers)
+                        {
+                            <small>+ @Display.Option(extra.Modifier!)</small>
+                        }
+                    </div>
+                    <span class="price">@Display.Money(garment.PriceCharged)</span>
+                </li>
+            }
+        </ol>
+
+        <dl class="totals">
+            <dt>Subtotal</dt><dd>@Display.Money(_ticket.Subtotal)</dd>
+            <dt>Descuentos</dt><dd>-@Display.Money(_ticket.Discounts)</dd>
+            <dt class="grand">Total</dt><dd class="grand">@Display.Money(_ticket.Total)</dd>
+            <dt>Saldo pendiente</dt><dd class="@(_ticket.BalanceDue > 0 ? "owed" : "paid")">@Display.Money(_ticket.BalanceDue)</dd>
+        </dl>
+
+        <h3>Pagos (@_ticket.Payments.Count)</h3>
+        @if (_ticket.Payments.Count == 0)
+        {
+            <p class="hint">Sin pagos todavía.</p>
+        }
+        else
+        {
+            <ul class="payments">
+                @foreach (var line in PaymentLines())
+                {
+                    <li>
+                        <span class="type">@Display.PaymentType(line.Payment.Type) @line.Number</span>
+                        <div class="what">
+                            <strong>@Display.MethodDetail(line.Payment)</strong>
+                            <small>Saldo: @Display.Money(line.Before) → @Display.Money(line.After) · @Display.DateTime(line.Payment.PaidAtUtc)</small>
+                        </div>
+                        <span class="price">@Display.Money(line.Payment.Amount)</span>
+                    </li>
+                }
+            </ul>
+        }
+
+        <h3>Factura</h3>
+        @if (_invoice is not null)
+        {
+            <InvoiceRequestSummary Request="_invoice" />
+        }
+        else
+        {
+            <div class="invoice">
+                @if (_ticket.Status == TicketStatus.Cancelled)
+                {
+                    <span>Este ticket está cancelado.</span>
+                }
+                else if (_ticket.BalanceDue > 0)
+                {
+                    <span>La factura se puede solicitar cuando el ticket esté pagado por completo.</span>
+                }
+                else
+                {
+                    <span>Este ticket no tiene solicitud de factura.</span>
+                    <button type="button" class="primary" @onclick="() => _requestingInvoice = true">Solicitar factura</button>
+                }
+            </div>
+        }
+
+        @if (_ticket.BalanceDue > 0 && _ticket.Status != TicketStatus.Cancelled)
+        {
+            <div class="actions">
+                <a class="pay" href="pay?ticket=@_ticket.Id">Cobrar @Display.Money(_ticket.BalanceDue)</a>
+            </div>
+        }
+    }
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public Guid TicketId { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnClose { get; set; }
+
+    private Ticket? _ticket;
+    private InvoiceRequest? _invoice;
+    private bool _requestingInvoice;
+
+    /// <summary>A payment with its number within its naturaleza ("Anticipo 1") and the balance before and after it.</summary>
+    private sealed record PaymentLine(Payment Payment, int Number, decimal Before, decimal After);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_ticket?.Id == TicketId) return;
+        _requestingInvoice = false;
+        _ticket = await TicketService.GetAsync(TicketId);
+        _invoice = await InvoiceService.GetForTicketAsync(TicketId);
+    }
+
+    private IEnumerable<PaymentLine> PaymentLines()
+    {
+        var balance = _ticket!.Total;
+        var counts = new Dictionary<PaymentType, int>();
+        foreach (var payment in _ticket.Payments)
+        {
+            counts[payment.Type] = counts.GetValueOrDefault(payment.Type) + 1;
+            yield return new PaymentLine(payment, counts[payment.Type], balance, balance - payment.Amount);
+            balance -= payment.Amount;
+        }
+    }
+
+    private Task InvoiceDoneAsync(InvoiceRequest? request)
+    {
+        _requestingInvoice = false;
+        _invoice = request ?? _invoice;
+        return Task.CompletedTask;
+    }
+}

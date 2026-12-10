@@ -10,11 +10,16 @@ One file per business area, written **when the feature is built** (not before). 
 | [Price lists](price-lists.md) (per zone, IVA breakdown) | Built |
 | [Ticket capture wizard](ticket-wizard.md) | Built (no discounts yet) |
 | [Real catalog](real-catalog.md) (service lines, groups in step order, 2026 lists, branch areas) | Built for Tintorería, Planchado, 7PLUS |
-| [Shifts](shifts.md) (open, withdrawals, Corte Z with blind count) | Built (Corte X and deposit wait for the client) |
+| [Shifts / Caja](shifts.md) (Efectivo and Tarjetas tabs, counts, deposits, withdrawals, Corte Z) | Built (Corte X and the deposit formula wait for the client) |
 | [Payments](payments.md) (advance, settlement, Cobrar page) | Built for cash and card |
 | [Users and branches admin](user-admin.md) (and the terminal's branch) | Built |
 | [Accounts receivable](receivables.md) (Por cobrar, receivables in the Corte Z) | Built (cancellation with double approval on hold) |
+| [Consulta de tickets](tickets.md) (search with totals, ticket view) | Built (delivery and printing not yet) |
+| [Inventario de prendas](garment-inventory.md) (garments in the branch by stage, service and label) | Built (report file and branch selector not yet) |
+| [Cierres de caja](shift-closures.md) (closures log, Corte Z report to view, print and save) | Built |
+| [Entregas](deliveries.md) (tickets to hand over, confirmation dialog) | Built; confirming the delivery is ⏸ on hold |
 | [Invoice requests](invoicing.md) (factura at the end of the ticket, or later) | Built: records the request; accounting issues the CFDI |
+| [Side menu](navigation.md) (Ventas, Navegación; Pagos and Admin tabs) | Built (Tickets, Control prendas, Operación, Config. Caja not yet) |
 | Garment lifecycle | On hold: waiting for the client ([questions](../specs/2026-11-27-garment-lifecycle-questions.md)) |
 
 Use this outline for new feature docs:

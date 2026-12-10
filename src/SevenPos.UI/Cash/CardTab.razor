@@ -1,0 +1,149 @@
+@inject ShiftService ShiftService
+@inject PosSession Session
+
+@* Caja → Tarjetas: the expected card amount, the terminal count by type and brand, the card deposits
+   (batch closes) and the card payments of the open shift. Rules: docs/features/shifts.md. *@
+
+<StatRow>
+    <StatCard Label="Ingresos tarjeta" Value="@Display.Money(Summary.CardPayments)" Tone="green" />
+    <StatCard Label="Depositado" Value="@Display.Money(Summary.CardDeposits)" Tone="grey" />
+    <StatCard Label="Tarjeta esperado" Value="@Display.Money(Summary.ExpectedCard)" Tone="grey" />
+    <StatCard Label="Diferencia" Value="@Display.Money(Difference)" Tone="@(Difference < 0 ? "red" : Difference > 0 ? "green" : "grey")" />
+</StatRow>
+
+<Panel Title="Conteo de terminal" Aside="@CountedAt">
+    <p class="hint">Captura el total del cierre de lote de la terminal por tipo y marca de tarjeta.</p>
+    <CardCounter Amounts="Amounts" OnChange="CountChangedAsync" />
+    <div class="totals">
+        <div><span>Total terminal</span><strong class="green">@Display.Money(Counted)</strong></div>
+        <div><span>Tarjeta esperado</span><strong>@Display.Money(Summary.ExpectedCard)</strong></div>
+        <div><span>@Display.DifferenceLabel(Difference)</span><strong class="@(Difference < 0 ? "red" : "blue")">@Display.Money(Math.Abs(Difference))</strong></div>
+    </div>
+    @if (_message is not null) { <p class="success" role="status">@_message</p> }
+    @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+    <div class="row-actions">
+        <button type="button" class="secondary" @onclick="ClearAsync">Limpiar</button>
+        <button type="button" class="primary" disabled="@_saving" @onclick="SaveAsync">Guardar conteo</button>
+    </div>
+</Panel>
+
+<Panel Title="Esperado por tipo y marca" Aside="Según los pagos registrados">
+    @if (Summary.Cards.Count == 0)
+    {
+        <p class="empty">No hay pagos con tarjeta en este turno.</p>
+    }
+    else
+    {
+        <table class="list">
+            <thead><tr><th>Tipo</th><th>Marca</th><th class="money">Monto</th></tr></thead>
+            <tbody>
+                @foreach (var card in Summary.Cards)
+                {
+                    <tr>
+                        <td>@(card.Type is { } type ? Display.CardType(type) : "Sin detalle")</td>
+                        <td>@(card.Brand is { } brand ? Display.CardBrand(brand) : "Sin detalle")</td>
+                        <td class="money green">@Display.Money(card.Total)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</Panel>
+
+<Panel Title="Depósitos realizados" Aside="Cierres de lote de la terminal en este turno">
+    @if (CardDeposits.Count == 0)
+    {
+        <p class="empty">No hay depósitos de tarjeta en este turno.</p>
+    }
+    else
+    {
+        <table class="list">
+            <thead><tr><th>Fecha</th><th class="money">Monto</th><th>Usuario</th><th>Observaciones</th><th>Desglose</th></tr></thead>
+            <tbody>
+                @foreach (var deposit in CardDeposits)
+                {
+                    <tr>
+                        <td>@Display.DateTime(deposit.CreatedAtUtc)</td>
+                        <td class="money">@Display.Money(deposit.Amount)</td>
+                        <td>@deposit.MadeBy</td>
+                        <td>@(deposit.Observations ?? "—")</td>
+                        <td>@string.Join(", ", deposit.Cards.Select(c => $"{Display.Card(c.Type, c.Brand)} {Display.Money(c.Amount)}"))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</Panel>
+
+<Panel Title="Pagos con tarjeta" Aside="Detalle de transacciones">
+    @if (CardLines.Count == 0)
+    {
+        <p class="empty">No hay pagos con tarjeta en este turno.</p>
+    }
+    else
+    {
+        <table class="list">
+            <thead><tr><th>Fecha</th><th>Ticket</th><th>Cliente</th><th class="money">Monto</th><th>Tipo</th><th>Marca</th></tr></thead>
+            <tbody>
+                @foreach (var line in CardLines)
+                {
+                    <tr>
+                        <td>@Display.DateTime(line.PaidAtUtc)</td>
+                        <td>@line.Folio.ToString("D6") <small class="code">@line.PublicOrderId</small></td>
+                        <td>@line.GuestName</td>
+                        <td class="money green">@Display.Money(line.Amount)</td>
+                        <td>@(line.CardType is { } type ? Display.CardType(type) : "Sin detalle")</td>
+                        <td>@(line.CardBrand is { } brand ? Display.CardBrand(brand) : "Sin detalle")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</Panel>
+
+@code {
+    [Parameter, EditorRequired] public ShiftSummary Summary { get; set; } = default!;
+    /// <summary>The terminal count on screen, owned by the page.</summary>
+    [Parameter, EditorRequired] public Dictionary<(CardType Type, CardBrand Brand), decimal> Amounts { get; set; } = [];
+    [Parameter] public EventCallback OnCountChange { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private bool _saving;
+    private string? _message, _error;
+
+    private decimal Counted => Amounts.Values.Sum();
+    private decimal Difference => Counted - Summary.ExpectedCard;
+    private List<ShiftPaymentLine> CardLines => Summary.PaymentLines.Where(l => l.Method == PaymentMethod.Card).ToList();
+    private List<DepositLine> CardDeposits => Summary.Deposits.Where(d => d.Kind == DepositKind.Card).ToList();
+
+    private string CountedAt => Summary.Shift.CardCountedAtUtc is { } at
+        ? $"Guardado {Display.DateTime(at)}"
+        : $"Sin guardar · turno desde {Display.DateTime(Summary.Shift.OpenedAtUtc)}";
+
+    private async Task CountChangedAsync()
+    {
+        _message = null;
+        await OnCountChange.InvokeAsync();
+    }
+
+    private async Task ClearAsync()
+    {
+        Amounts.Clear();
+        await CountChangedAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        _error = null;
+        var error = await ShiftService.SaveCardCountAsync(Session.CurrentUser!.Id, CardCounter.ToLines(Amounts));
+        _saving = false;
+        if (error is { } e)
+        {
+            _error = CashMessages.Error(e);
+            return;
+        }
+        _message = "Conteo guardado.";
+        await OnSaved.InvokeAsync();
+    }
+}

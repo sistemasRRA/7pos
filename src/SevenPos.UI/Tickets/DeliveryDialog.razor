@@ -1,0 +1,54 @@
+@inject NavigationManager Navigation
+
+@* "Confirmar entrega": the ticket, who receives it and its balance before handing the garments over.
+   Confirming is on hold: delivery belongs to the garment lifecycle, which waits for the client (docs/features/deliveries.md). *@
+
+<Modal Title="Confirmar entrega" OnClose="() => OnClose.InvokeAsync()">
+    <div class="facts">
+        <div><span>Ticket</span><strong class="blue">@Ticket.Folio.ToString("D6")</strong><small class="code">@Ticket.PublicOrderId</small></div>
+        <div><span>Cliente</span><strong>@Ticket.GuestName</strong></div>
+        <div><span>Prendas</span><strong class="grey">@Ticket.Garments</strong></div>
+        <div><span>Saldo</span><strong class="@(Owes ? "red" : "green")">@Display.Money(Ticket.BalanceDue)</strong></div>
+    </div>
+
+    @if (Owes)
+    {
+        <p class="warning">
+            Este ticket debe <strong>@Display.Money(Ticket.BalanceDue)</strong>. Las prendas no se entregan hasta que esté pagado por completo.
+        </p>
+    }
+    else
+    {
+        <p class="info">Al confirmar, el ticket quedará como <strong>Entregado</strong> y ya no podrá modificarse desde la operación normal.</p>
+    }
+
+    <label class="receiver">Nombre de quien recibe
+        <input type="text" maxlength="200" @bind="_receiver" />
+    </label>
+    <p class="quote">El cliente confirma que recibe sus prendas.</p>
+
+    <p class="hint">La confirmación de entrega está en espera: se activa cuando se defina el ciclo de las prendas con el cliente.</p>
+
+    <footer>
+        <button type="button" class="secondary" @onclick="() => OnClose.InvokeAsync()">Cancelar</button>
+        @if (Owes)
+        {
+            <button type="button" class="primary" @onclick="Collect">Cobrar @Display.Money(Ticket.BalanceDue)</button>
+        }
+        <button type="button" class="confirm" disabled title="En espera">Confirmar entrega</button>
+    </footer>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public TicketRow Ticket { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string _receiver = "";
+
+    private bool Owes => Ticket.BalanceDue > 0;
+
+    /// <summary>Starts with the customer's name; someone else may pick the garments up.</summary>
+    protected override void OnInitialized() => _receiver = Ticket.GuestName;
+
+    private void Collect() => Navigation.NavigateTo($"pay?ticket={Ticket.Id}");
+}

@@ -9,6 +9,7 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
     public DbSet<Attendance> Attendances => Set<Attendance>();
     public DbSet<Shift> Shifts => Set<Shift>();
     public DbSet<CashWithdrawal> CashWithdrawals => Set<CashWithdrawal>();
+    public DbSet<Deposit> Deposits => Set<Deposit>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Guest> Guests => Set<Guest>();
     public DbSet<GuestAddress> GuestAddresses => Set<GuestAddress>();
@@ -55,12 +56,26 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
             // Card type and brand belong to card payments only.
             t.HasCheckConstraint("ck_payments_card_details_only_for_cards",
                 "method = 'Card' OR (card_type IS NULL AND card_brand IS NULL)");
+            // Recibido belongs to cash payments only and is never less than what stays in the drawer.
+            t.HasCheckConstraint("ck_payments_cash_received_only_for_cash",
+                "cash_received IS NULL OR (method = 'Cash' AND cash_received >= amount)");
         });
+        // The bills the customer handed over: a small list read only with its payment, so it lives in a jsonb column.
+        b.Entity<Payment>().OwnsMany(x => x.ReceivedBills, o => o.ToJson());
+        // Counts and deposit details are small lists read only with their row, so they live in jsonb columns too.
+        b.Entity<Shift>().OwnsMany(x => x.CashCount, o => o.ToJson());
+        b.Entity<Shift>().OwnsMany(x => x.CardCount, o => o.ToJson());
+        b.Entity<Deposit>().OwnsMany(x => x.Bills, o => o.ToJson());
+        b.Entity<Deposit>().OwnsMany(x => x.Cards, o => o.ToJson());
+        b.Entity<Deposit>().HasIndex(x => x.ShiftId);
+        b.Entity<Deposit>().ToTable(t => t.HasCheckConstraint("ck_deposits_amount_positive", "amount > 0"));
         // Shifts by branch (reports), and the rule "one cash drawer per branch: at most one open shift".
         b.Entity<Shift>().HasIndex(x => x.BranchId, "ix_shifts_branch_id").HasDatabaseName("ix_shifts_branch_id");
         b.Entity<Shift>().HasIndex(x => x.BranchId, "ix_shifts_open_per_branch").HasDatabaseName("ix_shifts_open_per_branch")
             .IsUnique().HasFilter("closed_at_utc IS NULL");
         b.Entity<PriceList>().HasIndex(x => x.Name).IsUnique();
+        // One active list per tier: lists AA, B and C follow the one list A (ADR 0016).
+        b.Entity<PriceList>().HasIndex(x => x.Tier).IsUnique().HasFilter("is_active");
         // One price per product per moment; also the index used to find the current price.
         b.Entity<PriceListItem>().HasIndex(x => new { x.PriceListId, x.ProductId, x.EffectiveFromUtc }).IsUnique();
         b.Entity<Modifier>().Property(x => x.ChargeValue).HasPrecision(12, 4);
@@ -98,6 +113,7 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         b.Entity<Shift>().HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
         b.Entity<Shift>().HasOne<User>().WithMany().HasForeignKey(x => x.ClosedByUserId);
         b.Entity<CashWithdrawal>().HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
+        b.Entity<Deposit>().HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
         b.Entity<Payment>().HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
 
         b.Entity<AuditLog>().HasOne<User>().WithMany().HasForeignKey(x => x.UserId);

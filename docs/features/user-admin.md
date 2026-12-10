@@ -14,7 +14,7 @@ Until this feature, users and branches only existed in the development sample da
 **Branches**
 3. A branch has a name (2–60 characters, unique, case-insensitive) and a **code** (2–10 capital letters, digits or "-", unique; typed lowercase it is stored uppercase).
 4. The **code never changes**: it is printed on every garment label (`CEN-20261127-000042-03`).
-5. A new branch has **no price list**: only Marketing assigns one, from Precios → Sucursales ([ADR 0011](../decisions/0011-only-marketing-controls-catalog-and-prices.md)). Until then it sells nothing.
+5. A new branch has **no price list**: only Marketing assigns one, from Admin → Precios → Sucursales ([ADR 0011](../decisions/0011-only-marketing-controls-catalog-and-prices.md)). Until then it sells nothing.
 6. The Admin can change the name and the **alert emails** (up to 5, comma-separated; empty clears them).
 7. A branch can be deactivated only **without active users** (move or deactivate them first) and **without an open shift** (close the drawer first). It can be reactivated.
 

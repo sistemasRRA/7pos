@@ -1,0 +1,13 @@
+@* A small card with a label and a big number, as in the reference screens. Tone colors the number. *@
+
+<div class="stat">
+    <span>@Label</span>
+    <strong class="@Tone">@Value</strong>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    /// <summary>blue, green, grey or red.</summary>
+    [Parameter] public string Tone { get; set; } = "blue";
+}

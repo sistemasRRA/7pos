@@ -9,9 +9,9 @@
    Rules: docs/features/ticket-wizard.md, docs/features/payments.md, docs/features/invoicing.md.
    Prices shown here are a preview; TicketService prices the ticket again from the branch list. *@
 
-<PageTitle>Nuevo ticket · 7Pos</PageTitle>
+<PageTitle>Nueva venta · 7Pos</PageTitle>
 
-<h1>Nuevo ticket</h1>
+<h1>Nueva venta</h1>
 
 @if (Session.CurrentUser?.Role == UserRole.Marketing)
 {
@@ -226,6 +226,7 @@ else
         TicketError.InvalidPayment => "Escribe un monto válido para el anticipo.",
         TicketError.PaymentMethodNotAccepted => "Esa forma de pago todavía no se acepta.",
         TicketError.CardDetailsRequired => "Elige el tipo y la marca de la tarjeta.",
+        TicketError.InvalidCashReceived => "Revisa lo recibido en efectivo: no puede ser menos que el monto, y los billetes deben sumar lo recibido.",
         TicketError.PaymentExceedsTotal => "El anticipo es mayor que el total del ticket. Revisa el monto.",
         TicketError.NoOpenShift => "La caja está cerrada. Abre la caja para cobrar, o crea el ticket sin pago.",
         _ => "No se pudo crear el ticket.",

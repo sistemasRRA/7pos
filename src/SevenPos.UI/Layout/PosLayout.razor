@@ -1,47 +1,71 @@
-@* Layout for every screen that needs a logged-in user. Without a session it sends the user to /login. *@
+@* Layout for every screen that needs a logged-in user. Without a session it sends the user to /login.
+   The side menu follows the reference design: Ventas, Navegación and Config. Caja. Items without a page yet
+   (Tickets, Control prendas, Operación, Config. Caja) stay hidden until they are built (docs/roadmap.md). *@
 @inherits LayoutComponentBase
+@implements IDisposable
 @inject PosSession Session
 @inject NavigationManager Navigation
 
 @if (Session.IsSignedIn)
 {
-    <header class="pos-header">
-        <strong>7Pos</strong>
-        <nav>
-            @if (Session.CurrentUser?.Role != UserRole.Marketing)
-            {
-                <NavLink href="tickets/new">Nuevo ticket</NavLink>
-                <NavLink href="pay">Cobrar</NavLink>
-                <NavLink href="receivables">Por cobrar</NavLink>
-                <NavLink href="cash">Caja</NavLink>
-            }
-            <NavLink href="" Match="NavLinkMatch.All">Catálogo</NavLink>
-            <NavLink href="guests">Clientes</NavLink>
-            @if (Session.CurrentUser?.Role == UserRole.Marketing)
-            {
-                <NavLink href="prices">Precios</NavLink>
-            }
-            @if (Session.CurrentUser?.Role == UserRole.Admin)
-            {
-                <NavLink href="admin/users">Usuarios</NavLink>
-                <NavLink href="admin/branches">Sucursales</NavLink>
-            }
-        </nav>
-        <span class="user">@Session.CurrentUser!.Name</span>
-        <button type="button" @onclick="SignOut">Salir</button>
-    </header>
-    <main class="pos-main">@Body</main>
+    <div class="pos-shell">
+        <aside class="side">
+            <div class="brand">7Pos</div>
+            <nav>
+                @if (Session.CurrentUser?.Role != UserRole.Marketing)
+                {
+                    <p class="section">Ventas</p>
+                    <a href="tickets/new" class="@Active(IsPath("tickets/new"))">Nueva venta</a>
+                    <a href="tickets" class="@Active(IsPath("tickets"))">Consulta de tickets</a>
+                    <a href="deliveries" class="@Active(Starts("deliveries"))">Entregas</a>
+                    <a href="inventory" class="@Active(Starts("inventory"))">Inventario prendas</a>
+                    <a href="pay" class="@Active(Starts("pay") || Starts("receivables"))">Pagos</a>
+                    <a href="cash" class="@Active(Starts("cash"))">Caja</a>
+                    <hr />
+                }
+                <p class="section">Navegación</p>
+                <a href="@AdminHome" class="@Active(_path == "" || Starts("admin") || Starts("prices"))">Admin</a>
+            </nav>
+            <div class="who">
+                <span>@Session.CurrentUser!.Name</span>
+                <button type="button" @onclick="SignOut">Salir</button>
+            </div>
+        </aside>
+        <main class="pos-main">@Body</main>
+    </div>
 }
 
 @code {
+    /// <summary>The address without the base, query or trailing slash, e.g. "cash/cards".</summary>
+    private string _path = "";
+
+    /// <summary>Where Admin opens for each role: the first tab it can see.</summary>
+    private string AdminHome => Session.CurrentUser?.Role == UserRole.Admin ? "admin/users" : "admin/catalog";
+
     protected override void OnInitialized()
     {
         if (!Session.IsSignedIn) Navigation.NavigateTo("/login");
+        _path = PathOf(Navigation.Uri);
+        Navigation.LocationChanged += OnLocationChanged;
     }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        _path = PathOf(e.Location);
+        InvokeAsync(StateHasChanged);
+    }
+
+    private string PathOf(string uri) => Navigation.ToBaseRelativePath(uri).Split('?', '#')[0].TrimEnd('/');
+
+    private bool IsPath(string path) => string.Equals(_path, path, StringComparison.OrdinalIgnoreCase);
+    private bool Starts(string path) => IsPath(path) || _path.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase);
+    private static string Active(bool active) => active ? "active" : "";
 
     private void SignOut()
     {
         Session.SignOut();
         Navigation.NavigateTo("/login");
     }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
 }

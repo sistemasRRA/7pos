@@ -45,7 +45,7 @@ public class ShiftServiceTests : IDisposable
     }
 
     /// <summary>Inserts a payment directly (payments are the next feature) to set up a scenario.</summary>
-    private void AddPayment(Shift shift, decimal amount, PaymentMethod method)
+    private Ticket AddPayment(Shift shift, decimal amount, PaymentMethod method, decimal? received = null, CardType? cardType = null, CardBrand? cardBrand = null)
     {
         using var db = _database.CreateDbContext();
         var guest = new Guest { Phone = $"55{Random.Shared.Next(10_000_000, 99_999_999)}", FullName = "Cliente" };
@@ -56,8 +56,13 @@ public class ShiftServiceTests : IDisposable
         };
         db.Guests.Add(guest);
         db.Tickets.Add(ticket);
-        db.Payments.Add(new Payment { TicketId = ticket.Id, ShiftId = shift.Id, UserId = _cashier.Id, Amount = amount, Method = method, Type = PaymentType.Advance });
+        db.Payments.Add(new Payment
+        {
+            TicketId = ticket.Id, ShiftId = shift.Id, UserId = _cashier.Id, Amount = amount, Method = method, Type = PaymentType.Advance,
+            CashReceived = received, CardType = cardType, CardBrand = cardBrand, PaidAtUtc = Now,
+        });
         db.SaveChanges();
+        return ticket;
     }
 
     private async Task<List<AuditLog>> AuditAsync(string action)
@@ -237,26 +242,211 @@ public class ShiftServiceTests : IDisposable
         Assert.Equal(285.50m, summary.PaymentsByMethod[PaymentMethod.Cash]);
         Assert.Equal(300m, summary.PaymentsByMethod[PaymentMethod.Card]);
         Assert.Equal("Carla", summary.OpenedBy);
+        Assert.Equal("Centro", summary.BranchName);
         Assert.Equal("Proveedor", Assert.Single(summary.Withdrawals).Reason);
     }
+
+    // ---------- Counts ----------
+
+    /// <summary>The fewest bills and coins that add up to the amount (multiples of $0.50).</summary>
+    private static List<BillCount> BillsFor(decimal amount)
+    {
+        var bills = new List<BillCount>();
+        foreach (var value in Denominations.All)
+        {
+            var count = (int)(amount / value);
+            if (count == 0) continue;
+            bills.Add(new BillCount { Value = value, Count = count });
+            amount -= count * value;
+        }
+        Assert.Equal(0m, amount);
+        return bills;
+    }
+
+    private static List<CardCount> Cards(params (CardType Type, CardBrand Brand, decimal Amount)[] lines) =>
+        lines.Select(l => new CardCount { Type = l.Type, Brand = l.Brand, Amount = l.Amount }).ToList();
+
+    private async Task<ShiftCloseResult> CountAndCloseAsync(decimal countedCash, User? who = null)
+    {
+        Assert.Null(await _shifts.SaveCashCountAsync((who ?? _cashier).Id, BillsFor(countedCash)));
+        return await _shifts.CloseAsync((who ?? _cashier).Id);
+    }
+
+    [Fact]
+    public async Task SaveCashCount_StoresTheBillsOnTheOpenShift_AndTheLastOneWins()
+    {
+        await OpenAsync();
+        await _shifts.SaveCashCountAsync(_cashier.Id, [new BillCount { Value = 500, Count = 9 }]);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+
+        var error = await _shifts.SaveCashCountAsync(_secondCashier.Id,
+            [new BillCount { Value = 0.5m, Count = 3 }, new BillCount { Value = 200, Count = 2 }, new BillCount { Value = 20, Count = 0 }]);
+
+        Assert.Null(error);
+        var shift = (await _shifts.GetOpenShiftAsync(_branch.Id))!;
+        Assert.Equal([(200m, 2), (0.5m, 3)], shift.CashCount.Select(b => (b.Value, b.Count))); // largest first, no zeros
+        Assert.Equal(Now, shift.CashCountedAtUtc);
+        Assert.Equal(2, (await AuditAsync("CASH_COUNT_SAVED")).Count);
+    }
+
+    [Fact]
+    public async Task SaveCashCount_WithAWrongBill_IsRefused()
+    {
+        await OpenAsync();
+
+        Assert.Equal(ShiftError.InvalidCount, await _shifts.SaveCashCountAsync(_cashier.Id, [new BillCount { Value = 300, Count = 1 }]));
+        Assert.Equal(ShiftError.InvalidCount, await _shifts.SaveCashCountAsync(_cashier.Id, [new BillCount { Value = 100, Count = -1 }]));
+        Assert.Equal(ShiftError.InvalidCount, await _shifts.SaveCashCountAsync(_cashier.Id,
+            [new BillCount { Value = 100, Count = 1 }, new BillCount { Value = 100, Count = 2 }]));
+    }
+
+    [Fact]
+    public async Task SaveCount_NeedsAnOpenShift_AndBranchStaff()
+    {
+        Assert.Equal(ShiftError.NoOpenShift, await _shifts.SaveCashCountAsync(_cashier.Id, []));
+        Assert.Equal(ShiftError.NoOpenShift, await _shifts.SaveCardCountAsync(_cashier.Id, []));
+        await OpenAsync();
+        Assert.Equal(ShiftError.NotAllowed, await _shifts.SaveCashCountAsync(_marketing.Id, []));
+        Assert.Equal(ShiftError.NotAllowed, await _shifts.SaveCardCountAsync(_marketing.Id, []));
+    }
+
+    [Fact]
+    public async Task SaveCardCount_StoresTheTerminalsTotalsByTypeAndBrand()
+    {
+        await OpenAsync();
+
+        var error = await _shifts.SaveCardCountAsync(_cashier.Id,
+            Cards((CardType.Credit, CardBrand.Visa, 237.60m), (CardType.Credit, CardBrand.AmericanExpress, 1415.75m), (CardType.Debit, CardBrand.Visa, 0)));
+
+        Assert.Null(error);
+        var shift = (await _shifts.GetOpenShiftAsync(_branch.Id))!;
+        Assert.Equal(2, shift.CardCount.Count);
+        Assert.Equal(1653.35m, shift.CardCount.Sum(c => c.Amount));
+        Assert.Equal(Now, shift.CardCountedAtUtc);
+        Assert.Single(await AuditAsync("CARD_COUNT_SAVED"));
+    }
+
+    [Fact]
+    public async Task SaveCardCount_WithANegativeOrFractionalOrRepeatedLine_IsRefused()
+    {
+        await OpenAsync();
+
+        Assert.Equal(ShiftError.InvalidCount, await _shifts.SaveCardCountAsync(_cashier.Id, Cards((CardType.Credit, CardBrand.Visa, -1))));
+        Assert.Equal(ShiftError.InvalidCount, await _shifts.SaveCardCountAsync(_cashier.Id, Cards((CardType.Credit, CardBrand.Visa, 1.005m))));
+        Assert.Equal(ShiftError.InvalidCount, await _shifts.SaveCardCountAsync(_cashier.Id,
+            Cards((CardType.Credit, CardBrand.Visa, 10), (CardType.Credit, CardBrand.Visa, 20))));
+    }
+
+    // ---------- Deposits ----------
+
+    [Fact]
+    public async Task DepositCash_RecordsTheBillsAndObservations_AndLowersTheExpectedCash()
+    {
+        var shift = await OpenAsync(500);
+        AddPayment(shift, 300, PaymentMethod.Cash);
+
+        var result = await _shifts.DepositAsync(_cashier.Id,
+            new NewDeposit(DepositKind.Cash, Bills: [new BillCount { Value = 200, Count = 3 }], Observations: "  Banorte  "));
+
+        Assert.Null(result.Error);
+        var summary = (await _shifts.GetSummaryAsync(shift.Id))!;
+        Assert.Equal(600m, summary.CashDeposits);
+        Assert.Equal(200m, summary.ExpectedCash); // 500 + 300 − 600
+        var deposit = Assert.Single(summary.Deposits);
+        Assert.Equal((DepositKind.Cash, 600m, "Banorte", "Carla", Now), (deposit.Kind, deposit.Amount, deposit.Observations, deposit.MadeBy, deposit.CreatedAtUtc));
+        Assert.Equal([(200m, 3)], deposit.Bills.Select(b => (b.Value, b.Count)));
+        Assert.Single(await AuditAsync("DEPOSIT_MADE"));
+    }
+
+    [Fact]
+    public async Task DepositCash_MoreThanTheDrawerHas_OrNothing_OrAWrongBill_IsRefused()
+    {
+        await OpenAsync(500);
+
+        Assert.Equal(ShiftError.NotEnoughCash, (await _shifts.DepositAsync(_cashier.Id,
+            new NewDeposit(DepositKind.Cash, Bills: [new BillCount { Value = 1000, Count = 1 }]))).Error);
+        Assert.Equal(ShiftError.InvalidAmount, (await _shifts.DepositAsync(_cashier.Id, new NewDeposit(DepositKind.Cash, Bills: []))).Error);
+        Assert.Equal(ShiftError.InvalidCount, (await _shifts.DepositAsync(_cashier.Id,
+            new NewDeposit(DepositKind.Cash, Bills: [new BillCount { Value = 3, Count = 1 }]))).Error);
+    }
+
+    [Fact]
+    public async Task DepositCash_TwoAtTheSameTime_CannotTakeMoreThanTheDrawerHas()
+    {
+        await OpenAsync(500);
+        var bills = new List<BillCount> { new() { Value = 200, Count = 2 } };
+
+        var results = await Task.WhenAll(
+            _shifts.DepositAsync(_cashier.Id, new NewDeposit(DepositKind.Cash, Bills: bills)),
+            _shifts.DepositAsync(_secondCashier.Id, new NewDeposit(DepositKind.Cash, Bills: bills)));
+
+        Assert.Single(results, r => r.Succeeded);
+        Assert.Single(results, r => r.Error == ShiftError.NotEnoughCash);
+    }
+
+    [Fact]
+    public async Task DepositCard_RecordsTheBatchByTypeAndBrand_AndLowersTheExpectedCard()
+    {
+        var shift = await OpenAsync(500);
+        AddPayment(shift, 237.60m, PaymentMethod.Card, cardType: CardType.Credit, cardBrand: CardBrand.Visa);
+        AddPayment(shift, 1415.75m, PaymentMethod.Card, cardType: CardType.Credit, cardBrand: CardBrand.AmericanExpress);
+
+        var result = await _shifts.DepositAsync(_cashier.Id,
+            new NewDeposit(DepositKind.Card, Cards: Cards((CardType.Credit, CardBrand.Visa, 237.60m))));
+
+        Assert.Null(result.Error);
+        var summary = (await _shifts.GetSummaryAsync(shift.Id))!;
+        Assert.Equal((1653.35m, 237.60m, 1415.75m), (summary.CardPayments, summary.CardDeposits, summary.ExpectedCard));
+        Assert.Equal(500m, summary.ExpectedCash); // card deposits don't touch the cash
+        Assert.Equal(ShiftError.InvalidAmount, (await _shifts.DepositAsync(_cashier.Id, new NewDeposit(DepositKind.Card, Cards: []))).Error);
+    }
+
+    [Fact]
+    public async Task Deposit_NeedsAnOpenShift_AndBranchStaff()
+    {
+        var bills = new List<BillCount> { new() { Value = 100, Count = 1 } };
+        Assert.Equal(ShiftError.NoOpenShift, (await _shifts.DepositAsync(_cashier.Id, new NewDeposit(DepositKind.Cash, Bills: bills))).Error);
+        await OpenAsync();
+        Assert.Equal(ShiftError.NotAllowed, (await _shifts.DepositAsync(_marketing.Id, new NewDeposit(DepositKind.Cash, Bills: bills))).Error);
+    }
+
+    // ---------- Payments of the shift ----------
+
+    [Fact]
+    public async Task Summary_ListsThePayments_WithTicketGuestReceivedAndChange_NewestFirst()
+    {
+        var shift = await OpenAsync(500);
+        var cash = AddPayment(shift, 130, PaymentMethod.Cash, received: 200);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        AddPayment(shift, 99, PaymentMethod.Card, cardType: CardType.Debit, cardBrand: CardBrand.Mastercard);
+
+        var lines = (await _shifts.GetSummaryAsync(shift.Id))!.PaymentLines;
+
+        Assert.Equal([PaymentMethod.Card, PaymentMethod.Cash], lines.Select(l => l.Method));
+        var line = lines[1];
+        Assert.Equal((cash.Id, cash.Folio, "Cliente", 130m, 200m, 70m), (line.TicketId, line.Folio, line.GuestName, line.Amount, line.CashReceived, line.Change));
+        Assert.Equal((CardType.Debit, CardBrand.Mastercard), (lines[0].CardType, lines[0].CardBrand));
+    }
+
+    // ---------- Close (Corte Z) ----------
 
     [Theory]
     [InlineData(650, 0)]     // exact
     [InlineData(640, -10)]   // short
     [InlineData(655.5, 5.5)] // over
-    public async Task Close_StoresTheBlindCountAndTheDifference(decimal counted, decimal difference)
+    public async Task Close_UsesTheSavedCashCount_AndStoresTheDifference(decimal counted, decimal difference)
     {
         var shift = await OpenAsync(500);
         AddPayment(shift, 150, PaymentMethod.Cash);
         _clock.Advance(TimeSpan.FromHours(8));
 
-        var result = await _shifts.CloseAsync(_secondCashier.Id, counted);
+        var result = await CountAndCloseAsync(counted, _secondCashier);
 
         Assert.True(result.Succeeded);
         var closed = result.Summary!.Shift;
         Assert.Equal(Now, closed.ClosedAtUtc);
         Assert.Equal(_secondCashier.Id, closed.ClosedByUserId);
-        Assert.Equal(counted, closed.BlindCashCount);
+        Assert.Equal(counted, closed.CountedCash);
         Assert.Equal(difference, closed.CashDifference);
         Assert.Equal(650m, result.Summary.ExpectedCash);
         Assert.Equal("Beto", result.Summary.ClosedBy);
@@ -264,11 +454,45 @@ public class ShiftServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Close_UsesTheSavedCardCount_AndStoresTheCardDifference()
+    {
+        var shift = await OpenAsync(500);
+        AddPayment(shift, 300, PaymentMethod.Card, cardType: CardType.Credit, cardBrand: CardBrand.Visa);
+        AddPayment(shift, 100, PaymentMethod.Card, cardType: CardType.Debit, cardBrand: CardBrand.Visa);
+        await _shifts.DepositAsync(_cashier.Id, new NewDeposit(DepositKind.Card, Cards: Cards((CardType.Debit, CardBrand.Visa, 100))));
+        await _shifts.SaveCardCountAsync(_cashier.Id, Cards((CardType.Credit, CardBrand.Visa, 290)));
+
+        var closed = (await CountAndCloseAsync(500)).Summary!.Shift;
+
+        Assert.Equal((290m, -10m), (closed.CountedCard, closed.CardDifference)); // expected card: 400 − 100
+    }
+
+    [Fact]
+    public async Task Close_WithoutACardCount_CountsTheCardsAsZero()
+    {
+        var shift = await OpenAsync(500);
+        AddPayment(shift, 300, PaymentMethod.Card, cardType: CardType.Credit, cardBrand: CardBrand.Visa);
+
+        var closed = (await CountAndCloseAsync(500)).Summary!.Shift;
+
+        Assert.Equal((0m, -300m), (closed.CountedCard, closed.CardDifference));
+    }
+
+    [Fact]
+    public async Task Close_WithoutASavedCashCount_IsRefused()
+    {
+        await OpenAsync();
+
+        Assert.Equal(ShiftError.CountRequired, (await _shifts.CloseAsync(_cashier.Id)).Error);
+        Assert.NotNull(await _shifts.GetOpenShiftAsync(_branch.Id));
+    }
+
+    [Fact]
     public async Task Close_IsAudited_WithExpectedCountedAndDifference()
     {
         await OpenAsync(500);
 
-        await _shifts.CloseAsync(_cashier.Id, 490);
+        await CountAndCloseAsync(490);
 
         var audit = Assert.Single(await AuditAsync("SHIFT_CLOSED"));
         Assert.Contains("\"expected\":500", audit.NewValue);
@@ -279,15 +503,7 @@ public class ShiftServiceTests : IDisposable
     [Fact]
     public async Task Close_WithoutAnOpenShift_IsRefused()
     {
-        Assert.Equal(ShiftError.NoOpenShift, (await _shifts.CloseAsync(_cashier.Id, 0)).Error);
-    }
-
-    [Fact]
-    public async Task Close_WithANegativeCount_IsRefused()
-    {
-        await OpenAsync();
-
-        Assert.Equal(ShiftError.InvalidAmount, (await _shifts.CloseAsync(_cashier.Id, -1)).Error);
+        Assert.Equal(ShiftError.NoOpenShift, (await _shifts.CloseAsync(_cashier.Id)).Error);
     }
 
     [Fact]
@@ -295,14 +511,14 @@ public class ShiftServiceTests : IDisposable
     {
         await OpenAsync();
 
-        Assert.Equal(ShiftError.NotAllowed, (await _shifts.CloseAsync(_marketing.Id, 500)).Error);
+        Assert.Equal(ShiftError.NotAllowed, (await _shifts.CloseAsync(_marketing.Id)).Error);
     }
 
     [Fact]
     public async Task AfterClosing_ANewShiftCanBeOpened_AndWithdrawalsNeedIt()
     {
         await OpenAsync(500);
-        await _shifts.CloseAsync(_cashier.Id, 500);
+        await CountAndCloseAsync(500);
 
         Assert.Equal(ShiftError.NoOpenShift, (await _shifts.WithdrawAsync(_cashier.Id, 10, "Gasolina")).Error);
         Assert.True((await _shifts.OpenAsync(_secondCashier.Id, 300)).Succeeded);

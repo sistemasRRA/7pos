@@ -1,0 +1,4 @@
+.bar { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; margin: 0 0 1rem; }
+.tabs { display: flex; gap: .5rem; flex-wrap: wrap; }
+.tabs ::deep a { padding: .45rem 1rem; border: 1px solid #1a75a8; border-radius: 8px; color: #1a75a8; text-decoration: none; font-weight: bold; font-size: .95rem; background: #fff; }
+.tabs ::deep a.active { background: #1a75a8; color: #fff; }

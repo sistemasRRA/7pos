@@ -1,0 +1,6 @@
+.bills { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: .5rem; }
+.bill { display: flex; align-items: center; gap: .4rem; padding: .45rem .55rem; border: 1px solid #dde7d8; border-radius: 10px; background: #f6f9f3; }
+.bill span { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.bill strong { font-size: .85rem; white-space: nowrap; }
+.bill small { color: #667; font-size: .72rem; }
+.bill input { width: 100%; min-width: 0; padding: .4rem .45rem; border: 1px solid #cfdbe6; border-radius: 6px; font-size: .95rem; text-align: right; }

@@ -1,0 +1,211 @@
+@* The Corte Z report of a closed shift, as the client's "Cierre de caja" sheet. It is shown in a dialog,
+   printed, and saved as a file, so its styles live in a plain <style> block (not scoped CSS): the saved
+   file must look the same without the app's stylesheets. Every class starts with "corte" to stay contained. *@
+
+<style>
+    .corte { font-family: Arial, Helvetica, sans-serif; color: #111; max-width: 760px; margin: 0 auto; }
+    .corte h1 { text-align: center; font-size: 1.6rem; margin: .2rem 0 0; }
+    .corte .corte-folio { text-align: center; font-family: ui-monospace, monospace; font-size: .85rem; margin: .2rem 0 1rem; }
+    .corte h2 { font-size: 1rem; margin: 1.1rem 0 .3rem; }
+    .corte .corte-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.2rem; }
+    .corte .corte-row { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; border-bottom: 1px solid #e3e3e3; }
+    .corte .corte-row strong { font-variant-numeric: tabular-nums; text-align: right; }
+    .corte .corte-empty { color: #666; margin: .3rem 0; }
+    .corte .corte-short { color: #8a1c1c; }
+    .corte .corte-over { color: #7a4a00; }
+    @@media print {
+        body * { visibility: hidden; }
+        .corte, .corte * { visibility: visible; }
+        .corte { position: absolute; left: 0; top: 0; width: 100%; max-width: none; }
+    }
+</style>
+
+<article class="corte">
+    <h1>Cierre de caja · @Report.BranchName</h1>
+    <p class="corte-folio">@Display.ClosureFolio(Shift.Id, Shift.ClosedAtUtc!.Value)</p>
+
+    <div class="corte-grid">
+        <div>
+            @Row("Apertura", Display.DateTime(Shift.OpenedAtUtc))
+            @Row("Cierre", Display.DateTime(Shift.ClosedAtUtc.Value))
+        </div>
+        <div>
+            @Row("Abrió", Summary.OpenedBy)
+            @Row("Cerró", Summary.ClosedBy ?? "—")
+        </div>
+    </div>
+
+    <h2>Resumen de venta</h2>
+    <div class="corte-grid">
+        <div>
+            @Row("Tickets", Sales.Tickets.ToString())
+            @Row("Prendas", Sales.Garments.ToString())
+            @Row("Venta total", Display.Money(Sales.NetSales))
+            @Row("Cobrado total", Display.Money(Sales.CollectedTotal))
+            @Row("Cobro venta inicial", Display.Money(Sales.CollectedOnNewTickets))
+            @Row("Saldo pendiente", Display.Money(Summary.Receivables.LeftPending))
+        </div>
+        <div>
+            @Row("Fondo inicial", Display.Money(Shift.OpeningCash))
+            @Row("Depósitos efectivo", Display.Money(Summary.CashDeposits))
+            @Row("Depósitos tarjeta", Display.Money(Summary.CardDeposits))
+            @Row("Retiros de efectivo", Display.Money(Summary.WithdrawalsTotal))
+        </div>
+    </div>
+
+    <h2>Abonos recibidos</h2>
+    <div class="corte-grid">
+        <div>
+            @Row("Total abonos", Display.Money(Sales.CollectedFromEarlier))
+            @Row("Movimientos", Sales.EarlierPayments.ToString())
+            @Row("Tickets abonados", Sales.EarlierTickets.ToString())
+        </div>
+        <div>
+            @Row("Abonos efectivo", Display.Money(Sales.EarlierCash))
+            @Row("Abonos tarjeta", Display.Money(Sales.EarlierCard))
+            @Row("Abonos otros", Display.Money(Sales.EarlierOther))
+        </div>
+    </div>
+
+    <h2>Indicadores del turno</h2>
+    <div class="corte-grid">
+        <div>
+            @Row("Ventas brutas", Display.Money(Sales.GrossSales))
+            @Row("Descuentos", Display.Money(Sales.Discounts))
+            @Row("Ventas netas", Display.Money(Sales.NetSales))
+            @Row("Prom. prendas por ticket", Number(Sales.GarmentsPerTicket))
+        </div>
+        <div>
+            @Row("Total tickets", Sales.Tickets.ToString())
+            @Row("Ticket promedio", Display.Money(Sales.AverageTicket))
+            @Row("Notas canceladas", Sales.CancelledTickets.ToString())
+            @Row("Clientes nuevos", Sales.NewGuests.ToString())
+        </div>
+    </div>
+
+    <h2>Histórico de la sucursal</h2>
+    <div class="corte-grid">
+        <div>
+            @Row("Prendas", Report.History.Garments.ToString())
+            @Row("Prom. prendas por ticket", Number(Report.History.GarmentsPerTicket))
+        </div>
+        <div>
+            @Row("Total tickets", Report.History.Tickets.ToString())
+            @Row("Ticket promedio", Display.Money(Report.History.AverageTicket))
+        </div>
+    </div>
+
+    <h2>Cuentas por cobrar</h2>
+    <div class="corte-grid">
+        <div>
+            @Row("Pendiente de este turno", Display.Money(Summary.Receivables.LeftPending))
+            @Row("Tickets con saldo de este turno", Summary.Receivables.LeftPendingTickets.ToString())
+        </div>
+        <div>
+            @Row("Total de la sucursal", Display.Money(Summary.Receivables.BranchOutstanding))
+            @Row("Tickets con saldo", Summary.Receivables.BranchOutstandingTickets.ToString())
+        </div>
+    </div>
+
+    <h2>Cuadre</h2>
+    <div class="corte-grid">
+        <div>
+            @Row("Efectivo esperado", Display.Money(Summary.ExpectedCash))
+            @Row("Efectivo contado", Display.Money(Shift.CountedCash ?? 0))
+            <div class="corte-row @DifferenceClass(Shift.CashDifference)">
+                <span>Dif. efectivo · @Display.DifferenceLabel(Shift.CashDifference ?? 0)</span><strong>@Display.Money(Math.Abs(Shift.CashDifference ?? 0))</strong>
+            </div>
+        </div>
+        <div>
+            @Row("Tarjeta esperado", Display.Money(Summary.ExpectedCard))
+            @if (Shift.CountedCard is { } countedCard)
+            {
+                @Row("Tarjeta contado", Display.Money(countedCard))
+                <div class="corte-row @DifferenceClass(Shift.CardDifference)">
+                    <span>Dif. tarjeta · @Display.DifferenceLabel(Shift.CardDifference ?? 0)</span><strong>@Display.Money(Math.Abs(Shift.CardDifference ?? 0))</strong>
+                </div>
+            }
+            else
+            {
+                @Row("Tarjeta contado", "Sin conteo")
+            }
+        </div>
+    </div>
+    @if (Shift.CashCount.Count > 0)
+    {
+        <p class="corte-empty">Conteo de efectivo: @Display.Bills(Shift.CashCount)</p>
+    }
+
+    <h2>Pagos por método</h2>
+    @if (Summary.PaymentsByMethod.Count == 0)
+    {
+        <p class="corte-empty">Sin movimientos</p>
+    }
+    @foreach (var (method, total) in Summary.PaymentsByMethod.OrderBy(p => p.Key))
+    {
+        @Row(Display.Method(method), Display.Money(total))
+    }
+
+    <h2>Pagos por naturaleza</h2>
+    @if (Summary.PaymentsByType.Count == 0)
+    {
+        <p class="corte-empty">Sin movimientos</p>
+    }
+    @foreach (var (type, total) in Summary.PaymentsByType.OrderBy(p => p.Key))
+    {
+        @Row(Display.PaymentType(type), Display.Money(total))
+    }
+
+    <h2>Tarjetas por tipo y marca</h2>
+    @if (Summary.Cards.Count == 0)
+    {
+        <p class="corte-empty">Sin movimientos</p>
+    }
+    @foreach (var card in Summary.Cards)
+    {
+        @Row(card.Type is { } type && card.Brand is { } brand ? $"{Display.CardType(type)} · {Display.CardBrand(brand)}" : "Sin detalle",
+            Display.Money(card.Total))
+    }
+
+    <h2>Depósitos</h2>
+    @if (Summary.Deposits.Count == 0)
+    {
+        <p class="corte-empty">Sin movimientos</p>
+    }
+    @foreach (var deposit in Summary.Deposits.OrderBy(d => d.CreatedAtUtc))
+    {
+        @Row($"{Display.DateTime(deposit.CreatedAtUtc)} · {(deposit.Kind == DepositKind.Cash ? "Efectivo" : "Tarjeta")} · {deposit.MadeBy}{(deposit.Observations is { } notes ? " · " + notes : "")}",
+            Display.Money(deposit.Amount))
+    }
+
+    <h2>Retiros de efectivo</h2>
+    @if (Summary.Withdrawals.Count == 0)
+    {
+        <p class="corte-empty">Sin movimientos</p>
+    }
+    @foreach (var withdrawal in Summary.Withdrawals)
+    {
+        @Row($"{Display.DateTime(withdrawal.CreatedAtUtc)} · {withdrawal.TakenBy} · {withdrawal.Reason}", Display.Money(withdrawal.Amount))
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public ShiftReport Report { get; set; } = default!;
+
+    private ShiftSummary Summary => Report.Summary;
+    private Shift Shift => Report.Summary.Shift;
+    private ShiftSales Sales => Report.Sales;
+
+    private static string DifferenceClass(decimal? difference) => difference switch
+    {
+        > 0 => "corte-over",
+        < 0 => "corte-short",
+        _ => "",
+    };
+
+    private static string Number(decimal value) => value.ToString("0.##");
+
+    /// <summary>One "label ... value" line, like a small component returned by a function in React.</summary>
+    private static RenderFragment Row(string label, string value) =>
+        @<div class="corte-row"><span>@label</span><strong>@value</strong></div>;
+}
