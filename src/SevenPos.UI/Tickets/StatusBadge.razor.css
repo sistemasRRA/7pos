@@ -1,5 +1,0 @@
-.badge { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: bold;
-         background: #e3eef7; color: #1a5f88; border: 1px solid #c6dcec; white-space: nowrap; }
-.ready { background: #eaf5e1; color: #3b6d12; border-color: #cfe5bd; }
-.delivered { background: #eef0f3; color: #4a5260; border-color: #d9dde3; }
-.cancelled { background: #fdecec; color: #8a1c1c; border-color: #f3caca; }

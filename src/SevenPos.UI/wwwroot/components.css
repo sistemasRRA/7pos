@@ -87,6 +87,30 @@ button.chip[aria-pressed="true"], button.chip[aria-checked="true"] { background:
     border-radius: var(--radius-full); font-size: var(--text-xs); font-weight: var(--weight-semibold); line-height: 1.5;
     background: var(--color-primary-soft); color: var(--color-primary-strong);
 }
+.badge.badge-success { background: var(--color-success-soft); color: var(--color-success); }
+.badge.badge-warning { background: var(--color-warning-soft); color: var(--color-warning); }
+.badge.badge-danger { background: var(--color-danger-soft); color: var(--color-danger); }
+.badge.badge-neutral { background: var(--color-surface-muted); color: var(--color-text-muted); }
+
+/* ---------- Tables ---------- */
+/* A table inside a card: <div class="table-card card"><table class="table">…</table></div>. It scrolls sideways
+   on narrow screens instead of squeezing the columns. Numbers go in cells with class "num". */
+.table-card { overflow-x: auto; padding: 0; }
+table.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+table.table th {
+    padding: var(--space-3) var(--space-4); text-align: left; white-space: nowrap;
+    background: var(--color-surface-muted); border-bottom: 1px solid var(--color-border);
+    font-size: var(--text-xs); font-weight: var(--weight-semibold); letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-muted);
+}
+table.table td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); vertical-align: middle; }
+table.table tbody tr:last-child td { border-bottom: none; }
+table.table tfoot td, table.table tfoot th { border-top: 1px solid var(--color-border-strong); border-bottom: none; background: var(--color-surface); font-size: var(--text-sm); color: var(--color-text); text-transform: none; letter-spacing: 0; }
+table.table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A row that opens something: the whole row reacts, and a button inside it gives keyboard users the same action. */
+table.table tr.clickable { cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out); }
+table.table tr.clickable:hover { background: var(--color-primary-soft); }
+
+.mono { font-family: var(--font-mono); font-size: .95em; letter-spacing: .02em; }
 
 /* ---------- Messages ---------- */
 .hint { color: var(--color-text-muted); }
