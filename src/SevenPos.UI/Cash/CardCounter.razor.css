@@ -1,6 +1,6 @@
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .5rem; }
 .card { display: flex; align-items: center; gap: .4rem; padding: .45rem .55rem; border: 1px solid #dde7d8; border-radius: 10px; background: #f6f9f3; }
-.card span { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.card span { display: flex; flex-direction: column; line-height: 1.15; flex: none; max-width: 6.5rem; }
 .card strong { font-size: .85rem; white-space: nowrap; }
-.card small { color: #667; font-size: .72rem; }
-.card input { width: 100%; min-width: 0; padding: .4rem .45rem; border: 1px solid #cfdbe6; border-radius: 6px; font-size: .95rem; text-align: right; }
+.card small { color: #667; font-size: .72rem; overflow-wrap: anywhere; }
+.card input { flex: 1; width: 100%; min-width: 3.5rem; padding: .4rem .45rem; border: 1px solid #cfdbe6; border-radius: 6px; font-size: .95rem; text-align: right; }
