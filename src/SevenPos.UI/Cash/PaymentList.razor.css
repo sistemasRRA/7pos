@@ -1,7 +1,13 @@
-h2 { font-size: 1.1rem; margin: 1.2rem 0 .4rem; }
-.hint { color: #667; }
-table { width: 100%; max-width: 720px; border-collapse: collapse; }
-th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #eef; }
-.money { text-align: right; font-variant-numeric: tabular-nums; }
-.balance { font-size: 1.15rem; margin: .6rem 0; }
-.balance.paid { color: #2f5a12; font-weight: bold; }
+.payments { display: grid; gap: var(--space-3); min-width: 0; }
+h3 { margin: 0; font-size: var(--text-base); }
+.hint { margin: 0; color: var(--color-text-muted); }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }
+.method-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--radius-md); background: var(--color-primary-soft); color: var(--color-primary); }
+.what { display: grid; flex: 1; min-width: 0; }
+.what span { font-size: var(--text-sm); color: var(--color-text-muted); }
+.amount { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.balance { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); font-weight: var(--weight-semibold); }
+.balance.paid { justify-content: flex-start; background: var(--color-success-soft); color: var(--color-success); }
+.balance.owed { background: var(--color-danger-soft); color: var(--color-danger); }
+.balance.owed strong { font-size: var(--text-xl); font-variant-numeric: tabular-nums; }

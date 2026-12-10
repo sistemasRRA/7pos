@@ -27,7 +27,7 @@
                 {
                     <button type="button" class="method" role="radio" aria-checked="@(_method == method ? "true" : "false")"
                             disabled="@(!ShiftOpen)" @onclick="() => Choose(method)">
-                        <Icon Name="@MethodIcon(method)" Size="22" /> @Display.Method(method)
+                        <Icon Name="@Display.MethodIcon(method)" Size="22" /> @Display.Method(method)
                     </button>
                 }
             </div>
@@ -221,14 +221,6 @@
     /// <summary>Methods the client wants but that are not accepted yet; listed so the cashier knows they are coming.</summary>
     private static readonly PaymentMethod[] ComingSoon =
         Enum.GetValues<PaymentMethod>().Where(m => !PaymentService.AcceptedMethods.Contains(m)).ToArray();
-
-    private static string MethodIcon(PaymentMethod method) => method switch
-    {
-        PaymentMethod.Cash => "banknote",
-        PaymentMethod.Card => "card",
-        PaymentMethod.Wallet => "wallet",
-        _ => "link",
-    };
 
     /// <summary>Amounts are shown with a dot ("89.00") whatever the computer's regional settings are.</summary>
     private static string Text(decimal? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "";
