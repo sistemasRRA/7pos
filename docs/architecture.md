@@ -114,9 +114,10 @@ SevenPos.UI/
 ├── Login/     PinLogin (page /login), PinPad, TerminalBranchStore
 ├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), AdminTabs, PinFields
 ├── Invoicing/ InvoiceRequestForm, InvoiceRequestSummary
-├── Shared/    Modal, Panel, StatRow, StatCard, TabBar: generic components that belong to no area
-├── Layout/    PosLayout (with the side menu), BlankLayout
+├── Shared/    Modal, Panel, StatRow, StatCard, TabBar, Icon (+ Icons): generic components that belong to no area
+├── Layout/    PosLayout (top bar and side menu), MenuItem, MenuLink, BlankLayout
 ├── Display.cs how values are shown (money, dates, extras)
+├── wwwroot/   tokens.css and base.css (design tokens and base styles, docs/design.md), fonts/, brand/, download.js
 └── _Imports.razor  one @using per area
 ```
 

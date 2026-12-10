@@ -61,7 +61,16 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    // In Development the browser must ask for a newer file every time (it gets a quick "not modified" when
+    // nothing changed). .NET 8 keeps the same name for the component styles bundle across builds, so a cached
+    // copy would show new markup with old styles after switching branches.
+    OnPrepareResponse = context =>
+    {
+        if (app.Environment.IsDevelopment()) context.Context.Response.Headers.CacheControl = "no-cache";
+    },
+});
 app.UseAntiforgery();
 
 app.MapRazorComponents<App>()

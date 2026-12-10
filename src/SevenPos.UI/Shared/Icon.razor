@@ -1,0 +1,16 @@
+@* A Lucide outline icon. Decorative by default (hidden from screen readers): put the meaning in visible
+   text next to it, or pass Label when the icon stands alone. *@
+
+<svg class="icon" width="@Size" height="@Size" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"
+     aria-hidden="@(Label is null ? "true" : null)" role="@(Label is null ? null : "img")" aria-label="@Label">
+    @((MarkupString)Icons.Shapes[Name])
+</svg>
+
+@code {
+    /// <summary>A key of <see cref="Icons.Shapes"/>, e.g. "cart".</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public int Size { get; set; } = 20;
+    /// <summary>Only for an icon without visible text next to it.</summary>
+    [Parameter] public string? Label { get; set; }
+}
