@@ -27,7 +27,7 @@ else
         <select value="@_listId" @onchange="OnListChangedAsync">
             @foreach (var list in _lists)
             {
-                <option value="@list.Id">@list.Name</option>
+                <option value="@list.Id">@ListLabel(list)</option>
             }
         </select>
     </label>
@@ -42,6 +42,11 @@ else
         </select>
     </label>
     <p class="hint">Precios con IVA incluido. Un cambio nunca borra el precio anterior: queda en el historial.</p>
+    @if (Derived)
+    {
+        <p class="notice">Esta lista sigue a la Lista A: <strong>@PriceTiers.Describe(SelectedList!.Tier)</strong> en cada prenda.
+            Para cambiar un precio, cámbialo en la Lista A.</p>
+    }
 
     <div class="layout">
         <table>
@@ -57,7 +62,7 @@ else
                         <td>@row.Product.Category?.Name</td>
                         <td class="num">@(row.CurrentPrice is { } price ? Display.Money(price) : "Sin precio")</td>
                         <td>@(row.NextPrice is { } next ? $"{Display.Money(next)} desde {Display.DateTime(row.NextEffectiveFromUtc!.Value)}" : "—")</td>
-                        <td><button type="button" class="secondary" @onclick="() => EditAsync(row)">Cambiar</button></td>
+                        <td><button type="button" class="secondary" @onclick="() => EditAsync(row)">@(Derived ? "Historial" : "Cambiar")</button></td>
                     </tr>
                 }
             </tbody>
@@ -67,22 +72,31 @@ else
         {
             <aside class="editor">
                 <h2>@_editing.Product.Name <small>· @_editing.Product.ServiceLine?.Name</small></h2>
-                <form @onsubmit="SaveAsync">
-                    <label>
-                        Nuevo precio
-                        <input type="number" step="0.01" min="0.01" @bind="_newPrice" />
-                    </label>
-                    <label>
-                        A partir del <span class="optional">(vacío = ahora)</span>
-                        <input type="date" @bind="_effectiveDay" min="@Display.LocalToday(Clock).ToString("yyyy-MM-dd")" />
-                    </label>
-                    @if (_error is not null) { <p class="error" role="alert">@_error</p> }
-                    @if (_saved) { <p class="ok" role="status">Precio guardado.</p> }
+                @if (Derived)
+                {
                     <div class="actions">
                         <button type="button" class="secondary" @onclick="() => _editing = null">Cerrar</button>
-                        <button type="submit" class="primary" disabled="@_busy">Guardar</button>
                     </div>
-                </form>
+                }
+                else
+                {
+                    <form @onsubmit="SaveAsync">
+                        <label>
+                            Nuevo precio
+                            <input type="number" step="0.01" min="0.01" @bind="_newPrice" />
+                        </label>
+                        <label>
+                            A partir del <span class="optional">(vacío = ahora)</span>
+                            <input type="date" @bind="_effectiveDay" min="@Display.LocalToday(Clock).ToString("yyyy-MM-dd")" />
+                        </label>
+                        @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+                        @if (_saved) { <p class="ok" role="status">Precio guardado.</p> }
+                        <div class="actions">
+                            <button type="button" class="secondary" @onclick="() => _editing = null">Cerrar</button>
+                            <button type="submit" class="primary" disabled="@_busy">Guardar</button>
+                        </div>
+                    </form>
+                }
 
                 <h3>Historial</h3>
                 @if (_history is { Count: > 0 })
@@ -117,7 +131,7 @@ else
                                 @if (branch.PriceListId is null) { <option value="">Sin lista</option> }
                                 @foreach (var list in _lists)
                                 {
-                                    <option value="@list.Id">@list.Name</option>
+                                    <option value="@list.Id">@ListLabel(list)</option>
                                 }
                             </select>
                         </td>
@@ -142,6 +156,13 @@ else
     private string? _error;
     private bool _busy, _saved;
 
+    private PriceList? SelectedList => _lists?.SingleOrDefault(l => l.Id == _listId);
+    /// <summary>AA, B and C: list A plus a fixed amount, shown read-only (ADR 0016).</summary>
+    private bool Derived => SelectedList is { } list && PriceTiers.IsDerived(list.Tier);
+
+    private static string ListLabel(PriceList list) =>
+        PriceTiers.IsDerived(list.Tier) ? $"{list.Name} ({PriceTiers.Describe(list.Tier)})" : list.Name;
+
     protected override async Task OnInitializedAsync()
     {
         if (Session.CurrentUser?.Role != UserRole.Marketing) return;
@@ -149,7 +170,7 @@ else
         _branches = await PriceListService.GetBranchesAsync();
         if (_lists.Count > 0)
         {
-            _listId = _lists[0].Id;
+            _listId = (_lists.FirstOrDefault(l => l.Tier == PriceTier.A) ?? _lists[0]).Id;
             await LoadRowsAsync();
         }
     }
@@ -160,7 +181,7 @@ else
         var error = await PriceListService.AssignBranchListAsync(Session.CurrentUser!.Id, branch.Id, listId);
         _branches = await PriceListService.GetBranchesAsync();
         _branchMessage = error is null
-            ? $"{branch.Name} ahora vende con {_lists!.Single(l => l.Id == listId).Name}."
+            ? $"{branch.Name} ahora vende con {ListLabel(_lists!.Single(l => l.Id == listId))}."
             : "No se pudo cambiar la lista. Recarga la página e inténtalo de nuevo.";
     }
 
@@ -209,6 +230,8 @@ else
                 PriceChangeError.InvalidPrice => "El precio debe ser mayor a cero y con centavos exactos.",
                 PriceChangeError.EffectiveDateInPast => "La fecha no puede ser en el pasado.",
                 PriceChangeError.NotAllowed => "Solo Mercadotecnia puede cambiar precios.",
+                PriceChangeError.PriceTooLow => $"El precio debe ser mayor a {Display.Money(PriceTiers.MinimumListAPrice)}, para que la Lista C quede arriba de $0.",
+                PriceChangeError.DerivedList => "Esta lista sigue a la Lista A: cambia el precio en la Lista A.",
                 _ => "No se pudo guardar el precio.",
             };
             return;
