@@ -1,6 +1,8 @@
 @* Layout for every screen that needs a logged-in user. Without a session it sends the user to /login.
-   The side menu follows the reference design: Ventas, Navegación and Config. Caja. Items without a page yet
-   (Tickets, Control prendas, Operación, Config. Caja) stay hidden until they are built (docs/roadmap.md). *@
+   Top bar (7Clean logo, the section's name, the user menu) and a side menu with the sections Ventas and
+   Navegación. On small screens the menu is a drawer opened from the top bar. Items without a page yet
+   (Tickets, Control prendas, Operación, Config. Caja) stay hidden until they are built (docs/roadmap.md).
+   Design: docs/design.md. *@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject PosSession Session
@@ -8,39 +10,92 @@
 
 @if (Session.IsSignedIn)
 {
-    <div class="pos-shell">
-        <aside class="side">
-            <div class="brand">7Pos</div>
-            <nav>
-                @if (Session.CurrentUser?.Role != UserRole.Marketing)
+    var user = Session.CurrentUser!;
+    <a class="skip" href="#main">Saltar al contenido</a>
+    <div class="shell @(_menuOpen ? "menu-open" : "")">
+        <header class="topbar">
+            <button type="button" class="icon-button menu-toggle" aria-controls="side-menu" aria-expanded="@(_menuOpen ? "true" : "false")"
+                    @onclick="() => _menuOpen = !_menuOpen">
+                <Icon Name="@(_menuOpen ? "x" : "menu")" Label="@(_menuOpen ? "Cerrar menú" : "Abrir menú")" Size="22" />
+            </button>
+            <a class="brand" href="@Home">
+                <img src="_content/SevenPos.UI/brand/7clean-white.png" alt="7Clean" width="73" height="30" />
+                <span class="product">POS</span>
+            </a>
+            <span class="page-name">@SectionName</span>
+
+            <div class="user">
+                <button type="button" class="user-button" aria-haspopup="menu" aria-expanded="@(_userMenuOpen ? "true" : "false")"
+                        @onclick="() => _userMenuOpen = !_userMenuOpen">
+                    <span class="avatar" aria-hidden="true">@Initials(user.Name)</span>
+                    <span class="who">
+                        <span class="name">@user.Name</span>
+                        <span class="role">@Display.Role(user.Role)</span>
+                    </span>
+                    <Icon Name="chevron-down" Size="18" />
+                </button>
+                @if (_userMenuOpen)
                 {
-                    <p class="section">Ventas</p>
-                    <a href="tickets/new" class="@Active(IsPath("tickets/new"))">Nueva venta</a>
-                    <a href="tickets" class="@Active(IsPath("tickets"))">Consulta de tickets</a>
-                    <a href="deliveries" class="@Active(Starts("deliveries"))">Entregas</a>
-                    <a href="inventory" class="@Active(Starts("inventory"))">Inventario prendas</a>
-                    <a href="pay" class="@Active(Starts("pay") || Starts("receivables"))">Pagos</a>
-                    <a href="cash" class="@Active(Starts("cash"))">Caja</a>
-                    <hr />
+                    <div class="dropdown-backdrop" @onclick="() => _userMenuOpen = false"></div>
+                    <div class="dropdown" role="menu">
+                        <button type="button" role="menuitem" class="danger" @onclick="SignOut">
+                            <Icon Name="log-out" Size="18" /> Cerrar sesión
+                        </button>
+                    </div>
                 }
-                <p class="section">Navegación</p>
-                <a href="@AdminHome" class="@Active(_path == "" || Starts("admin") || Starts("prices"))">Admin</a>
-            </nav>
-            <div class="who">
-                <span>@Session.CurrentUser!.Name</span>
-                <button type="button" @onclick="SignOut">Salir</button>
             </div>
+        </header>
+
+        <aside id="side-menu" class="sidebar">
+            <nav aria-label="Menú principal">
+                @if (user.Role != UserRole.Marketing)
+                {
+                    <p class="group">Ventas</p>
+                    <ul>
+                        @foreach (var item in SalesItems)
+                        {
+                            <li><MenuLink Item="item" Active="item.IsActive(_path)" /></li>
+                        }
+                    </ul>
+                }
+                <p class="group">Navegación</p>
+                <ul>
+                    <li><MenuLink Item="AdminItem" Active="AdminItem.IsActive(_path)" /></li>
+                </ul>
+            </nav>
         </aside>
-        <main class="pos-main">@Body</main>
+        <div class="scrim" @onclick="() => _menuOpen = false" aria-hidden="true"></div>
+
+        <main id="main" class="content" tabindex="-1">@Body</main>
     </div>
 }
 
 @code {
     /// <summary>The address without the base, query or trailing slash, e.g. "cash/cards".</summary>
     private string _path = "";
+    /// <summary>The drawer on small screens; on large screens the menu is always shown.</summary>
+    private bool _menuOpen;
+    private bool _userMenuOpen;
 
-    /// <summary>Where Admin opens for each role: the first tab it can see.</summary>
-    private string AdminHome => Session.CurrentUser?.Role == UserRole.Admin ? "admin/users" : "admin/catalog";
+    private static readonly MenuItem[] SalesItems =
+    [
+        new("Nueva venta", "tickets/new", "cart", Exact: ["tickets/new"]),
+        new("Consulta de tickets", "tickets", "receipt", Exact: ["tickets"]),
+        new("Entregas", "deliveries", "package-check", Prefixes: ["deliveries"]),
+        new("Inventario prendas", "inventory", "shirt", Prefixes: ["inventory"]),
+        new("Pagos", "pay", "card", Prefixes: ["pay", "receivables"]),
+        new("Caja", "cash", "wallet", Prefixes: ["cash"]),
+    ];
+
+    /// <summary>Admin opens on the first tab the role can see.</summary>
+    private MenuItem AdminItem => new("Admin", Session.CurrentUser?.Role == UserRole.Admin ? "admin/users" : "admin/catalog",
+        "settings", Exact: [""], Prefixes: ["admin", "prices"]);
+
+    private string Home => Session.CurrentUser?.Role == UserRole.Marketing ? "admin/catalog" : "tickets/new";
+
+    /// <summary>The top bar shows the section's name, like the reference.</summary>
+    private string SectionName =>
+        SalesItems.FirstOrDefault(i => i.IsActive(_path))?.Label ?? (AdminItem.IsActive(_path) ? "Admin" : "");
 
     protected override void OnInitialized()
     {
@@ -52,14 +107,16 @@
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
         _path = PathOf(e.Location);
+        // After choosing a page, the drawer and the user menu close.
+        _menuOpen = false;
+        _userMenuOpen = false;
         InvokeAsync(StateHasChanged);
     }
 
     private string PathOf(string uri) => Navigation.ToBaseRelativePath(uri).Split('?', '#')[0].TrimEnd('/');
 
-    private bool IsPath(string path) => string.Equals(_path, path, StringComparison.OrdinalIgnoreCase);
-    private bool Starts(string path) => IsPath(path) || _path.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase);
-    private static string Active(bool active) => active ? "active" : "";
+    private static string Initials(string name) =>
+        string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
 
     private void SignOut()
     {
