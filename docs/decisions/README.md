@@ -31,3 +31,4 @@ Statuses: **Proposed** → **Accepted** → (optionally) **Superseded by NNNN**.
 | [0013](0013-no-manual-discounts.md) | No manual discounts | Accepted |
 | [0014](0014-service-lines-and-modifier-groups.md) | Service lines and modifier groups | Accepted |
 | [0015](0015-caja-shows-expected-amounts.md) | The Caja shows the expected amounts while the shift is open | Accepted |
+| [0016](0016-price-lists-follow-list-a.md) | Lists AA, B and C follow list A by a fixed amount | Accepted |

@@ -13,5 +13,6 @@ The original requirement documents from the client. They are **inputs, not the s
 | [2026-11-26-modifier-groups-and-full-list-a.md](2026-11-26-modifier-groups-and-full-list-a.md) | Modifier groups (order, one option per group, assigned per product) and the full list A |
 | [2026-11-27-garment-lifecycle-questions.md](2026-11-27-garment-lifecycle-questions.md) | Questions on the garment status history, in Spanish, ready to send (not answered yet) |
 | [2026-11-28-advance-and-receivables.md](2026-11-28-advance-and-receivables.md) | Advance only recommended, nothing delivered until paid, accounts receivable in the Corte, and cancellation with double approval (on hold) |
+| [2026-12-10-price-list-rule.md](2026-12-10-price-list-rule.md) | Lists AA, B and C are list A +$10, −$10 and −$20, for every product |
 
 When the client sends a new version, add it here with a date or revision number. Do not overwrite the old one, because decisions refer to specific versions.
