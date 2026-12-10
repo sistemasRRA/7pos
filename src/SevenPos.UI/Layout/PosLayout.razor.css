@@ -1,7 +1,22 @@
-.pos-header { display: flex; align-items: center; gap: 1rem; padding: .6rem 1.2rem; background: #1a75a8; color: #fff; }
-.pos-header .user { margin-left: auto; }
-.pos-header button { background: transparent; color: #fff; border: 1px solid #ffffff88; border-radius: 6px; padding: .3rem .8rem; cursor: pointer; }
-.pos-main { padding: 1rem 1.2rem; }
-.pos-header nav { display: flex; gap: .3rem; }
-.pos-header nav ::deep a { color: #ffffffcc; text-decoration: none; padding: .3rem .7rem; border-radius: 6px; }
-.pos-header nav ::deep a.active { color: #fff; background: #ffffff26; }
+/* The side menu, like the reference design: blue column, small section titles, green active item. */
+.pos-shell { display: grid; grid-template-columns: 210px 1fr; min-height: 100vh; }
+.side { display: flex; flex-direction: column; background: #1a6ea8; color: #fff; padding: 1rem 0; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.brand { font-weight: bold; font-size: 1.3rem; padding: 0 1.2rem .8rem; }
+.side nav { display: flex; flex-direction: column; gap: .15rem; padding: 0 .6rem; }
+.section { margin: .8rem .6rem .3rem; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: #ffffffaa; }
+.side nav a { color: #fff; text-decoration: none; padding: .55rem .7rem; border-radius: 8px; border-left: 3px solid transparent; }
+.side nav a:hover { background: #ffffff1a; }
+.side nav a.active { background: #3d8c7f; border-left-color: #b5d335; }
+.side hr { border: none; border-top: 1px solid #ffffff33; margin: .8rem .4rem; }
+.who { margin-top: auto; padding: 1rem 1.2rem 0; display: flex; align-items: center; justify-content: space-between; gap: .5rem; border-top: 1px solid #ffffff33; }
+.who button { background: transparent; color: #fff; border: 1px solid #ffffff88; border-radius: 6px; padding: .3rem .8rem; cursor: pointer; }
+.pos-main { padding: 1rem 1.2rem; min-width: 0; }
+
+/* Narrow screens: the menu becomes a bar on top. */
+@media (max-width: 800px) {
+    .pos-shell { grid-template-columns: 1fr; }
+    .side { position: static; height: auto; padding: .6rem; }
+    .side nav { flex-direction: row; flex-wrap: wrap; }
+    .section, .side hr { display: none; }
+    .who { margin-top: .5rem; padding: .5rem .6rem 0; }
+}

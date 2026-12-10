@@ -1,0 +1,15 @@
+@inject PosSession Session
+
+@* The tabs of the Admin section. Each role sees only its own: Catálogo for everyone, Precios for
+   Mercadotecnia, Usuarios and Sucursales for Admin. *@
+
+<TabBar Tabs="Tabs" />
+
+@code {
+    private IReadOnlyList<TabBar.Tab> Tabs => Session.CurrentUser?.Role switch
+    {
+        UserRole.Admin => [new("admin/catalog", "Catálogo"), new("admin/users", "Usuarios"), new("admin/branches", "Sucursales")],
+        UserRole.Marketing => [new("admin/catalog", "Catálogo"), new("admin/prices", "Precios")],
+        _ => [new("admin/catalog", "Catálogo")],
+    };
+}

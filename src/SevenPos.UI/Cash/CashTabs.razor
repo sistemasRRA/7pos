@@ -1,15 +1,11 @@
-@* The tabs at the top of the Caja pages, with room at the right for the page's main button. *@
+@* The tabs of the Caja pages, with room at the right for the page's main button. *@
 
-<div class="bar">
-    <nav class="tabs">
-        <NavLink href="cash" Match="NavLinkMatch.All">Efectivo</NavLink>
-        <NavLink href="cash/cards">Tarjetas</NavLink>
-        <NavLink href="cash/closures">Cierres de caja</NavLink>
-    </nav>
-    @ChildContent
-</div>
+<TabBar Tabs="Tabs">@ChildContent</TabBar>
 
 @code {
+    private static readonly TabBar.Tab[] Tabs =
+        [new("cash", "Efectivo", Exact: true), new("cash/cards", "Tarjetas"), new("cash/closures", "Cierres de caja")];
+
     /// <summary>E.g. "Realizar depósito".</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 }

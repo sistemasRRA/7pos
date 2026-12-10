@@ -1,3 +1,4 @@
+@page "/admin/prices"
 @page "/prices"
 @layout PosLayout
 @inject PriceListService PriceListService
@@ -7,6 +8,7 @@
 <PageTitle>Precios · 7Pos</PageTitle>
 
 <h1>Listas de precios</h1>
+<AdminTabs />
 
 @if (Session.CurrentUser?.Role != UserRole.Marketing)
 {
