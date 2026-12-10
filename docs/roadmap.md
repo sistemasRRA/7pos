@@ -32,6 +32,7 @@ Phase 1 as specified is large for one developer, so it is split:
 14. ✅ Inventario de prendas: the garments in the branch by stage, by service and product, and by label ([feature doc](features/garment-inventory.md)). Every garment stays in "Recepción" until step 8.
 15. ✅ Cierres de caja: the log of closed shifts, with the Corte Z report to view, print or save as a file ([feature doc](features/shift-closures.md)). 
 16. ✅ Caja with Efectivo and Tarjetas tabs: count by bill and by card, deposits (cash and card batch), Recibido and change on cash payments, and a close with the cash and card cuadre ([feature doc](features/shifts.md)). The count is no longer blind ([ADR 0015](decisions/0015-caja-shows-expected-amounts.md)).
+17. ✅ Price lists follow list A: AA +$10, B −$10, C −$20 for every product; only list A is edited ([ADR 0016](decisions/0016-price-lists-follow-list-a.md), [feature doc](features/price-lists.md)).
 
 **1b · Promotions and coupons:** campaigns, rule-based promotions, coupons, ticket discounts.
 
@@ -66,6 +67,9 @@ Answers received are recorded in [specs](specs/README.md) with the client's orig
 - **Accounts receivable:** tracked in a report and in the Corte Z (this shift and the branch's historical total). A ticket stays receivable until it is cancelled.
 - **Cancellation:** a new Administración role approves cancellations that Operaciones or a facilitador request. ⏸ On hold, with follow-up questions in the answers file.
 
+### Answered (2026-12-10) → [rule](specs/2026-12-10-price-list-rule.md)
+- **Price lists:** AA, B and C are list A +$10, −$10 and −$20, for every product, with no exceptions ([ADR 0016](decisions/0016-price-lists-follow-list-a.md)).
+
 ### Still open
 On hold, needed for the **real catalog** (details in the [third round](specs/2026-11-26-modifier-groups-and-full-list-a.md#questions-found-in-the-full-list-on-hold)):
 1. **Catalog details:** which groups each product gets, the $0 "Política de calidad" and 7shoes items, Lavandería by the kilo, "Dificultad jr 205%", the duplicated SUDADERA, which branches use which list.
@@ -83,7 +87,8 @@ Not blocking yet:
 7. **Several PCs per branch:** affects folio generation, especially offline in Phase 2.
 8. **Automatic logout** after how many idle minutes? Manager unlock? PIN length? (see [PIN login](features/pin-login.md))
 9. **Blind count:** may the cashier see the expected amounts while counting? ([ADR 0015](decisions/0015-caja-shows-expected-amounts.md))
-9. **ID types:** ER rev. 2 mixes integer and UUID keys; we use UUIDs everywhere. Acceptable?
-10. **Offline points and wallet (Phase 2):** can points be spent offline? How do we prevent double spending?
-11. **Hash chain scope** for the audit log and ledger: per branch, per guest, or global?
-12. **Phase 1 scope:** is splitting it into 1a / 1b / 1c acceptable?
+10. **ID types:** ER rev. 2 mixes integer and UUID keys; we use UUIDs everywhere. Acceptable?
+11. **Offline points and wallet (Phase 2):** can points be spent offline? How do we prevent double spending?
+12. **Hash chain scope** for the audit log and ledger: per branch, per guest, or global?
+13. **Phase 1 scope:** is splitting it into 1a / 1b / 1c acceptable?
+14. **Price list rule:** any list A price of $20 or less? Do fixed-amount extras change per list? ([questions](specs/2026-12-10-price-list-rule.md))

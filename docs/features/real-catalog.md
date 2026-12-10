@@ -1,7 +1,7 @@
 # Real catalog (2026 price lists)
 
 ## What it does
-Loads Marketing's 2026 price lists into the POS and sells them the way the client works: products belong to a **service line** (Tintorería, Planchado, 7PLUS…), and the extras are **groups** shown **in the step order** of the lists (1 Tamaño, 2 Textil, 3 Suciedad, 4 Relleno, 5 Espesor, 6 Almidón, 7 Extra, 8 Urgente), one option or none per group. Each branch sells from the list (A, AA, B, C) of the **area where it is located**, and Marketing sets that list per branch.
+Loads Marketing's 2026 price lists into the POS and sells them the way the client works: products belong to a **service line** (Tintorería, Planchado, 7PLUS…), and the extras are **groups** shown **in the step order** of the lists (1 Tamaño, 2 Textil, 3 Suciedad, 4 Relleno, 5 Espesor, 6 Almidón, 7 Extra, 8 Urgente), one option or none per group. Each branch sells from the list (A, AA, B, C) of the **area where it is located**, and Marketing sets that list per branch. AA, B and C are list A +$10, −$10 and −$20 ([ADR 0016](../decisions/0016-price-lists-follow-list-a.md)).
 
 Source: [client answers, third round](../specs/2026-11-26-modifier-groups-and-full-list-a.md) and the transcribed CSVs in [docs/specs](../specs/README.md).
 
@@ -19,16 +19,16 @@ Source: [client answers, third round](../specs/2026-11-26-modifier-groups-and-fu
 
 **Import** (`CatalogImporter`)
 7. Only an active Marketing user can import. Each import is audited as `CATALOG_IMPORTED` with what was added and skipped.
-8. Lines, groups, options, categories and products are matched by name and created only if missing. A price row is added only if the list has no price for that product or a different one, so importing twice adds nothing.
+8. Lines, groups, options, categories and products are matched by name and created only if missing. A price row is added only if list A has no price for that product or a different one, so importing twice adds nothing.
 9. Every product gets all the options of its line, **except the bed sizes (Matrimonial, Queen / King), which only "Ropa de cama y blancos" gets** (client rule).
-10. Rows with a $0 price and repeated products are skipped and reported.
-11. `Import2026Async` loads the lines whose data is ready: **Tintorería, Planchado and 7PLUS** (136 products, 16 groups, 41 options, 307 prices). It skips 3 rows: the two "Política de calidad" items ($0) and the second Planchado SUDADERA ($79).
+10. Rows with a $0 price and repeated products are skipped and reported. Only the `list_a` column is stored; a `list_aa`, `list_b` or `list_c` value that does not follow the rule is reported and ignored. The importer makes sure Lista A, AA, B and C exist with their tier.
+11. `Import2026Async` loads the lines whose data is ready: **Tintorería, Planchado and 7PLUS** (136 products, 16 groups, 41 options, 136 prices). It skips 3 rows: the two "Política de calidad" items ($0) and the second Planchado SUDADERA ($79).
 
 **Areas** (`PriceListService.AssignBranchListAsync`)
 12. Only Marketing sets a branch's list, from **Precios → Sucursales**. Changes are audited as `BRANCH_PRICE_LIST_CHANGED` with the old and new list.
 
 ## Edge cases
-- **Branches on lists AA, B or C** sell only Tintorería for now: the 2026 PDFs give Planchado and 7PLUS prices only for list A, and a product without a price in the branch's list is not sold ([ADR 0011](../decisions/0011-only-marketing-controls-catalog-and-prices.md)).
+- **Branches on lists AA, B or C** sell every line: Planchado and 7PLUS, which the PDFs price only in list A, follow the rule too (client, 2026-12-10).
 - **Sample data:** development databases load the 2026 catalog and put every branch on Lista A. The first sample catalog ("Camisa de vestir"…, line "General", "Lista General") is deactivated, never deleted.
 - **Older databases:** the migration moves existing products to a "General" line and turns each old extra into a group with one option.
 - Tickets already created keep their frozen prices and extras.
@@ -46,4 +46,4 @@ Source: [client answers, third round](../specs/2026-11-26-modifier-groups-and-fu
 - Real branches in production: they need their list assigned (Precios → Sucursales) and their code set.
 
 ## Open questions (on hold)
-See the [third round](../specs/2026-11-26-modifier-groups-and-full-list-a.md#questions-found-in-the-full-list-on-hold): which groups each product really gets (today: all of its line), Sastrería "jr 205%", the duplicated SUDADERA, 7shoes charges, Lavandería by the kilo, prices of Planchado and 7PLUS in lists AA, B and C, and which branch uses which list.
+See the [third round](../specs/2026-11-26-modifier-groups-and-full-list-a.md#questions-found-in-the-full-list-on-hold): which groups each product really gets (today: all of its line), Sastrería "jr 205%", the duplicated SUDADERA, 7shoes charges, Lavandería by the kilo, and which branch uses which list. (Prices of Planchado and 7PLUS in AA, B and C: answered, they follow the rule.)
