@@ -74,6 +74,8 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         b.Entity<Shift>().HasIndex(x => x.BranchId, "ix_shifts_open_per_branch").HasDatabaseName("ix_shifts_open_per_branch")
             .IsUnique().HasFilter("closed_at_utc IS NULL");
         b.Entity<PriceList>().HasIndex(x => x.Name).IsUnique();
+        // One active list per tier: lists AA, B and C follow the one list A (ADR 0016).
+        b.Entity<PriceList>().HasIndex(x => x.Tier).IsUnique().HasFilter("is_active");
         // One price per product per moment; also the index used to find the current price.
         b.Entity<PriceListItem>().HasIndex(x => new { x.PriceListId, x.ProductId, x.EffectiveFromUtc }).IsUnique();
         b.Entity<Modifier>().Property(x => x.ChargeValue).HasPrecision(12, 4);

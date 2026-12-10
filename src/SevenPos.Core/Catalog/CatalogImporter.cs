@@ -32,8 +32,8 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
     public const string BedCategory = "Ropa de cama y blancos";
     public static readonly IReadOnlySet<string> BedSizes = new HashSet<string> { "Matrimonial", "Queen / King" };
 
-    private static readonly (string Column, string ListName)[] ListColumns =
-        [("list_a", "Lista A"), ("list_aa", "Lista AA"), ("list_b", "Lista B"), ("list_c", "Lista C")];
+    private static readonly (string Column, string ListName, PriceTier Tier)[] ListColumns =
+        [("list_a", "Lista A", PriceTier.A), ("list_aa", "Lista AA", PriceTier.AA), ("list_b", "Lista B", PriceTier.B), ("list_c", "Lista C", PriceTier.C)];
 
     /// <summary>Loads the 2026 lists embedded in this assembly, for the ready service lines.</summary>
     public async Task<CatalogImportResult> Import2026Async(Guid actorUserId)
@@ -49,6 +49,8 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
         var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
         if (actor is not { IsActive: true, Role: UserRole.Marketing }) return new(0, 0, 0, 0, [], CatalogImportError.NotAllowed);
 
+        // First, before anything else is added: this step saves the lists' tiers on its own.
+        var listA = await EnsureListsAsync(db);
         var now = clock.GetUtcNow().UtcDateTime;
         int newProducts = 0, newGroups = 0, newOptions = 0, newPrices = 0;
         var skipped = new List<string>();
@@ -97,7 +99,6 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
         var categories = await db.Categories.ToDictionaryAsync(c => c.Name);
         var existing = await db.Products.Include(p => p.Modifiers)
             .Where(p => lineIds.Contains(p.ServiceLineId)).ToListAsync();
-        var lists = await db.PriceLists.ToDictionaryAsync(l => l.Name);
         var currentPrices = await CurrentPricesAsync(db, now);
         var seen = new HashSet<(string Line, string Product)>();
 
@@ -107,7 +108,7 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
             var name = row["product"];
             var prices = ListColumns
                 .Where(c => row[c.Column] != "")
-                .Select(c => (c.ListName, Price: decimal.Parse(row[c.Column], CultureInfo.InvariantCulture)))
+                .Select(c => (c.ListName, c.Tier, Price: decimal.Parse(row[c.Column], CultureInfo.InvariantCulture)))
                 .ToList();
 
             if (!seen.Add((line.Name, name)))
@@ -115,10 +116,16 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
                 skipped.Add($"{line.Name} · {name} (${prices.FirstOrDefault().Price:0}): repeated product");
                 continue;
             }
-            if (prices.Count == 0 || prices.Any(p => p.Price <= 0))
+            if (prices.FirstOrDefault() is not { Tier: PriceTier.A, Price: > 0 } a || prices.Any(p => p.Price <= 0))
             {
                 skipped.Add($"{line.Name} · {name}: price $0");
                 continue;
+            }
+            // ADR 0016: the other lists are list A plus a fixed amount; a column that says otherwise is reported.
+            foreach (var other in prices.Where(p => p.Tier != PriceTier.A))
+            {
+                var rule = a.Price + PriceTiers.Adjustment(other.Tier);
+                if (other.Price != rule) skipped.Add($"{line.Name} · {name}: {other.ListName} ${other.Price:0.##} ignored, the rule gives ${rule:0.##}");
             }
 
             if (!categories.TryGetValue(row["group"], out var category))
@@ -127,7 +134,7 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
             var product = existing.SingleOrDefault(p => p.ServiceLineId == line.Id && p.Name == name);
             if (product is null)
             {
-                product = new Product { ServiceLineId = line.Id, CategoryId = category.Id, Name = name, BasePrice = prices[0].Price };
+                product = new Product { ServiceLineId = line.Id, CategoryId = category.Id, Name = name, BasePrice = a.Price };
                 existing.Add(product);
                 db.Products.Add(product);
                 newProducts++;
@@ -141,18 +148,13 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
                 product.Modifiers.Add(new ProductModifier { ModifierId = option.Id });
             }
 
-            foreach (var (listName, price) in prices)
+            if (currentPrices.TryGetValue((listA.Id, product.Id), out var current) && current == a.Price) continue;
+            db.PriceListItems.Add(new PriceListItem
             {
-                if (!lists.TryGetValue(listName, out var list))
-                    db.PriceLists.Add(lists[listName] = list = new PriceList { Name = listName });
-                if (currentPrices.TryGetValue((list.Id, product.Id), out var current) && current == price) continue;
-                db.PriceListItems.Add(new PriceListItem
-                {
-                    PriceListId = list.Id, ProductId = product.Id, Price = price,
-                    EffectiveFromUtc = now, SetByUserId = actor.Id,
-                });
-                newPrices++;
-            }
+                PriceListId = listA.Id, ProductId = product.Id, Price = a.Price,
+                EffectiveFromUtc = now, SetByUserId = actor.Id,
+            });
+            newPrices++;
         }
 
         db.AuditLogs.Add(new AuditLog
@@ -168,6 +170,29 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
         });
         await db.SaveChangesAsync();
         return new(newProducts, newGroups, newOptions, newPrices, skipped);
+    }
+
+    /// <summary>
+    /// Makes sure the four client lists exist with their tier, and returns list A. A list
+    /// named like the client's ("Lista AA") is reused and given its tier; otherwise the
+    /// active list of that tier is reused; otherwise the list is created.
+    /// </summary>
+    private static async Task<PriceList> EnsureListsAsync(PosDbContext db)
+    {
+        var all = await db.PriceLists.ToListAsync();
+        var byTier = new Dictionary<PriceTier, PriceList>();
+        foreach (var (_, listName, tier) in ListColumns)
+            if (all.SingleOrDefault(l => l.Name == listName) is { } named) byTier[tier] = named;
+        foreach (var (_, _, tier) in ListColumns)
+            if (!byTier.ContainsKey(tier) && all.FirstOrDefault(l => l.IsActive && l.Tier == tier && !byTier.ContainsValue(l)) is { } same)
+                byTier[tier] = same;
+
+        // Retier the reused lists first, then add the missing ones: one active list per tier at every step.
+        foreach (var (tier, list) in byTier) list.Tier = tier;
+        await db.SaveChangesAsync();
+        foreach (var (_, listName, tier) in ListColumns.Where(c => !byTier.ContainsKey(c.Tier)))
+            db.PriceLists.Add(byTier[tier] = new PriceList { Name = listName, Tier = tier });
+        return byTier[PriceTier.A];
     }
 
     /// <summary>(list, product) → the price in effect now.</summary>

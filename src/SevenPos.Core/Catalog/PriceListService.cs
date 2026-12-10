@@ -12,7 +12,11 @@ public record ListPrice(Product Product, decimal? CurrentPrice, decimal? NextPri
 
 public record PriceHistoryEntry(decimal Price, DateTime EffectiveFromUtc, string SetBy);
 
-public enum PriceChangeError { NotAllowed, PriceListNotFound, ProductNotFound, InvalidPrice, EffectiveDateInPast }
+/// <summary>
+/// DerivedList: lists AA, B and C follow list A and have no prices of their own.
+/// PriceTooLow: a list A price must leave list C above $0 (ADR 0016).
+/// </summary>
+public enum PriceChangeError { NotAllowed, PriceListNotFound, ProductNotFound, InvalidPrice, EffectiveDateInPast, DerivedList, PriceTooLow }
 
 public enum BranchListError { NotAllowed, BranchNotFound, PriceListNotFound }
 
@@ -21,7 +25,10 @@ public record PriceChangeResult(PriceListItem? Item, PriceChangeError? Error)
     public bool Succeeded => Item is not null;
 }
 
-/// <summary>Price lists per zone. Rules: docs/features/price-lists.md, ADR 0011.</summary>
+/// <summary>
+/// Price lists. Only list A stores prices; AA, B and C are list A plus a fixed amount,
+/// including scheduled prices and history. Rules: docs/features/price-lists.md, ADR 0011, ADR 0016.
+/// </summary>
 public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimeProvider clock)
 {
     /// <summary>
@@ -63,12 +70,13 @@ public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimePro
         await using var db = await dbFactory.CreateDbContextAsync();
         var current = await CurrentPricesAsync(db, priceListId);
         var now = clock.GetUtcNow().UtcDateTime;
-        var upcoming = await db.PriceListItems
-            .Where(i => i.PriceListId == priceListId && i.EffectiveFromUtc > now)
+        var source = await SourceOfAsync(db, priceListId);
+        var upcoming = source is not { } src ? [] : await db.PriceListItems
+            .Where(i => i.PriceListId == src.ListAId && i.EffectiveFromUtc > now)
             .GroupBy(i => i.ProductId)
             .Select(g => g.OrderBy(i => i.EffectiveFromUtc).First())
             .AsNoTracking()
-            .ToDictionaryAsync(i => i.ProductId);
+            .ToDictionaryAsync(i => i.ProductId, i => (Price: i.Price + src.Adjustment, i.EffectiveFromUtc));
         var products = await db.Products
             .Where(p => p.IsActive)
             .Include(p => p.ServiceLine)
@@ -80,8 +88,8 @@ public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimePro
         return products.Select(p => new ListPrice(
             p,
             current.TryGetValue(p.Id, out var price) ? price : null,
-            upcoming.GetValueOrDefault(p.Id)?.Price,
-            upcoming.GetValueOrDefault(p.Id)?.EffectiveFromUtc)).ToList();
+            upcoming.TryGetValue(p.Id, out var next) ? next.Price : null,
+            upcoming.TryGetValue(p.Id, out next) ? next.EffectiveFromUtc : null)).ToList();
     }
 
     /// <summary>Active branches with the list (area) each one sells from, by name.</summary>
@@ -124,14 +132,18 @@ public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimePro
         return null;
     }
 
-    /// <summary>All prices a product has had in a list, newest first, with who set each one.</summary>
+    /// <summary>
+    /// All prices a product has had in a list, newest first, with who set each one.
+    /// For AA, B and C: list A's history moved by the list's amount.
+    /// </summary>
     public async Task<List<PriceHistoryEntry>> GetHistoryAsync(Guid priceListId, Guid productId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
+        if (await SourceOfAsync(db, priceListId) is not { } source) return [];
         return await db.PriceListItems
-            .Where(i => i.PriceListId == priceListId && i.ProductId == productId)
+            .Where(i => i.PriceListId == source.ListAId && i.ProductId == productId)
             .OrderByDescending(i => i.EffectiveFromUtc)
-            .Join(db.Users, i => i.SetByUserId, u => u.Id, (i, u) => new PriceHistoryEntry(i.Price, i.EffectiveFromUtc, u.Name))
+            .Join(db.Users, i => i.SetByUserId, u => u.Id, (i, u) => new PriceHistoryEntry(i.Price + source.Adjustment, i.EffectiveFromUtc, u.Name))
             .ToListAsync();
     }
 
@@ -154,7 +166,10 @@ public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimePro
         var product = await db.Products.AsNoTracking().SingleOrDefaultAsync(p => p.Id == productId);
         if (product is null) return new(null, PriceChangeError.ProductNotFound);
 
+        if (PriceTiers.IsDerived(priceList.Tier)) return new(null, PriceChangeError.DerivedList);
+
         if (price <= 0 || price != Math.Round(price, 2)) return new(null, PriceChangeError.InvalidPrice);
+        if (price <= PriceTiers.MinimumListAPrice) return new(null, PriceChangeError.PriceTooLow);
 
         var effectiveFrom = effectiveFromUtc ?? now;
         if (effectiveFrom < now) return new(null, PriceChangeError.EffectiveDateInPast);
@@ -179,15 +194,33 @@ public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimePro
         return new(item, null);
     }
 
-    /// <summary>Product id → the latest price already in effect in the list.</summary>
+    /// <summary>
+    /// Product id → the latest price already in effect in the list: list A's price plus the
+    /// list's amount. A price that would not be above $0 is left out (not for sale).
+    /// </summary>
     private async Task<Dictionary<Guid, decimal>> CurrentPricesAsync(PosDbContext db, Guid priceListId)
     {
+        if (await SourceOfAsync(db, priceListId) is not { } source) return [];
         var now = clock.GetUtcNow().UtcDateTime;
-        return await db.PriceListItems
-            .Where(i => i.PriceListId == priceListId && i.EffectiveFromUtc <= now)
+        var prices = await db.PriceListItems
+            .Where(i => i.PriceListId == source.ListAId && i.EffectiveFromUtc <= now)
             .GroupBy(i => i.ProductId)
             .Select(g => g.OrderByDescending(i => i.EffectiveFromUtc).First())
-            .ToDictionaryAsync(i => i.ProductId, i => i.Price);
+            .ToDictionaryAsync(i => i.ProductId, i => i.Price + source.Adjustment);
+        return prices.Where(p => p.Value > 0).ToDictionary();
+    }
+
+    /// <summary>
+    /// Where a list's prices come from: list A itself, or for AA, B and C the active list A
+    /// plus the fixed amount. Null when the list does not exist or there is no active list A.
+    /// </summary>
+    private static async Task<(Guid ListAId, decimal Adjustment)?> SourceOfAsync(PosDbContext db, Guid priceListId)
+    {
+        var tier = await db.PriceLists.Where(l => l.Id == priceListId).Select(l => (PriceTier?)l.Tier).SingleOrDefaultAsync();
+        if (tier is null) return null;
+        if (!PriceTiers.IsDerived(tier.Value)) return (priceListId, 0m);
+        var listA = await db.PriceLists.Where(l => l.IsActive && l.Tier == PriceTier.A).Select(l => (Guid?)l.Id).SingleOrDefaultAsync();
+        return listA is null ? null : (listA.Value, PriceTiers.Adjustment(tier.Value));
     }
 
     private static string Describe(PriceList list, Product product, decimal price, DateTime? effectiveFromUtc) =>

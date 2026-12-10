@@ -34,7 +34,7 @@ public class DatabaseTests : IDisposable
 
         Assert.Equal(1, await _db.Branches.CountAsync());
         Assert.Equal(136, await _db.Products.CountAsync());
-        Assert.Equal(307, await _db.PriceListItems.CountAsync());
+        Assert.Equal(136, await _db.PriceListItems.CountAsync());
         var admin = await _db.Users.SingleAsync(u => u.Role == UserRole.Admin);
         Assert.True(PinHasher.Verify("1234", admin.PinHash));
         Assert.False(PinHasher.Verify("0000", admin.PinHash));

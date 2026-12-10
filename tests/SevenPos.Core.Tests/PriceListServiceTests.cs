@@ -12,8 +12,8 @@ public class PriceListServiceTests : IDisposable
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 26, 15, 0, 0, TimeSpan.Zero));
     private readonly PriceListService _prices;
 
-    private readonly PriceList _north = new() { Name = "Lista Norte" };
-    private readonly PriceList _south = new() { Name = "Lista Sur" };
+    private readonly PriceList _listA = new() { Name = "Lista A", Tier = PriceTier.A };
+    private readonly PriceList _listB = new() { Name = "Lista B", Tier = PriceTier.B };
     private readonly Branch _northBranch, _southBranch, _branchWithoutList;
     private readonly ServiceLine _line = new() { Name = "Tintorería" };
     private readonly ModifierGroup _extras;
@@ -26,8 +26,8 @@ public class PriceListServiceTests : IDisposable
     public PriceListServiceTests()
     {
         _prices = new PriceListService(_database, _clock);
-        _northBranch = new Branch { Name = "Norte 1", Code = "N1", PriceListId = _north.Id };
-        _southBranch = new Branch { Name = "Sur 1", Code = "S1", PriceListId = _south.Id };
+        _northBranch = new Branch { Name = "Norte 1", Code = "N1", PriceListId = _listA.Id };
+        _southBranch = new Branch { Name = "Sur 1", Code = "S1", PriceListId = _listB.Id };
         _branchWithoutList = new Branch { Name = "Nueva", Code = "NVA" };
         _extras = new ModifierGroup { ServiceLineId = _line.Id, Name = "Extras", SortOrder = 1 };
         _shirt = new Product { ServiceLineId = _line.Id, Name = "Camisa", BasePrice = 50, CategoryId = _shirts.Id };
@@ -37,7 +37,7 @@ public class PriceListServiceTests : IDisposable
         _cashier = new User { Name = "Carlos", PinHash = "x", Role = UserRole.Cashier, BranchId = _northBranch.Id };
 
         using var db = _database.CreateDbContext();
-        db.PriceLists.AddRange(_north, _south);
+        db.PriceLists.AddRange(_listA, _listB);
         db.Branches.AddRange(_northBranch, _southBranch, _branchWithoutList);
         db.ServiceLines.Add(_line);
         db.ModifierGroups.Add(_extras);
@@ -66,7 +66,7 @@ public class PriceListServiceTests : IDisposable
     [Fact]
     public async Task BranchCatalog_OnlyHasProductsWithAPriceInTheBranchList()
     {
-        AddPrice(_north, _shirt, 55, Now.AddDays(-1));
+        AddPrice(_listA, _shirt, 55, Now.AddDays(-1));
 
         var catalog = await _prices.GetBranchCatalogAsync(_northBranch.Id);
 
@@ -77,9 +77,9 @@ public class PriceListServiceTests : IDisposable
     [Fact]
     public async Task BranchCatalog_UsesTheLatestPriceAlreadyInEffect_NotAFutureOne()
     {
-        AddPrice(_north, _shirt, 50, Now.AddDays(-30));
-        AddPrice(_north, _shirt, 55, Now.AddDays(-1));
-        AddPrice(_north, _shirt, 60, Now.AddDays(7));
+        AddPrice(_listA, _shirt, 50, Now.AddDays(-30));
+        AddPrice(_listA, _shirt, 55, Now.AddDays(-1));
+        AddPrice(_listA, _shirt, 60, Now.AddDays(7));
 
         var catalog = await _prices.GetBranchCatalogAsync(_northBranch.Id);
 
@@ -89,8 +89,8 @@ public class PriceListServiceTests : IDisposable
     [Fact]
     public async Task BranchCatalog_ScheduledPrice_AppliesWhenItsTimeComes()
     {
-        AddPrice(_north, _shirt, 55, Now.AddDays(-1));
-        AddPrice(_north, _shirt, 60, Now.AddDays(7));
+        AddPrice(_listA, _shirt, 55, Now.AddDays(-1));
+        AddPrice(_listA, _shirt, 60, Now.AddDays(7));
 
         _clock.Advance(TimeSpan.FromDays(7));
 
@@ -98,19 +98,115 @@ public class PriceListServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task BranchCatalog_EachBranchSeesItsOwnListPrices()
+    public async Task BranchCatalog_EachBranchSeesItsOwnListPrices_DerivedFromListA()
     {
-        AddPrice(_north, _shirt, 55, Now.AddDays(-1));
-        AddPrice(_south, _shirt, 48, Now.AddDays(-1));
+        AddPrice(_listA, _shirt, 55, Now.AddDays(-1));
 
         Assert.Equal(55m, (await _prices.GetBranchCatalogAsync(_northBranch.Id)).Single().Price);
-        Assert.Equal(48m, (await _prices.GetBranchCatalogAsync(_southBranch.Id)).Single().Price);
+        Assert.Equal(45m, (await _prices.GetBranchCatalogAsync(_southBranch.Id)).Single().Price);
+    }
+
+    // ---------- Lists AA, B and C follow list A (ADR 0016) ----------
+
+    [Fact]
+    public async Task EveryList_IsListAPlusItsFixedAmount()
+    {
+        // Client: A is the normal price, AA +$10, B −$10, C −$20.
+        var (listAA, listC) = (new PriceList { Name = "Lista AA", Tier = PriceTier.AA }, new PriceList { Name = "Lista C", Tier = PriceTier.C });
+        var (branchAA, branchC) = (new Branch { Name = "AA 1", Code = "AA1", PriceListId = listAA.Id }, new Branch { Name = "C 1", Code = "C1", PriceListId = listC.Id });
+        await using (var db = _database.CreateDbContext())
+        {
+            db.PriceLists.AddRange(listAA, listC);
+            db.Branches.AddRange(branchAA, branchC);
+            await db.SaveChangesAsync();
+        }
+        AddPrice(_listA, _shirt, 50, Now.AddDays(-1));
+
+        Assert.Equal(60m, (await _prices.GetBranchCatalogAsync(branchAA.Id)).Single().Price);
+        Assert.Equal(40m, (await _prices.GetBranchCatalogAsync(_southBranch.Id)).Single().Price);
+        Assert.Equal(30m, (await _prices.GetBranchCatalogAsync(branchC.Id)).Single().Price);
+    }
+
+    [Fact]
+    public async Task DerivedList_IgnoresPricesStoredInIt()
+    {
+        // A database from before the rule may still have its own B prices: list A decides.
+        AddPrice(_listA, _shirt, 55, Now.AddDays(-1));
+        AddPrice(_listB, _shirt, 48, Now.AddDays(-1));
+        AddPrice(_listB, _jeans, 70, Now.AddDays(-1));
+
+        Assert.Equal([("Camisa", 45m)], (await _prices.GetBranchCatalogAsync(_southBranch.Id)).Select(e => (e.Product.Name, e.Price)));
+    }
+
+    [Fact]
+    public async Task DerivedList_FollowsListAsScheduledPrice()
+    {
+        AddPrice(_listA, _shirt, 55, Now.AddDays(-1));
+        AddPrice(_listA, _shirt, 60, Now.AddDays(7));
+
+        var row = (await _prices.GetListPricesAsync(_listB.Id)).Single(r => r.Product.Id == _shirt.Id);
+        Assert.Equal((45m, 50m, Now.AddDays(7)), (row.CurrentPrice, row.NextPrice, row.NextEffectiveFromUtc));
+
+        _clock.Advance(TimeSpan.FromDays(8));
+        Assert.Equal(50m, (await _prices.GetBranchCatalogAsync(_southBranch.Id)).Single().Price);
+    }
+
+    [Fact]
+    public async Task DerivedList_HistoryIsListAsHistory_MovedByItsAmount()
+    {
+        AddPrice(_listA, _shirt, 50, Now.AddDays(-30));
+        await _prices.SetPriceAsync(_marketing.Id, _listA.Id, _shirt.Id, 55);
+
+        var history = await _prices.GetHistoryAsync(_listB.Id, _shirt.Id);
+
+        Assert.Equal([45m, 40m], history.Select(h => h.Price));
+        Assert.Equal("Mónica", history[0].SetBy);
+    }
+
+    [Fact]
+    public async Task SetPrice_InADerivedList_IsRefused()
+    {
+        var result = await _prices.SetPriceAsync(_marketing.Id, _listB.Id, _shirt.Id, 55);
+
+        Assert.Equal(PriceChangeError.DerivedList, result.Error);
+        await using var db = _database.CreateDbContext();
+        Assert.Equal(0, await db.PriceListItems.CountAsync());
+    }
+
+    [Theory]
+    [InlineData(20)]
+    [InlineData(15.50)]
+    public async Task SetPrice_InListA_MustLeaveListCAboveZero(decimal price)
+    {
+        var result = await _prices.SetPriceAsync(_marketing.Id, _listA.Id, _shirt.Id, price);
+
+        Assert.Equal(PriceChangeError.PriceTooLow, result.Error);
+        Assert.True((await _prices.SetPriceAsync(_marketing.Id, _listA.Id, _shirt.Id, 20.01m)).Succeeded);
+    }
+
+    [Fact]
+    public void TheAmounts_AreFixed()
+    {
+        Assert.Equal([0m, 10m, -10m, -20m], new[] { PriceTier.A, PriceTier.AA, PriceTier.B, PriceTier.C }.Select(PriceTiers.Adjustment));
+        Assert.Equal(["Lista A", "Lista A + $10", "Lista A − $10", "Lista A − $20"],
+            new[] { PriceTier.A, PriceTier.AA, PriceTier.B, PriceTier.C }.Select(PriceTiers.Describe));
+    }
+
+    [Fact]
+    public async Task OnlyOneActiveList_PerTier()
+    {
+        await using var db = _database.CreateDbContext();
+        db.PriceLists.Add(new PriceList { Name = "Otra B", Tier = PriceTier.B, IsActive = false });
+        await db.SaveChangesAsync();
+        db.PriceLists.Add(new PriceList { Name = "Otra B activa", Tier = PriceTier.B });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
 
     [Fact]
     public async Task BranchCatalog_BranchWithoutAList_SellsNothing()
     {
-        AddPrice(_north, _shirt, 55, Now.AddDays(-1));
+        AddPrice(_listA, _shirt, 55, Now.AddDays(-1));
 
         Assert.Empty(await _prices.GetBranchCatalogAsync(_branchWithoutList.Id));
     }
@@ -118,7 +214,7 @@ public class PriceListServiceTests : IDisposable
     [Fact]
     public async Task BranchCatalog_HidesInactiveProducts_EvenWithAPrice()
     {
-        AddPrice(_north, _oldCoat, 90, Now.AddDays(-1));
+        AddPrice(_listA, _oldCoat, 90, Now.AddDays(-1));
 
         Assert.Empty(await _prices.GetBranchCatalogAsync(_northBranch.Id));
     }
@@ -138,7 +234,7 @@ public class PriceListServiceTests : IDisposable
                 new ProductModifier { ProductId = _shirt.Id, ModifierId = removedLink.Id, IsActive = false });
             await db.SaveChangesAsync();
         }
-        AddPrice(_north, _shirt, 55, Now.AddDays(-1));
+        AddPrice(_listA, _shirt, 55, Now.AddDays(-1));
 
         var shirt = (await _prices.GetBranchCatalogAsync(_northBranch.Id)).Single().Product;
 
@@ -158,8 +254,8 @@ public class PriceListServiceTests : IDisposable
             (await db.Products.SingleAsync(p => p.Id == _jeans.Id)).CategoryId = pants.Id;
             await db.SaveChangesAsync();
         }
-        AddPrice(_north, _jeans, 60, Now.AddDays(-1));
-        AddPrice(_north, _shirt, 55, Now.AddDays(-1));
+        AddPrice(_listA, _jeans, 60, Now.AddDays(-1));
+        AddPrice(_listA, _shirt, 55, Now.AddDays(-1));
 
         var catalog = await _prices.GetBranchCatalogAsync(_northBranch.Id);
 
@@ -174,10 +270,10 @@ public class PriceListServiceTests : IDisposable
     [Fact]
     public async Task ListPrices_ShowsEveryActiveProduct_WithCurrentAndNextPrice()
     {
-        AddPrice(_north, _shirt, 55, Now.AddDays(-1));
-        AddPrice(_north, _shirt, 60, Now.AddDays(7));
+        AddPrice(_listA, _shirt, 55, Now.AddDays(-1));
+        AddPrice(_listA, _shirt, 60, Now.AddDays(7));
 
-        var rows = await _prices.GetListPricesAsync(_north.Id);
+        var rows = await _prices.GetListPricesAsync(_listA.Id);
 
         Assert.Equal(["Camisa", "Jeans"], rows.Select(r => r.Product.Name));
         Assert.Equal((55m, 60m, Now.AddDays(7)), (rows[0].CurrentPrice, rows[0].NextPrice, rows[0].NextEffectiveFromUtc));
@@ -187,13 +283,13 @@ public class PriceListServiceTests : IDisposable
     [Fact]
     public async Task SetPrice_ByMarketing_AddsARow_AndKeepsTheHistory()
     {
-        AddPrice(_north, _shirt, 50, Now.AddDays(-30));
+        AddPrice(_listA, _shirt, 50, Now.AddDays(-30));
 
-        var result = await _prices.SetPriceAsync(_marketing.Id, _north.Id, _shirt.Id, 55);
+        var result = await _prices.SetPriceAsync(_marketing.Id, _listA.Id, _shirt.Id, 55);
 
         Assert.True(result.Succeeded);
         Assert.Equal(55m, (await _prices.GetBranchCatalogAsync(_northBranch.Id)).Single().Price);
-        var history = await _prices.GetHistoryAsync(_north.Id, _shirt.Id);
+        var history = await _prices.GetHistoryAsync(_listA.Id, _shirt.Id);
         Assert.Equal([55m, 50m], history.Select(h => h.Price));
         Assert.Equal("Mónica", history[0].SetBy);
     }
@@ -201,9 +297,9 @@ public class PriceListServiceTests : IDisposable
     [Fact]
     public async Task SetPrice_CanBeScheduledForTheFuture()
     {
-        AddPrice(_north, _shirt, 50, Now.AddDays(-30));
+        AddPrice(_listA, _shirt, 50, Now.AddDays(-30));
 
-        var result = await _prices.SetPriceAsync(_marketing.Id, _north.Id, _shirt.Id, 60, Now.AddDays(7));
+        var result = await _prices.SetPriceAsync(_marketing.Id, _listA.Id, _shirt.Id, 60, Now.AddDays(7));
 
         Assert.True(result.Succeeded);
         Assert.Equal(50m, (await _prices.GetBranchCatalogAsync(_northBranch.Id)).Single().Price);
@@ -221,7 +317,7 @@ public class PriceListServiceTests : IDisposable
             await db.SaveChangesAsync();
         }
 
-        var result = await _prices.SetPriceAsync(_cashier.Id, _north.Id, _shirt.Id, 1);
+        var result = await _prices.SetPriceAsync(_cashier.Id, _listA.Id, _shirt.Id, 1);
 
         Assert.Equal(PriceChangeError.NotAllowed, result.Error);
         await using var check = _database.CreateDbContext();
@@ -237,7 +333,7 @@ public class PriceListServiceTests : IDisposable
             await db.SaveChangesAsync();
         }
 
-        var result = await _prices.SetPriceAsync(_marketing.Id, _north.Id, _shirt.Id, 55);
+        var result = await _prices.SetPriceAsync(_marketing.Id, _listA.Id, _shirt.Id, 55);
 
         Assert.Equal(PriceChangeError.NotAllowed, result.Error);
     }
@@ -248,7 +344,7 @@ public class PriceListServiceTests : IDisposable
     [InlineData(10.005)]
     public async Task SetPrice_ZeroNegativeOrFractionOfACent_IsInvalid(decimal price)
     {
-        var result = await _prices.SetPriceAsync(_marketing.Id, _north.Id, _shirt.Id, price);
+        var result = await _prices.SetPriceAsync(_marketing.Id, _listA.Id, _shirt.Id, price);
 
         Assert.Equal(PriceChangeError.InvalidPrice, result.Error);
     }
@@ -256,7 +352,7 @@ public class PriceListServiceTests : IDisposable
     [Fact]
     public async Task SetPrice_InThePast_IsRejected()
     {
-        var result = await _prices.SetPriceAsync(_marketing.Id, _north.Id, _shirt.Id, 55, Now.AddMinutes(-1));
+        var result = await _prices.SetPriceAsync(_marketing.Id, _listA.Id, _shirt.Id, 55, Now.AddMinutes(-1));
 
         Assert.Equal(PriceChangeError.EffectiveDateInPast, result.Error);
     }
@@ -267,15 +363,15 @@ public class PriceListServiceTests : IDisposable
         Assert.Equal(PriceChangeError.PriceListNotFound,
             (await _prices.SetPriceAsync(_marketing.Id, Guid.NewGuid(), _shirt.Id, 55)).Error);
         Assert.Equal(PriceChangeError.ProductNotFound,
-            (await _prices.SetPriceAsync(_marketing.Id, _north.Id, Guid.NewGuid(), 55)).Error);
+            (await _prices.SetPriceAsync(_marketing.Id, _listA.Id, Guid.NewGuid(), 55)).Error);
     }
 
     [Fact]
     public async Task SetPrice_IsAudited_WithOldAndNewPrice()
     {
-        AddPrice(_north, _shirt, 50, Now.AddDays(-30));
+        AddPrice(_listA, _shirt, 50, Now.AddDays(-30));
 
-        await _prices.SetPriceAsync(_marketing.Id, _north.Id, _shirt.Id, 55);
+        await _prices.SetPriceAsync(_marketing.Id, _listA.Id, _shirt.Id, 55);
 
         await using var db = _database.CreateDbContext();
         var log = await db.AuditLogs.SingleAsync();
@@ -283,14 +379,14 @@ public class PriceListServiceTests : IDisposable
         Assert.Equal(_marketing.Id, log.UserId);
         Assert.Contains("50", log.OldValue);
         Assert.Contains("55", log.NewValue);
-        Assert.Contains("Lista Norte", log.NewValue);
+        Assert.Contains("Lista A", log.NewValue);
         Assert.Contains("Camisa", log.NewValue);
     }
 
     [Fact]
     public async Task SetPrice_FirstPriceOfAProduct_HasNoOldValueInTheAudit()
     {
-        await _prices.SetPriceAsync(_marketing.Id, _north.Id, _shirt.Id, 55);
+        await _prices.SetPriceAsync(_marketing.Id, _listA.Id, _shirt.Id, 55);
 
         await using var db = _database.CreateDbContext();
         Assert.Null((await db.AuditLogs.SingleAsync()).OldValue);
@@ -307,7 +403,7 @@ public class PriceListServiceTests : IDisposable
 
         var lists = await _prices.GetPriceListsAsync();
 
-        Assert.Equal(["Lista Norte", "Lista Sur"], lists.Select(l => l.Name));
+        Assert.Equal(["Lista A", "Lista B"], lists.Select(l => l.Name));
     }
 
     // ---------- Which list (area) each branch sells from ----------
@@ -317,29 +413,28 @@ public class PriceListServiceTests : IDisposable
     {
         var branches = await _prices.GetBranchesAsync();
 
-        Assert.Equal(["Norte 1/Lista Norte", "Nueva/", "Sur 1/Lista Sur"],
+        Assert.Equal(["Norte 1/Lista A", "Nueva/", "Sur 1/Lista B"],
             branches.Select(b => $"{b.Name}/{b.PriceList?.Name}"));
     }
 
     [Fact]
     public async Task AssignList_ByMarketing_ChangesWhatTheBranchSells()
     {
-        AddPrice(_north, _shirt, 55, Now.AddDays(-1));
-        AddPrice(_south, _shirt, 48, Now.AddDays(-1));
+        AddPrice(_listA, _shirt, 55, Now.AddDays(-1));
 
-        var result = await _prices.AssignBranchListAsync(_marketing.Id, _northBranch.Id, _south.Id);
+        var result = await _prices.AssignBranchListAsync(_marketing.Id, _northBranch.Id, _listB.Id);
 
         Assert.Null(result);
-        Assert.Equal(48m, (await _prices.GetBranchCatalogAsync(_northBranch.Id)).Single().Price);
+        Assert.Equal(45m, (await _prices.GetBranchCatalogAsync(_northBranch.Id)).Single().Price);
     }
 
     [Fact]
     public async Task AssignList_ByAnyoneButMarketing_IsRefused()
     {
-        Assert.Equal(BranchListError.NotAllowed, await _prices.AssignBranchListAsync(_cashier.Id, _northBranch.Id, _south.Id));
+        Assert.Equal(BranchListError.NotAllowed, await _prices.AssignBranchListAsync(_cashier.Id, _northBranch.Id, _listB.Id));
 
         await using var db = _database.CreateDbContext();
-        Assert.Equal(_north.Id, (await db.Branches.SingleAsync(b => b.Id == _northBranch.Id)).PriceListId);
+        Assert.Equal(_listA.Id, (await db.Branches.SingleAsync(b => b.Id == _northBranch.Id)).PriceListId);
     }
 
     [Fact]
@@ -352,15 +447,15 @@ public class PriceListServiceTests : IDisposable
             await db.SaveChangesAsync();
         }
 
-        Assert.Equal(BranchListError.BranchNotFound, await _prices.AssignBranchListAsync(_marketing.Id, Guid.NewGuid(), _south.Id));
+        Assert.Equal(BranchListError.BranchNotFound, await _prices.AssignBranchListAsync(_marketing.Id, Guid.NewGuid(), _listB.Id));
         Assert.Equal(BranchListError.PriceListNotFound, await _prices.AssignBranchListAsync(_marketing.Id, _northBranch.Id, closed.Id));
     }
 
     [Fact]
     public async Task AssignList_IsAudited_WithTheOldAndNewList()
     {
-        await _prices.AssignBranchListAsync(_marketing.Id, _branchWithoutList.Id, _north.Id);
-        await _prices.AssignBranchListAsync(_marketing.Id, _branchWithoutList.Id, _south.Id);
+        await _prices.AssignBranchListAsync(_marketing.Id, _branchWithoutList.Id, _listA.Id);
+        await _prices.AssignBranchListAsync(_marketing.Id, _branchWithoutList.Id, _listB.Id);
 
         await using var db = _database.CreateDbContext();
         var changes = await db.AuditLogs.Where(a => a.Action == "BRANCH_PRICE_LIST_CHANGED").ToListAsync();
@@ -368,7 +463,7 @@ public class PriceListServiceTests : IDisposable
         var last = changes.Single(a => a.OldValue is not null);
         Assert.Equal(_marketing.Id, last.UserId);
         Assert.Equal(_branchWithoutList.Id, last.BranchId);
-        Assert.Contains("Lista Norte", last.OldValue);
-        Assert.Contains("Lista Sur", last.NewValue);
+        Assert.Contains("Lista A", last.OldValue);
+        Assert.Contains("Lista B", last.NewValue);
     }
 }

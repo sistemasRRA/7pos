@@ -94,8 +94,9 @@ public class CatalogImporterTests : IDisposable
     }
 
     [Fact]
-    public async Task Import_PricesGoToEachListThatHasOne()
+    public async Task Import_StoresOnlyListAPrices_AndCreatesTheFourLists()
     {
+        // ADR 0016: AA, B and C are list A ± a fixed amount, so only list A keeps prices.
         await ImportAsync();
 
         await using var db = _database.CreateDbContext();
@@ -103,11 +104,26 @@ public class CatalogImporterTests : IDisposable
             .Where(i => i.Product!.Name == "CAMISA")
             .Select(i => new { List = db.PriceLists.Single(l => l.Id == i.PriceListId).Name, Line = i.Product!.ServiceLine!.Name, i.Price, i.EffectiveFromUtc, i.SetByUserId })
             .ToListAsync();
-        Assert.Equal(
-            ["Planchado/Lista A/49.00", "Tintorería/Lista A/89.00", "Tintorería/Lista AA/99.00", "Tintorería/Lista B/79.00", "Tintorería/Lista C/69.00"],
-            prices.Select(p => $"{p.Line}/{p.List}/{p.Price:0.00}").Order());
+        Assert.Equal(["Planchado/Lista A/49.00", "Tintorería/Lista A/89.00"], prices.Select(p => $"{p.Line}/{p.List}/{p.Price:0.00}").Order());
         Assert.All(prices, p => Assert.Equal(_clock.GetUtcNow().UtcDateTime, p.EffectiveFromUtc));
         Assert.All(prices, p => Assert.Equal(_marketing.Id, p.SetByUserId));
+        Assert.Equal(["Lista A/A", "Lista AA/AA", "Lista B/B", "Lista C/C"],
+            (await db.PriceLists.OrderBy(l => l.Name).ToListAsync()).Select(l => $"{l.Name}/{l.Tier}"));
+    }
+
+    [Fact]
+    public async Task Import_ReportsListColumnsThatDoNotFollowTheRule_AndUsesTheRule()
+    {
+        const string products = """
+            service,group,product,list_a,list_aa,list_b,list_c,notes
+            Tintorería,Ropa de vestir / Casual,SACO,150,160,135,,
+            """;
+
+        var result = await _importer.ImportAsync(_marketing.Id, new StringReader(products), new StringReader(Modifiers), ["Tintorería"]);
+
+        Assert.Equal(["Tintorería · SACO: Lista B $135 ignored, the rule gives $140"], result.Skipped);
+        await using var db = _database.CreateDbContext();
+        Assert.Equal(150m, (await db.PriceListItems.SingleAsync()).Price);
     }
 
     [Fact]
@@ -141,11 +157,11 @@ public class CatalogImporterTests : IDisposable
 
         Assert.Equal((0, 0, 0, 0), (second.Products, second.Groups, second.Options, second.Prices));
         await using var db = _database.CreateDbContext();
-        Assert.Equal(10, await db.PriceListItems.CountAsync());
+        Assert.Equal(4, await db.PriceListItems.CountAsync());
     }
 
     [Fact]
-    public async Task Import_ReusesAnExistingListWithTheSameName()
+    public async Task Import_ReusesAnExistingListWithTheSameName_AndSetsItsTier()
     {
         await using (var db = _database.CreateDbContext())
         {
@@ -156,7 +172,7 @@ public class CatalogImporterTests : IDisposable
         await ImportAsync();
 
         await using var check = _database.CreateDbContext();
-        Assert.Equal(1, await check.PriceLists.CountAsync(l => l.Name == "Lista AA"));
+        Assert.Equal(PriceTier.AA, (await check.PriceLists.SingleAsync(l => l.Name == "Lista AA")).Tier);
     }
 
     [Fact]
@@ -186,7 +202,7 @@ public class CatalogImporterTests : IDisposable
         var result = await _importer.Import2026Async(_marketing.Id);
 
         Assert.True(result.Succeeded);
-        Assert.Equal((136, 16, 41, 307), (result.Products, result.Groups, result.Options, result.Prices));
+        Assert.Equal((136, 16, 41, 136), (result.Products, result.Groups, result.Options, result.Prices));
         Assert.Equal(3, result.Skipped.Count);
     }
 

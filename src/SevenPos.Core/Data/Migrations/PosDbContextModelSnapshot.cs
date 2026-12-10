@@ -468,12 +468,22 @@ namespace SevenPos.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("sync_status");
 
+                    b.Property<string>("Tier")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("tier");
+
                     b.HasKey("Id")
                         .HasName("pk_price_lists");
 
                     b.HasIndex("Name")
                         .IsUnique()
                         .HasDatabaseName("ix_price_lists_name");
+
+                    b.HasIndex("Tier")
+                        .IsUnique()
+                        .HasDatabaseName("ix_price_lists_tier")
+                        .HasFilter("is_active");
 
                     b.ToTable("price_lists", (string)null);
                 });

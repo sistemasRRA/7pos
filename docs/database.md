@@ -191,6 +191,7 @@ erDiagram
         timestamptz last_modified_utc
         text sync_status
         bool is_active
+        text tier
     }
     product_modifiers {
         uuid id PK
