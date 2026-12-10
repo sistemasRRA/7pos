@@ -1,0 +1,55 @@
+@* The ticket being captured, always visible at the right of Nueva venta: the customer, the garments, the
+   totals and the main action. Read-only when OnRemove and OnContinue are not set (the Cobrar step). *@
+
+<section class="ticket card" aria-label="Ticket">
+    <header>
+        <span class="avatar" aria-hidden="true"><Icon Name="user" Size="20" /></span>
+        <div class="guest">
+            <strong>@Guest.FullName</strong>
+            <span><Icon Name="phone" Size="14" /> @PhoneNumber.Format(Guest.Phone)</span>
+        </div>
+        @if (OnChangeGuest.HasDelegate)
+        {
+            <button type="button" class="link" @onclick="() => OnChangeGuest.InvokeAsync()">Cambiar</button>
+        }
+    </header>
+
+    <div class="body">
+        @if (Lines.Count == 0)
+        {
+            <div class="empty">
+                <span class="empty-icon"><Icon Name="receipt" Size="28" /></span>
+                <p>Todavía no hay prendas.</p>
+                <p class="hint">Toca una prenda para agregarla.</p>
+            </div>
+        }
+        else
+        {
+            <LineList Lines="Lines" OnRemove="OnRemove" />
+        }
+    </div>
+
+    @if (Lines.Count > 0 || OnContinue.HasDelegate)
+    {
+        <footer>
+            @if (Lines.Count > 0)
+            {
+                <Totals Total="Lines.Sum(l => l.Total)" Pieces="Lines.Sum(l => l.Quantity)" />
+            }
+            @if (OnContinue.HasDelegate)
+            {
+                <button type="button" class="primary large block" disabled="@(Lines.Count == 0)" @onclick="() => OnContinue.InvokeAsync()">
+                    Continuar a cobrar <Icon Name="arrow-right" Size="18" />
+                </button>
+            }
+        </footer>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guest Guest { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<TicketLine> Lines { get; set; } = [];
+    [Parameter] public EventCallback<TicketLine> OnRemove { get; set; }
+    [Parameter] public EventCallback OnChangeGuest { get; set; }
+    [Parameter] public EventCallback OnContinue { get; set; }
+}

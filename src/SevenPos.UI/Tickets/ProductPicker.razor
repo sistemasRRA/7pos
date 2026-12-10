@@ -1,27 +1,54 @@
-@* Choose a product of the branch catalog: one tab per service line, then by category, with a search box. *@
+@* Choose a garment of the branch catalog: the service line (Tintorería, Planchado…), a search box, category
+   chips and big cards with the category icon, name and price. A card shows how many are already in the ticket. *@
 
-<div class="lines" role="tablist">
-    @foreach (var line in _lines)
-    {
-        <button type="button" role="tab" aria-selected="@(line == _line)" class="tab @(line == _line ? "active" : "")" @onclick="() => _line = line">@line</button>
-    }
+<div class="toolbar">
+    <div class="segmented" role="tablist" aria-label="Servicio">
+        @foreach (var line in _lines)
+        {
+            <button type="button" role="tab" aria-selected="@(line == _line ? "true" : "false")" @onclick="() => ChooseLine(line)">@line</button>
+        }
+    </div>
+    <label class="input-icon search">
+        <Icon Name="search" Size="18" />
+        <input type="search" class="input" @bind="_search" @bind:event="oninput" placeholder="Buscar prenda" aria-label="Buscar prenda" autocomplete="off" />
+    </label>
 </div>
 
-<input type="search" class="search" @bind="_search" @bind:event="oninput" placeholder="Buscar prenda" aria-label="Buscar prenda" autocomplete="off" />
+<div class="chips categories" aria-label="Categoría">
+    <button type="button" class="chip" aria-pressed="@(_category is null ? "true" : "false")" @onclick="() => _category = null">
+        <Icon Name="grid" Size="16" /> Todas
+    </button>
+    @foreach (var category in _categories)
+    {
+        <button type="button" class="chip" aria-pressed="@(category == _category ? "true" : "false")" @onclick="() => _category = category">
+            <Icon Name="@CategoryIcons.For(category)" Size="16" /> @category
+        </button>
+    }
+</div>
 
 @{ var visible = Visible(); }
 @if (visible.Count == 0)
 {
-    <p class="hint">No hay prendas con «@_search» en @_line.</p>
+    <p class="hint empty">No hay prendas con «@_search» en @_line.</p>
 }
 @foreach (var category in visible.GroupBy(e => e.Product.Category!.Name))
 {
-    <h3>@category.Key</h3>
+    @if (_category is null)
+    {
+        <h3>@category.Key <span class="count">@category.Count()</span></h3>
+    }
     <div class="grid">
         @foreach (var entry in category)
         {
-            <button type="button" class="product" @onclick="() => OnSelected.InvokeAsync(entry)">
-                <span>@entry.Product.Name</span><span class="price">@Display.Money(entry.Price)</span>
+            var inTicket = InTicket.GetValueOrDefault(entry.Product.Id);
+            <button type="button" class="product @(inTicket > 0 ? "added" : "")" @onclick="() => OnSelected.InvokeAsync(entry)">
+                <span class="thumb"><Icon Name="@CategoryIcons.For(category.Key)" Size="26" /></span>
+                <span class="name">@entry.Product.Name</span>
+                <span class="price">@Display.Money(entry.Price)</span>
+                @if (inTicket > 0)
+                {
+                    <span class="in-ticket" aria-label="@inTicket en el ticket">×@inTicket</span>
+                }
             </button>
         }
     </div>
@@ -31,18 +58,29 @@
     /// <summary>The branch catalog, already sorted by line, category and name.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<CatalogEntry> Catalog { get; set; } = [];
     [Parameter, EditorRequired] public EventCallback<CatalogEntry> OnSelected { get; set; }
+    /// <summary>Product id → pieces already in the ticket, shown on its card.</summary>
+    [Parameter] public IReadOnlyDictionary<Guid, int> InTicket { get; set; } = new Dictionary<Guid, int>();
 
     private List<string> _lines = [];
-    private string? _line, _search;
+    private List<string> _categories = [];
+    private string? _line, _category, _search;
 
     protected override void OnParametersSet()
     {
         _lines = Catalog.Select(e => e.Product.ServiceLine!.Name).Distinct().ToList();
-        if (_line is null || !_lines.Contains(_line)) _line = _lines.FirstOrDefault();
+        if (_line is null || !_lines.Contains(_line)) ChooseLine(_lines.FirstOrDefault());
+    }
+
+    private void ChooseLine(string? line)
+    {
+        _line = line;
+        _categories = Catalog.Where(e => e.Product.ServiceLine!.Name == line).Select(e => e.Product.Category!.Name).Distinct().ToList();
+        if (_category is not null && !_categories.Contains(_category)) _category = null;
     }
 
     private List<CatalogEntry> Visible() => Catalog
         .Where(e => e.Product.ServiceLine!.Name == _line)
+        .Where(e => _category is null || e.Product.Category!.Name == _category)
         .Where(e => string.IsNullOrWhiteSpace(_search) || e.Product.Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))
         .ToList();
 }

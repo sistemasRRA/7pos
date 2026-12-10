@@ -5,13 +5,28 @@
 @inject ShiftService ShiftService
 @inject PosSession Session
 
-@* Ticket capture wizard: Cliente → Prendas → Confirmar y cobrar. A paid ticket offers "Solicitar factura".
+@* Nueva venta: Cliente → Prendas → Cobrar. Prendas is a POS screen: a garment grid at the left, the ticket at the
+   right, and the garment's options in a side panel (docs/design.md). A paid ticket offers "Solicitar factura".
    Rules: docs/features/ticket-wizard.md, docs/features/payments.md, docs/features/invoicing.md.
    Prices shown here are a preview; TicketService prices the ticket again from the branch list. *@
 
 <PageTitle>Nueva venta · 7Pos</PageTitle>
 
-<h1>Nueva venta</h1>
+<div class="page-head">
+    <h1>Nueva venta</h1>
+    @if (_created is null && Session.CurrentUser?.Role != UserRole.Marketing)
+    {
+        <ol class="stepper" aria-label="Pasos">
+            @foreach (var (step, label) in Steps)
+            {
+                <li class="@StepClass(step)" aria-current="@(step == _step ? "step" : null)">
+                    <span class="dot">@if (step < _step) { <Icon Name="check" Size="14" /> } else { @((int)step + 1) }</span>
+                    @label
+                </li>
+            }
+        </ol>
+    }
+</div>
 
 @if (Session.CurrentUser?.Role == UserRole.Marketing)
 {
@@ -19,14 +34,19 @@
 }
 else if (_created is not null)
 {
-    <p class="success" role="status">Ticket creado.</p>
-    <div class="created">
+    <div class="created card">
+        <div class="created-head">
+            <span class="ok-icon"><Icon Name="circle-check" Size="32" /></span>
+            <div>
+                <h2>Ticket creado</h2>
+                <p class="hint">Dale al cliente el número de orden. Cada prenda lleva su etiqueta.</p>
+            </div>
+        </div>
         @if (_change is > 0)
         {
-            <p class="change" role="status">Entrega de cambio: <strong>@Display.Money(_change.Value)</strong></p>
+            <p class="change" role="status">Entrega de cambio <strong>@Display.Money(_change.Value)</strong></p>
         }
         <TicketDetails Ticket="_created" />
-        <p class="hint">Dale al cliente el número de orden. Cada prenda lleva su etiqueta.</p>
         <PaymentList Payments="_created.Payments" BalanceDue="_created.BalanceDue" />
         @if (_invoice is not null)
         {
@@ -39,9 +59,9 @@ else if (_created is not null)
         <div class="choices">
             @if (_invoice is null && _created.BalanceDue == 0)
             {
-                <button type="button" class="secondary" @onclick="() => _invoiceOpen = true">Solicitar factura</button>
+                <button type="button" class="secondary large" @onclick="() => _invoiceOpen = true">Solicitar factura</button>
             }
-            <button type="button" class="primary" @onclick="StartOver">Nuevo ticket</button>
+            <button type="button" class="primary large" @onclick="StartOver"><Icon Name="plus" Size="18" /> Nueva venta</button>
         </div>
     </div>
 
@@ -52,78 +72,70 @@ else if (_created is not null)
         </Modal>
     }
 }
-else
+else if (_step == Step.Guest)
 {
-    <ol class="steps">
-        <li class="@StepClass(Step.Guest)">1. Cliente</li>
-        <li class="@StepClass(Step.Garments)">2. Prendas</li>
-        <li class="@StepClass(Step.Confirm)">3. Confirmar y cobrar</li>
-    </ol>
-
-    @if (_step == Step.Guest)
-    {
+    <section class="guest-step card">
+        <h2>¿Para quién es el ticket?</h2>
         <GuestPicker OnSelected="SelectGuest" />
-    }
-    else if (_step == Step.Garments)
+    </section>
+}
+else if (_step == Step.Garments)
+{
+    @if (_catalog is null)
     {
-        <p class="guest-line">Cliente: <strong>@_guest!.FullName</strong> · @PhoneNumber.Format(_guest.Phone)
-            <button type="button" class="link" @onclick="() => _step = Step.Guest">Cambiar</button></p>
-
-        @if (_catalog is null)
-        {
-            <p>Cargando…</p>
-        }
-        else if (_catalog.Count == 0)
-        {
-            <p class="notice">Esta sucursal no tiene precios asignados. Avísale a Mercadotecnia.</p>
-        }
-        else
-        {
-            <div class="columns">
-                <section>
-                    @if (_current is null)
-                    {
-                        <p class="hint">Elige la prenda que recibes.</p>
-                        <ProductPicker Catalog="_catalog" OnSelected="entry => _current = entry" />
-                    }
-                    else
-                    {
-                        <GarmentCapture Entry="_current" OnAdd="AddGarment" OnCancel="() => _current = null" />
-                    }
-                </section>
-
-                <section class="ticket">
-                    <h2>Ticket</h2>
-                    @if (_lines.Count == 0)
-                    {
-                        <p class="hint">Todavía no hay prendas.</p>
-                    }
-                    else
-                    {
-                        <LineList Lines="_lines" OnRemove="RemoveLine" />
-                        <Totals Total="LinesTotal" Pieces="Pieces" />
-                    }
-                    <button type="button" class="primary" disabled="@(_lines.Count == 0 || _current is not null)" @onclick="() => _step = Step.Confirm">Continuar</button>
-                </section>
-            </div>
-        }
+        <p>Cargando…</p>
+    }
+    else if (_catalog.Count == 0)
+    {
+        <p class="notice">Esta sucursal no tiene precios asignados. Avísale a Mercadotecnia.</p>
     }
     else
     {
-        <GuestCard Guest="_guest!" />
-        <h2>Prendas</h2>
-        <LineList Lines="_lines" />
-        <Totals Total="LinesTotal" Pieces="Pieces" />
+        <div class="pos">
+            <section class="browser" aria-label="Prendas">
+                <ProductPicker Catalog="_catalog" InTicket="InTicket" OnSelected="entry => _current = entry" />
+            </section>
+            <aside class="side">
+                <TicketPanel Guest="_guest!" Lines="_lines" OnRemove="RemoveLine"
+                             OnChangeGuest="() => _step = Step.Guest" OnContinue="() => _step = Step.Confirm" />
+            </aside>
+        </div>
 
-        @if (_error is { } error)
+        @* Small screens: the ticket is below the garments, so the total and the next step stay at hand. *@
+        @if (_lines.Count > 0)
         {
-            <p class="error" role="alert">@ErrorMessage(error)</p>
+            <div class="mobile-bar">
+                <span><strong>@Display.Money(LinesTotal)</strong> · @Pieces @(Pieces == 1 ? "prenda" : "prendas")</span>
+                <button type="button" class="primary" @onclick="() => _step = Step.Confirm">Continuar <Icon Name="arrow-right" Size="18" /></button>
+            </div>
         }
-        <PaymentForm @key="_shiftOpen" Title="Forma de pago" Balance="LinesTotal" AllowNoPayment="true" DefaultType="PaymentType.Advance" ShiftOpen="_shiftOpen"
-                     Saving="_saving" SubmitLabel="Crear ticket" OnSubmit="CreateAsync">
-            <button type="button" class="secondary" @onclick="() => _step = Step.Garments" disabled="@_saving">Regresar</button>
-        </PaymentForm>
+
+        @if (_current is not null)
+        {
+            <SidePanel Title="@_current.Product.Name" Subtitle="@($"{_current.Product.ServiceLine?.Name} · {_current.Product.Category?.Name}")"
+                       OnClose="() => _current = null">
+                <GarmentCapture Entry="_current" ShowHeader="false" OnAdd="AddGarment" OnCancel="() => _current = null" />
+            </SidePanel>
+        }
     }
+}
+else
+{
+    <div class="confirm">
+        <section class="pay">
+            @if (_error is { } error)
+            {
+                <p class="error" role="alert">@ErrorMessage(error)</p>
+            }
+            <PaymentForm @key="_shiftOpen" Title="Forma de pago" Balance="LinesTotal" AllowNoPayment="true" DefaultType="PaymentType.Advance" ShiftOpen="_shiftOpen"
+                         Saving="_saving" SubmitLabel="Crear ticket" OnSubmit="CreateAsync">
+                <button type="button" class="secondary" @onclick="() => _step = Step.Garments" disabled="@_saving"><Icon Name="arrow-left" Size="18" /> Regresar</button>
+            </PaymentForm>
+        </section>
+        <aside class="side">
+            <TicketPanel Guest="_guest!" Lines="_lines" />
+        </aside>
+    </div>
 }
 
 @code {
@@ -147,6 +159,11 @@ else
     private InvoiceRequest? _invoice;
     /// <summary>Whether the branch's drawer is open: an advance needs it.</summary>
     private bool _shiftOpen;
+
+    private static readonly (Step Step, string Label)[] Steps = [(Step.Guest, "Cliente"), (Step.Garments, "Prendas"), (Step.Confirm, "Cobrar")];
+
+    /// <summary>Product id → pieces already in the ticket, for the badge on each card.</summary>
+    private Dictionary<Guid, int> InTicket => _lines.GroupBy(l => l.Entry.Product.Id).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity));
 
     private decimal LinesTotal => _lines.Sum(l => l.Total);
     private int Pieces => _lines.Sum(l => l.Quantity);

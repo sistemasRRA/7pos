@@ -1,6 +1,12 @@
-.lines { list-style: none; padding: 0; margin: 0 0 .8rem; display: grid; gap: .4rem; }
-.lines li { display: flex; align-items: center; gap: .8rem; padding: .5rem 0; border-bottom: 1px solid #eef; }
-.what { flex: 1; display: grid; }
-.extras { color: #667; font-size: .9rem; }
-.money { font-variant-numeric: tabular-nums; }
-.remove { background: none; border: 0; color: #a12; cursor: pointer; text-decoration: underline; font-size: .9rem; }
+.lines { list-style: none; padding: 0; margin: 0; display: grid; }
+.lines li { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
+.lines li:last-child { border-bottom: none; }
+.qty {
+    flex: none; min-width: 34px; padding: 2px var(--space-2); border-radius: var(--radius-sm);
+    background: var(--color-primary-soft); color: var(--color-primary-strong); font-weight: var(--weight-bold); text-align: center; font-variant-numeric: tabular-nums;
+}
+.what { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.name { font-weight: var(--weight-semibold); }
+.name small { font-weight: var(--weight-regular); color: var(--color-text-muted); }
+.extras { color: var(--color-text-muted); font-size: var(--text-sm); }
+.money { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; padding-top: 2px; }
