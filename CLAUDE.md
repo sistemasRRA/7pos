@@ -13,6 +13,7 @@ A point-of-sale system for a laundry and dry-cleaning franchise, built by one de
 
 ## How we work
 - **One feature at a time.** Don't start a new feature while a branch is unmerged (`git log dev..<branch>`). A feature is done when it is built, tested and documented, the developer did the PR's manual checks, it is merged into `dev`, and its open questions are recorded.
+- **The redesign goes by parts, each its own branch from `dev`** (`feature/design-sidebar` with the design tokens, `feature/design-components`, then one per screen), merged into `dev` when done. No long-lived design branch; `dev` may look half-redesigned meanwhile (developer's decision, 2026-12-10). The design source is the Figma kit "Vendorin – POS Dashboard UI Kit", shared as screenshots (no Figma connection).
 - Branch from the latest `dev`. **Split commits by section** (for example: spec, rules + tests, UI, docs), and **every commit must build and pass its tests on its own**. Check with:
   ```bash
   git rebase dev --exec 'dotnet build -v q && dotnet test --no-build'
