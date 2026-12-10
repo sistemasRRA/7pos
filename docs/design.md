@@ -37,6 +37,8 @@ Every text color pair was checked to be at least 4.5:1 (WCAG AA).
 Follows a "point of sale" layout: the catalog on the left, the ticket always visible on the right.
 - **Prendas:** service line as a segmented control, a search box, category chips ("Todas" groups the grid by category), and big product cards (icon, name, price, "×n" when it is already on the ticket). Tapping a card opens its options in the side panel: chips per modifier group, the price breakdown, the quantity and "Agregar al ticket · $total".
 - **Ticket panel** (`Tickets/TicketPanel`): the customer, the lines, the totals and "Continuar a cobrar". On the Cobrar step it stays on the right, read-only.
+- **Cobrar:** the payment form (`Cash/PaymentForm`, also used in Pagos → Cobrar) has two columns: "¿Cómo paga?" (method tiles with icons, methods not available yet listed as "Próximamente", Naturaleza as a segmented control, card type and brand as chips) and the amount (a large field, "Todo" / "Mitad" chips, "Recibido en efectivo", the change in green). One wide main button shows the amount: "Crear ticket · $178.00".
+- Amounts are typed in text fields with a numeric keypad (`inputmode="decimal"`), so they always show "89.00", whatever the computer's regional settings; "89,50" is accepted too.
 - A stepper (Cliente → Prendas → Cobrar) sits in the page header.
 - Below 1200px the ticket panel moves under the catalog and a fixed bar at the bottom shows the total and "Continuar".
 

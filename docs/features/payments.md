@@ -7,7 +7,7 @@ The customer can pay **part or all** of a ticket when it is created (an **advanc
 
 **Any payment** (`PaymentService`, `TicketService`)
 1. Only branch staff (Cashier, Manager, Admin) take payments; Marketing cannot. The role is read from the database.
-2. Accepted methods: **cash, card and payment link** (Link). Wallet is shown but disabled ("Próximamente") and refused: it needs the guest's balance (Phase 3).
+2. Accepted methods: **cash, card and payment link** (Link). Wallet is listed under the methods as "Próximamente" and refused: it needs the guest's balance (Phase 3).
    - **Card:** the **type** (Crédito / Débito) and the **brand** (Visa, Mastercard, American Express) are required. Nothing is preselected, so the cashier reads them from the card or the terminal's slip. Other methods never store them; the database refuses card details on a payment that is not by card (`ck_payments_card_details_only_for_cards`).
    - **Link:** recorded once the customer has paid the link. 7Pos doesn't check it with the provider.
    - Card and link money is not in the drawer: only cash counts in the expected cash.
