@@ -34,6 +34,7 @@ Phase 1 as specified is large for one developer, so it is split:
 16. ✅ Caja with Efectivo and Tarjetas tabs: count by bill and by card, deposits (cash and card batch), Recibido and change on cash payments, and a close with the cash and card cuadre ([feature doc](features/shifts.md)). The count is no longer blind ([ADR 0015](decisions/0015-caja-shows-expected-amounts.md)).
 17. ✅ Price lists follow list A: AA +$10, B −$10, C −$20 for every product; only list A is edited ([ADR 0016](decisions/0016-price-lists-follow-list-a.md), [feature doc](features/price-lists.md)).
 18. ✅ Side menu from the reference design: Ventas, Navegación and Config. Caja. Pagos groups Cobrar and Por cobrar; Admin groups Catálogo, Precios, Usuarios and Sucursales ([feature doc](features/navigation.md)). The sections still missing are below.
+19. ✅ Design, part 1: 7Clean colors and fonts as design tokens, a top bar and an icon side menu following the Vendorin POS kit ([design](design.md)). Next parts: shared components, then screen by screen.
 
 ## Menu sections (2026-12-10)
 
