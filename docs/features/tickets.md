@@ -1,7 +1,7 @@
-# Consultar tickets (list and ticket view)
+# Consulta de tickets (list and ticket view)
 
 ## What it does
-The **Consultar tickets** page searches the branch's tickets and shows four totals at the top: tickets, sales, pending balance and garments. **"Ver"** (or tapping the row) opens the ticket in a dialog with everything about it: the customer, its garments, its totals, every payment with the balance it left, and its invoice request.
+The **Consulta de tickets** page searches the branch's tickets and shows four totals at the top: tickets, sales, pending balance and garments. **"Ver"** (or tapping the row) opens the ticket in a dialog with everything about it: the customer, its garments, its totals, every payment with the balance it left, and its invoice request.
 
 Source: the developer's reference screens (2026-12-04; the search box was added the same day).
 

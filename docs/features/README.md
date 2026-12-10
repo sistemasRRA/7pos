@@ -14,11 +14,12 @@ One file per business area, written **when the feature is built** (not before). 
 | [Payments](payments.md) (advance, settlement, Cobrar page) | Built for cash and card |
 | [Users and branches admin](user-admin.md) (and the terminal's branch) | Built |
 | [Accounts receivable](receivables.md) (Por cobrar, receivables in the Corte Z) | Built (cancellation with double approval on hold) |
-| [Consultar tickets](tickets.md) (search with totals, ticket view) | Built (delivery and printing not yet) |
+| [Consulta de tickets](tickets.md) (search with totals, ticket view) | Built (delivery and printing not yet) |
 | [Inventario de prendas](garment-inventory.md) (garments in the branch by stage, service and label) | Built (report file and branch selector not yet) |
 | [Cierres de caja](shift-closures.md) (closures log, Corte Z report to view, print and save) | Built |
 | [Entregas](deliveries.md) (tickets to hand over, confirmation dialog) | Built; confirming the delivery is ⏸ on hold |
 | [Invoice requests](invoicing.md) (factura at the end of the ticket, or later) | Built: records the request; accounting issues the CFDI |
+| [Side menu](navigation.md) (Ventas, Navegación; Pagos and Admin tabs) | Built (Tickets, Control prendas, Operación, Config. Caja not yet) |
 | Garment lifecycle | On hold: waiting for the client ([questions](../specs/2026-11-27-garment-lifecycle-questions.md)) |
 
 Use this outline for new feature docs:

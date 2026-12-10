@@ -25,7 +25,7 @@ Source: [client answers, third round](../specs/2026-11-26-modifier-groups-and-fu
 11. `Import2026Async` loads the lines whose data is ready: **Tintorería, Planchado and 7PLUS** (136 products, 16 groups, 41 options, 136 prices). It skips 3 rows: the two "Política de calidad" items ($0) and the second Planchado SUDADERA ($79).
 
 **Areas** (`PriceListService.AssignBranchListAsync`)
-12. Only Marketing sets a branch's list, from **Precios → Sucursales**. Changes are audited as `BRANCH_PRICE_LIST_CHANGED` with the old and new list.
+12. Only Marketing sets a branch's list, from **Admin → Precios → Sucursales**. Changes are audited as `BRANCH_PRICE_LIST_CHANGED` with the old and new list.
 
 ## Edge cases
 - **Branches on lists AA, B or C** sell every line: Planchado and 7PLUS, which the PDFs price only in list A, follow the rule too (client, 2026-12-10).
@@ -43,7 +43,7 @@ Source: [client answers, third round](../specs/2026-11-26-modifier-groups-and-fu
 - **Sastrería, 7shoes and Lavandería** (waiting for the client, see below).
 - A screen for Marketing to change which options a product offers, or to create products and groups. Today the importer's rule decides.
 - Importing a new price list file from the app (today the 2026 lists load as sample data in Development only).
-- Real branches in production: they need their list assigned (Precios → Sucursales) and their code set.
+- Real branches in production: they need their list assigned (Admin → Precios → Sucursales) and their code set.
 
 ## Open questions (on hold)
 See the [third round](../specs/2026-11-26-modifier-groups-and-full-list-a.md#questions-found-in-the-full-list-on-hold): which groups each product really gets (today: all of its line), Sastrería "jr 205%", the duplicated SUDADERA, 7shoes charges, Lavandería by the kilo, and which branch uses which list. (Prices of Planchado and 7PLUS in AA, B and C: answered, they follow the rule.)

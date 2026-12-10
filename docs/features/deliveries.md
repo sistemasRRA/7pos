@@ -15,7 +15,7 @@ Source: the developer's reference screens (2026-12-04).
    - **Con saldo:** how many still owe money
    - **Listos:** how many are "Listo para entregar". Today this is always 0, because nothing moves a ticket to Listo until the garment lifecycle is built.
    - **Prendas:** how many garments
-4. At most 500 rows, like Consultar tickets.
+4. At most 500 rows, like Consulta de tickets.
 5. Only active branch staff (Cashier, Manager, Admin); Marketing can't.
 
 **The dialog** (`DeliveryDialog`)

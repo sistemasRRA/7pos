@@ -42,7 +42,7 @@ Marketing sets the price of every product in **Lista A**. The other lists follow
 - Screens: [`BranchCatalog.razor`](../../src/SevenPos.UI/Catalog/BranchCatalog.razor) (branch prices with IVA), [`Prices.razor`](../../src/SevenPos.UI/Catalog/Prices.razor) (Marketing)
 
 ## Not built yet
-- Creating or renaming price lists. Assigning a branch its list is built: Precios → Sucursales ([real catalog](real-catalog.md)).
+- Creating or renaming price lists. Assigning a branch its list is built: Admin → Precios → Sucursales ([real catalog](real-catalog.md)).
 - Creating and deactivating products (Marketing only, per ADR 0011).
 
 ## Open questions
