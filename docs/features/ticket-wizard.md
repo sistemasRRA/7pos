@@ -31,7 +31,9 @@ At the counter, the cashier creates a ticket for a customer in three steps: **Cl
 
 ## Screen
 - `/tickets/new`, menu item "Nueva venta" (hidden for Marketing).
-- In Prendas, the cashier picks the service line and the garment, then answers each of its modifier groups in step order (1 Tamaño, 2 Textil…), one option or "Ninguno" each, then the quantity ([real catalog](real-catalog.md)). "3 × CAMISA, Almidón Medio" becomes 3 garment rows with 3 labels.
+- A stepper in the header shows Cliente → Prendas → Cobrar.
+- In Prendas the catalog is on the left and the ticket on the right ([design](../design.md#nueva-venta-ticketsnew)). The cashier picks the service line, filters by category chip or searches, and taps a garment card. A side panel opens with its modifier groups in step order (1 Tamaño, 2 Textil…), one chip per option plus "Ninguno", the price breakdown and the quantity ([real catalog](real-catalog.md)). "Agregar al ticket" adds it. "3 × CAMISA, Almidón Medio" becomes 3 garment rows with 3 labels.
+- In Cobrar the payment form is on the left and the ticket, read-only, on the right.
 - The result screen shows the folio, the public order number, each label code, the payments, the balance due and the change for a cash advance.
 
 ## Edge cases
@@ -45,7 +47,7 @@ At the counter, the cashier creates a ticket for a customer in three steps: **Cl
 - Rules: [`TicketService`](../../src/SevenPos.Core/Tickets/TicketService.cs), [`BusinessTime`](../../src/SevenPos.Core/Common/BusinessTime.cs)
 - Model: [`Ticket`](../../src/SevenPos.Core/Tickets/Ticket.cs), [`Garment`](../../src/SevenPos.Core/Tickets/Garment.cs) (`ListPrice`), [`GarmentModifier`](../../src/SevenPos.Core/Tickets/GarmentModifier.cs), `Branch.Code`
 - Tests: [`TicketServiceTests`](../../tests/SevenPos.Core.Tests/TicketServiceTests.cs), [`BusinessTimeTests`](../../tests/SevenPos.Core.Tests/BusinessTimeTests.cs)
-- Screen: [`TicketWizard.razor`](../../src/SevenPos.UI/Tickets/TicketWizard.razor), components [`GuestPicker`](../../src/SevenPos.UI/Guests/GuestPicker.razor), [`LineList`](../../src/SevenPos.UI/Tickets/LineList.razor), [`Totals`](../../src/SevenPos.UI/Tickets/Totals.razor)
+- Screen: [`TicketWizard.razor`](../../src/SevenPos.UI/Tickets/TicketWizard.razor), components [`GuestPicker`](../../src/SevenPos.UI/Guests/GuestPicker.razor), [`ProductPicker`](../../src/SevenPos.UI/Tickets/ProductPicker.razor), [`GarmentCapture`](../../src/SevenPos.UI/Tickets/GarmentCapture.razor), [`TicketPanel`](../../src/SevenPos.UI/Tickets/TicketPanel.razor), [`LineList`](../../src/SevenPos.UI/Tickets/LineList.razor), [`Totals`](../../src/SevenPos.UI/Tickets/Totals.razor)
 
 ## Not built yet
 - Promotions and coupons (roadmap 1b), the only source of discounts.
