@@ -1,23 +1,40 @@
-.hint { color: #667; }
-.notice { padding: .8rem 1rem; border-radius: 8px; background: #fff4e5; color: #7a4a00; }
-.success { padding: .6rem .8rem; border-radius: 8px; background: #e7f5e1; color: #2f5a12; }
-.error { padding: .6rem .8rem; border-radius: 8px; background: #fdecec; color: #8a1c1c; }
-.change { padding: .8rem 1rem; border-radius: 8px; background: #e7f5e1; color: #2f5a12; font-size: 1.4rem; }
+/* Cobrar: a search card and a results table; then the payment on the left and the ticket on the right.
+   Buttons, fields, messages and tables come from components.css. */
+.notice, .error, .success, .hint, .empty { margin: 0; }
+.hint { color: var(--color-text-muted); }
 
-.search { display: flex; flex-direction: column; gap: .4rem; max-width: 560px; margin: 0 0 1rem; }
-.search label { font-weight: bold; }
-.row { display: flex; gap: .6rem; }
-.row input { flex: 1; padding: .6rem .8rem; font-size: 1.1rem; border: 1px solid #ccd; border-radius: 8px; }
+.finder { display: grid; gap: var(--space-3); max-width: 720px; padding: var(--space-5) var(--space-6); margin-bottom: var(--space-5); }
+.search { display: grid; gap: var(--space-2); }
+.search label { font-weight: var(--weight-semibold); }
+.row { display: flex; gap: var(--space-3); }
+.row .input-icon { flex: 1; }
+.row .primary { min-width: 120px; }
+.empty { max-width: 720px; padding: var(--space-6); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-lg); text-align: center; color: var(--color-text-muted); }
+.table-card { margin-top: var(--space-3); }
+.owed { color: var(--color-danger); font-weight: var(--weight-semibold); }
 
-.results { width: 100%; border-collapse: collapse; }
-.results th, .results td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid #eef; }
-.results .money { text-align: right; font-variant-numeric: tabular-nums; }
-.results .owed { color: #8a1c1c; font-weight: bold; }
-.clickable { cursor: pointer; }
-.clickable:hover { background: #eaf2fb; }
-.code { font-family: ui-monospace, monospace; }
+.back { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4) calc(-1 * var(--space-2)); text-decoration: none; }
+.paid-message { flex-wrap: wrap; align-items: center; margin-bottom: var(--space-4); }
+.give-change { margin-left: auto; font-size: var(--text-lg); }
+.give-change strong { font-size: var(--text-2xl); }
 
-.primary { background: #1a75a8; color: #fff; border: 0; border-radius: 8px; padding: .7rem 1.2rem; font-size: 1rem; cursor: pointer; }
-.primary:disabled { background: #9bb8cc; cursor: default; }
-.link { background: none; border: 0; color: #1a75a8; text-decoration: underline; cursor: pointer; padding: 0; font-size: 1rem; }
-.secondary { background: #fff; border: 1px solid #ccd; border-radius: 8px; padding: .7rem 1.2rem; font-size: 1rem; cursor: pointer; }
+/* Payment on the left, the ticket on the right (sticky, like Nueva venta). */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--space-5); align-items: start; }
+.main { display: grid; gap: var(--space-4); min-width: 0; }
+.side { position: sticky; top: calc(var(--topbar-height) + var(--space-5)); display: grid; gap: var(--space-5); padding: var(--space-5); }
+
+.done { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-5) var(--space-6); }
+.done h2 { margin: 0 0 var(--space-1); }
+.ok-icon { display: grid; place-items: center; width: 56px; height: 56px; flex: none; border-radius: var(--radius-full); background: var(--color-success-soft); color: var(--color-success); }
+
+@media (max-width: 1199px) {
+    .layout { grid-template-columns: 1fr; }
+    .side { position: static; }
+}
+@media (max-width: 900px) {
+    .wide-only { display: none; }
+}
+@media (max-width: 640px) {
+    .row { flex-direction: column; }
+    .finder { padding: var(--space-4); }
+}

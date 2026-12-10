@@ -20,86 +20,116 @@
 }
 else if (_ticket is not null)
 {
-    <p><button type="button" class="link" @onclick="BackToSearch">← Buscar otro ticket</button></p>
+    <button type="button" class="link back" @onclick="BackToSearch"><Icon Name="arrow-left" Size="18" /> Buscar otro ticket</button>
 
     @if (_paid is { } paid)
     {
-        <p class="success" role="status">Pago de @Display.Money(paid) registrado.</p>
-        @if (_change is > 0)
-        {
-            <p class="change" role="status">Entrega de cambio: <strong>@Display.Money(_change.Value)</strong></p>
-        }
+        <div class="success paid-message" role="status">
+            <Icon Name="circle-check" Size="20" />
+            <span>Pago de <strong>@Display.Money(paid)</strong> registrado.</span>
+            @if (_change is > 0)
+            {
+                <span class="give-change">Entrega de cambio <strong>@Display.Money(_change.Value)</strong></span>
+            }
+        </div>
     }
 
-    <TicketDetails Ticket="_ticket" />
-    <PaymentList Payments="_ticket.Payments" BalanceDue="_ticket.BalanceDue" />
+    <div class="layout">
+        <div class="main">
+            @if (_error is { } error)
+            {
+                <p class="error" role="alert">@ErrorMessage(error)</p>
+            }
 
-    @if (_invoice is not null)
-    {
-        <InvoiceRequestSummary Request="_invoice" />
-    }
-    else if (_ticket.Status != TicketStatus.Cancelled && _ticket.BalanceDue == 0)
-    {
-        <p><button type="button" class="secondary" @onclick="() => _invoiceOpen = true">Solicitar factura</button></p>
-    }
-    else if (_ticket.Status != TicketStatus.Cancelled)
-    {
-        <p class="hint">La factura se puede solicitar cuando el ticket esté pagado por completo.</p>
-    }
+            @if (_ticket.Status == TicketStatus.Cancelled)
+            {
+                <p class="notice">Este ticket está cancelado; no se le puede cobrar.</p>
+            }
+            else if (_ticket.BalanceDue > 0)
+            {
+                <PaymentForm @key="(_ticket.BalanceDue, _shiftOpen)" Title="Cobrar" Balance="_ticket.BalanceDue" ShiftOpen="_shiftOpen"
+                             Saving="_saving" SubmitLabel="Cobrar" OnSubmit="PayAsync" />
+                <p class="hint">La factura se puede solicitar cuando el ticket esté pagado por completo.</p>
+            }
+            else
+            {
+                <section class="done card">
+                    <span class="ok-icon"><Icon Name="circle-check" Size="32" /></span>
+                    <div>
+                        <h2>Ticket pagado</h2>
+                        <p class="hint">No hay saldo pendiente. Las prendas se pueden entregar cuando estén listas.</p>
+                    </div>
+                </section>
+            }
+
+            @if (_invoice is not null)
+            {
+                <InvoiceRequestSummary Request="_invoice" />
+            }
+            else if (_ticket.Status != TicketStatus.Cancelled && _ticket.BalanceDue == 0)
+            {
+                <p><button type="button" class="secondary" @onclick="() => _invoiceOpen = true"><Icon Name="receipt" Size="18" /> Solicitar factura</button></p>
+            }
+        </div>
+
+        <aside class="side card" aria-label="Ticket">
+            <TicketDetails Ticket="_ticket" />
+            <PaymentList Payments="_ticket.Payments" BalanceDue="_ticket.BalanceDue" />
+        </aside>
+    </div>
+
     @if (_invoiceOpen)
     {
         <Modal Title="Solicitud de factura">
             <InvoiceRequestForm Ticket="_ticket" OnDone="InvoiceDone" />
         </Modal>
     }
-
-    @if (_ticket.Status == TicketStatus.Cancelled)
-    {
-        <p class="notice">Este ticket está cancelado; no se le puede cobrar.</p>
-    }
-    else if (_ticket.BalanceDue > 0)
-    {
-        @if (_error is { } error)
-        {
-            <p class="error" role="alert">@ErrorMessage(error)</p>
-        }
-        <PaymentForm @key="(_ticket.BalanceDue, _shiftOpen)" Title="Cobrar" Balance="_ticket.BalanceDue" ShiftOpen="_shiftOpen"
-                     Saving="_saving" SubmitLabel="Cobrar" OnSubmit="PayAsync" />
-    }
 }
 else
 {
-    <form class="search" @onsubmit="SearchAsync">
-        <label for="query">Número de orden, folio o teléfono del cliente</label>
-        <div class="row">
-            <input id="query" @bind="_query" placeholder="Ej. 7K2M9QXA, 42 o 55 1234 5678" autofocus />
-            <button type="submit" class="primary" disabled="@_searching">Buscar</button>
-        </div>
-    </form>
+    <section class="finder card">
+        <form class="search" @onsubmit="SearchAsync">
+            <label for="query">Busca el ticket por número de orden, folio o teléfono del cliente</label>
+            <div class="row">
+                <span class="input-icon">
+                    <Icon Name="search" Size="20" />
+                    <input id="query" class="input" @bind="_query" placeholder="Ej. 7K2M9QXA, 42 o 55 1234 5678" autocomplete="off" autofocus />
+                </span>
+                <button type="submit" class="primary" disabled="@_searching">Buscar</button>
+            </div>
+        </form>
+        <p class="hint">¿Buscas quién debe? Revisa <a href="receivables">Por cobrar</a>.</p>
+    </section>
 
     @if (_results is { Count: 0 })
     {
-        <p class="hint">No hay tickets de esta sucursal con “@_lastQuery”.</p>
+        <p class="empty">No hay tickets de esta sucursal con “@_lastQuery”.</p>
     }
     else if (_results is not null)
     {
-        <table class="results">
-            <thead><tr><th>Folio</th><th>Orden</th><th>Cliente</th><th>Fecha</th><th class="money">Total</th><th class="money">Saldo</th></tr></thead>
-            <tbody>
-                @foreach (var ticket in _results)
-                {
-                    <tr @onclick="() => OpenAsync(ticket.Id)" class="clickable">
-                        <td>@ticket.Folio.ToString("D6")</td>
-                        <td class="code">@ticket.PublicOrderId</td>
-                        <td>@ticket.Guest!.FullName</td>
-                        <td>@Display.DateTime(ticket.CreatedAtUtc)</td>
-                        <td class="money">@Display.Money(ticket.Total)</td>
-                        <td class="money @(ticket.BalanceDue > 0 ? "owed" : "")">@Display.Money(ticket.BalanceDue)</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
         <p class="hint">Toca un ticket para verlo y cobrarlo.</p>
+        <div class="table-card card">
+            <table class="table">
+                <thead><tr><th>Folio</th><th>Orden</th><th>Cliente</th><th class="wide-only">Fecha</th><th>Estado</th><th class="num">Total</th><th class="num">Saldo</th></tr></thead>
+                <tbody>
+                    @foreach (var ticket in _results)
+                    {
+                        <tr class="clickable" @onclick="() => OpenAsync(ticket.Id)">
+                            <td><button type="button" class="link" @onclick="() => OpenAsync(ticket.Id)" @onclick:stopPropagation>@ticket.Folio.ToString("D6")</button></td>
+                            <td class="mono">@ticket.PublicOrderId</td>
+                            <td>@ticket.Guest!.FullName</td>
+                            <td class="wide-only">@Display.DateTime(ticket.CreatedAtUtc)</td>
+                            <td><StatusBadge Status="ticket.Status" /></td>
+                            <td class="num">@Display.Money(ticket.Total)</td>
+                            <td class="num">
+                                @if (ticket.BalanceDue > 0) { <span class="owed">@Display.Money(ticket.BalanceDue)</span> }
+                                else { <span class="badge badge-success">Pagado</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     }
 }
 

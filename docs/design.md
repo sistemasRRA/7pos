@@ -1,6 +1,6 @@
 # Design
 
-How 7Pos looks, and where each decision lives. The redesign goes by parts, each its own branch from `dev` (see CLAUDE.md): **side menu + tokens** (done), **Nueva venta with the shared components** (done), then one screen at a time.
+How 7Pos looks, and where each decision lives. The redesign goes by parts, each its own branch from `dev` (see CLAUDE.md): **side menu + tokens** (done), **Nueva venta with the shared components** (done), **Pagos** (done), then one screen at a time.
 
 ## Sources
 - **Brand:** 7Clean's colors and fonts, read from the stylesheet of [7clean.mx](https://www.7clean.mx) (2026-12-10). The white logo is the site's footer logo (`wwwroot/brand/7clean-white.png`).
@@ -29,6 +29,10 @@ Every text color pair was checked to be at least 4.5:1 (WCAG AA).
 
 ## Shared components
 - **`wwwroot/components.css`** (global, loaded after `base.css`): buttons (`button.primary`, `.secondary`, `.danger`, `.link`, `.icon-only`, sizes `.large` and `.block`), fields (`.field`, `input.input`, `.input-icon` for a search box), chips (`.chips` + `button.chip`, selected with `aria-pressed` or, in a radio group, `aria-checked`), the segmented control (`.segmented`, selected with `aria-selected`), `.card`, `.badge`, and messages (`.hint`, `.notice`, `.success`, `.error`). Like Tailwind's `@layer components`: one class name, the same look everywhere.
+- **Tables:** `<div class="table-card card"><table class="table">`, with `num` on number cells. A row that opens something has `clickable` and a link or button inside, so the keyboard can reach it. Columns marked `wide-only` (per page) hide below 900px.
+- **Badges:** `.badge` plus `badge-success`, `badge-warning`, `badge-danger` or `badge-neutral`. (Not `.success`: that is the message style.) `Tickets/StatusBadge` picks the color of a ticket's status.
+- **Tabs** (`Shared/TabBar`): underlined, like the kit. **Stat cards** (`Shared/StatCard` in a `StatRow`): label, big number, a tone color.
+- `.mono` for codes (order numbers, garment labels).
 - A page's scoped CSS beats these globals, so screens not redesigned yet keep their old buttons until their own branch.
 - **`Shared/SidePanel`**: a panel that slides in from the right over the page (title, subtitle, close button, scrolling body, optional fixed footer). Escape closes it. Used for a garment's options in Nueva venta.
 - **Category icons** (`Tickets/CategoryIcons.cs`): each catalog category has a Lucide icon (shirt, bed, sofa…), used on the product cards and chips until there are product photos.
@@ -41,6 +45,11 @@ Follows a "point of sale" layout: the catalog on the left, the ticket always vis
 - Amounts are typed in text fields with a numeric keypad (`inputmode="decimal"`), so they always show "89.00", whatever the computer's regional settings; "89,50" is accepted too.
 - A stepper (Cliente → Prendas → Cobrar) sits in the page header.
 - Below 1200px the ticket panel moves under the catalog and a fixed bar at the bottom shows the total and "Continuar".
+
+## Pagos (`/pay`, `/receivables`)
+- **Cobrar:** a search card (order number, folio or phone) and the results as a table with status and saldo ("Pagado" badge or the amount owed in red). An open ticket shows the payment form on the left and the ticket on the right (`TicketDetails` + `PaymentList`, sticky). After a payment, a green message with the change to hand back; a paid ticket shows "Ticket pagado" and "Solicitar factura".
+- **Por cobrar:** stat cards (saldo pendiente, tickets con saldo, the oldest in days) and the table of tickets that owe.
+- `TicketDetails` (order number, folio, status, guest, garments with labels, totals) and `PaymentList` (each payment with its method icon, then the balance) are also on the "Ticket creado" screen of Nueva venta.
 
 ## Rules
 1. One primary color (blue) for actions; green is an accent, not a text color.

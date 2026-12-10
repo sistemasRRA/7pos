@@ -37,7 +37,7 @@ The customer can pay **part or all** of a ticket when it is created (an **advanc
 - **Drawer closed in the wizard:** the payment section says so and starts on "Sin pago ahora"; the ticket can still be created without a payment.
 - **Prices changed between the preview and saving** so the advance is now above the total: "El anticipo es mayor que el total del ticket."
 - **Someone paid the ticket on another terminal:** "El monto es mayor que el saldo…", and the page reloads the balance.
-- **Fully paid ticket:** Cobrar shows "Pagado por completo" and no payment form.
+- **Fully paid ticket:** Cobrar shows "Ticket pagado" (and "Pagado por completo" in the ticket) with no payment form.
 - **An all-digit order number** (possible: "23456789") is searched as a folio and as an order number.
 
 ## Code

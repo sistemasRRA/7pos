@@ -1,29 +1,47 @@
-@* A saved ticket: folio, order number, guest, and one row per garment with its label, extras and price. *@
+@* A saved ticket: order number, folio and status, the guest and date, one line per garment (its label code, extras
+   and price) and the totals. Fits a narrow side column as well as a full page. *@
 
-<dl class="facts">
-    <dt>Folio</dt><dd>@Ticket.Folio.ToString("D6")</dd>
-    <dt>Número de orden</dt><dd class="order-id">@Ticket.PublicOrderId</dd>
-    <dt>Cliente</dt><dd>@Ticket.Guest!.FullName · @PhoneNumber.Format(Ticket.Guest.Phone)</dd>
-    <dt>Fecha</dt><dd>@Display.DateTime(Ticket.CreatedAtUtc)</dd>
-    <dt>Estado</dt><dd>@Display.Status(Ticket.Status)</dd>
-</dl>
+<div class="details">
+    <div class="ids">
+        <div class="id">
+            <span class="label">Número de orden</span>
+            <span class="order-id mono">@Ticket.PublicOrderId</span>
+        </div>
+        <div class="id">
+            <span class="label">Folio</span>
+            <span class="folio">@Ticket.Folio.ToString("D6")</span>
+        </div>
+        <StatusBadge Status="Ticket.Status" />
+    </div>
 
-<table class="labels">
-    <thead><tr><th>Etiqueta</th><th>Prenda</th><th>Servicios</th><th class="money">Precio</th></tr></thead>
-    <tbody>
+    <dl class="facts">
+        <div>
+            <dt><Icon Name="user" Size="16" /> Cliente</dt>
+            <dd>@Ticket.Guest!.FullName <span class="phone">@PhoneNumber.Format(Ticket.Guest.Phone)</span></dd>
+        </div>
+        <div>
+            <dt><Icon Name="clock" Size="16" /> Fecha</dt>
+            <dd>@Display.DateTime(Ticket.CreatedAtUtc)</dd>
+        </div>
+    </dl>
+
+    <h3>Prendas</h3>
+    <ul class="garments">
         @foreach (var garment in Ticket.Garments)
         {
-            <tr>
-                <td class="code">@garment.Code</td>
-                <td>@garment.Product!.Name</td>
-                <td>@(garment.Modifiers.Count == 0 ? "—" : string.Join(" · ", garment.Modifiers.Select(m => Display.Option(m.Modifier!))))</td>
-                <td class="money">@Display.Money(garment.PriceCharged)</td>
-            </tr>
+            <li>
+                <div class="what">
+                    <strong>@garment.Product!.Name</strong>
+                    <span class="extras">@(garment.Modifiers.Count == 0 ? "Sin servicios adicionales" : string.Join(" · ", garment.Modifiers.Select(m => Display.Option(m.Modifier!))))</span>
+                    <span class="code mono" title="Etiqueta">@garment.Code</span>
+                </div>
+                <span class="price">@Display.Money(garment.PriceCharged)</span>
+            </li>
         }
-    </tbody>
-</table>
+    </ul>
 
-<Totals Total="Ticket.Total" Pieces="Ticket.Garments.Count" />
+    <Totals Total="Ticket.Total" Pieces="Ticket.Garments.Count" />
+</div>
 
 @code {
     /// <summary>A ticket loaded with TicketService.GetAsync (guest, garments, products and extras).</summary>

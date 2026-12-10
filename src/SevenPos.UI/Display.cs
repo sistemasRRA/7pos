@@ -48,6 +48,15 @@ public static class Display
         _ => method.ToString(),
     };
 
+    /// <summary>The icon (Shared/Icons.cs) of a payment method.</summary>
+    public static string MethodIcon(PaymentMethod method) => method switch
+    {
+        PaymentMethod.Cash => "banknote",
+        PaymentMethod.Card => "card",
+        PaymentMethod.Wallet => "wallet",
+        _ => "link",
+    };
+
     public static string CardType(CardType type) => type switch
     {
         Core.Cash.CardType.Credit => "Crédito",

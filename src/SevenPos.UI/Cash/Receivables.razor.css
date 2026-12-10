@@ -1,15 +1,13 @@
-.hint { color: #667; }
-.notice { padding: .8rem 1rem; border-radius: 8px; background: #fff4e5; color: #7a4a00; }
-.success { padding: .6rem .8rem; border-radius: 8px; background: #e7f5e1; color: #2f5a12; }
+/* Por cobrar: totals as stat cards, then the tickets that owe money. Tables, badges and messages: components.css. */
+.notice, .hint { margin: 0; }
+.hint { color: var(--color-text-muted); margin-bottom: var(--space-3); }
+.owed { color: var(--color-danger); font-weight: var(--weight-semibold); }
 
-.summary { font-size: 1.1rem; margin: .5rem 0; }
-.summary .amount { font-size: 1.6rem; font-weight: bold; color: #8a1c1c; margin-right: .3rem; }
+.all-paid { display: flex; align-items: center; gap: var(--space-4); max-width: 640px; padding: var(--space-5) var(--space-6); }
+.all-paid h2 { margin: 0 0 var(--space-1); }
+.all-paid .hint { margin: 0; }
+.ok-icon { display: grid; place-items: center; width: 56px; height: 56px; flex: none; border-radius: var(--radius-full); background: var(--color-success-soft); color: var(--color-success); }
 
-.list { width: 100%; border-collapse: collapse; margin: 1rem 0; }
-.list th, .list td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid #eef; }
-.list tfoot th, .list tfoot td { font-weight: bold; border-top: 2px solid #ccd; border-bottom: 0; }
-.clickable { cursor: pointer; }
-.clickable:hover { background: #f3f8fb; }
-.money { text-align: right; font-variant-numeric: tabular-nums; }
-.owed { color: #8a1c1c; font-weight: bold; }
-.code { font-family: ui-monospace, monospace; }
+@media (max-width: 900px) {
+    .wide-only { display: none; }
+}

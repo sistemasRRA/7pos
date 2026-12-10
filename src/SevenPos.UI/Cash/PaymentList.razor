@@ -1,31 +1,36 @@
 @* A ticket's payments, oldest first, and what is still owed. *@
 
-<h2>Pagos</h2>
-@if (Payments.Count == 0)
-{
-    <p class="hint">Sin pagos todavía.</p>
-}
-else
-{
-    <table>
-        <thead><tr><th>Fecha</th><th>Tipo</th><th>Forma</th><th class="money">Monto</th></tr></thead>
-        <tbody>
+<section class="payments">
+    <h3>Pagos</h3>
+    @if (Payments.Count == 0)
+    {
+        <p class="hint">Sin pagos todavía.</p>
+    }
+    else
+    {
+        <ul>
             @foreach (var payment in Payments)
             {
-                <tr>
-                    <td>@Display.DateTime(payment.PaidAtUtc)</td>
-                    <td>@Display.PaymentType(payment.Type)</td>
-                    <td>@Display.MethodDetail(payment)</td>
-                    <td class="money">@Display.Money(payment.Amount)</td>
-                </tr>
+                <li>
+                    <span class="method-icon"><Icon Name="@Display.MethodIcon(payment.Method)" Size="18" /></span>
+                    <div class="what">
+                        <strong>@Display.MethodDetail(payment)</strong>
+                        <span>@Display.PaymentType(payment.Type) · @Display.DateTime(payment.PaidAtUtc)</span>
+                    </div>
+                    <span class="amount">@Display.Money(payment.Amount)</span>
+                </li>
             }
-        </tbody>
-    </table>
-}
-<p class="balance @(BalanceDue == 0 ? "paid" : "")">
-    @if (BalanceDue == 0) { <text>Pagado por completo</text> }
-    else { <text>Saldo pendiente: <strong>@Display.Money(BalanceDue)</strong></text> }
-</p>
+        </ul>
+    }
+    @if (BalanceDue == 0)
+    {
+        <p class="balance paid"><Icon Name="circle-check" Size="18" /> Pagado por completo</p>
+    }
+    else
+    {
+        <p class="balance owed"><span>Saldo pendiente</span> <strong>@Display.Money(BalanceDue)</strong></p>
+    }
+</section>
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<Payment> Payments { get; set; } = [];
