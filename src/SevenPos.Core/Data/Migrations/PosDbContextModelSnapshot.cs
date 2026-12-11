@@ -591,7 +591,8 @@ namespace SevenPos.Core.Data.Migrations
 
                     b.HasIndex("ServiceLineId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_products_service_line_id_name");
+                        .HasDatabaseName("ix_products_service_line_id_name")
+                        .HasFilter("is_active");
 
                     b.ToTable("products", (string)null);
                 });
@@ -671,7 +672,8 @@ namespace SevenPos.Core.Data.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_service_lines_name");
+                        .HasDatabaseName("ix_service_lines_name")
+                        .HasFilter("is_active");
 
                     b.ToTable("service_lines", (string)null);
                 });

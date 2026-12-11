@@ -308,8 +308,7 @@ public class PriceListServiceTests : IDisposable
     [Theory]
     [InlineData(UserRole.Cashier)]
     [InlineData(UserRole.Manager)]
-    [InlineData(UserRole.Admin)]
-    public async Task SetPrice_ByAnyRoleButMarketing_IsNotAllowed_AndSavesNothing(UserRole role)
+    public async Task SetPrice_ByBranchStaff_IsNotAllowed_AndSavesNothing(UserRole role)
     {
         await using (var db = _database.CreateDbContext())
         {
@@ -322,6 +321,21 @@ public class PriceListServiceTests : IDisposable
         Assert.Equal(PriceChangeError.NotAllowed, result.Error);
         await using var check = _database.CreateDbContext();
         Assert.Equal(0, await check.PriceListItems.CountAsync());
+    }
+
+    [Fact]
+    public async Task SetPrice_ByAdmin_IsAllowed()   // ADR 0017
+    {
+        await using (var db = _database.CreateDbContext())
+        {
+            (await db.Users.SingleAsync(u => u.Id == _cashier.Id)).Role = UserRole.Admin;
+            await db.SaveChangesAsync();
+        }
+
+        var result = await _prices.SetPriceAsync(_cashier.Id, _listA.Id, _shirt.Id, 55);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(_cashier.Id, result.Item!.SetByUserId);
     }
 
     [Fact]
@@ -429,7 +443,19 @@ public class PriceListServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task AssignList_ByAnyoneButMarketing_IsRefused()
+    public async Task AssignList_ByAdmin_IsAllowed()   // ADR 0017
+    {
+        await using (var db = _database.CreateDbContext())
+        {
+            (await db.Users.SingleAsync(u => u.Id == _cashier.Id)).Role = UserRole.Admin;
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Null(await _prices.AssignBranchListAsync(_cashier.Id, _northBranch.Id, _listB.Id));
+    }
+
+    [Fact]
+    public async Task AssignList_ByBranchStaff_IsRefused()
     {
         Assert.Equal(BranchListError.NotAllowed, await _prices.AssignBranchListAsync(_cashier.Id, _northBranch.Id, _listB.Id));
 

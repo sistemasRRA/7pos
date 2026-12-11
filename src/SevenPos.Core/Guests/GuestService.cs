@@ -49,7 +49,7 @@ public class GuestService(IDbContextFactory<PosDbContext> dbFactory, TimeProvide
         else
         {
             if (text.Length < MinNameLength) return [];
-            var pattern = $"%{EscapeLikePattern(text)}%";
+            var pattern = LikePattern.Contains(text);
             matches = active.Where(g => EF.Functions.ILike(g.FullName, pattern, @"\"));
         }
 
@@ -111,10 +111,6 @@ public class GuestService(IDbContextFactory<PosDbContext> dbFactory, TimeProvide
         digits = new string(text.Where(char.IsAsciiDigit).ToArray());
         return digits.Length > 0 && text.All(c => char.IsAsciiDigit(c) || " -.()+".Contains(c));
     }
-
-    /// <summary>Makes % and _ typed by the user match literally instead of acting as wildcards.</summary>
-    private static string EscapeLikePattern(string text) =>
-        text.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
 
     private static string CollapseSpaces(string? text) =>
         string.Join(' ', (text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));

@@ -47,10 +47,11 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         b.Entity<Ticket>().Property(x => x.ReceivedBy).HasMaxLength(DeliveryService.MaxReceiverLength);
         b.Entity<Garment>().HasIndex(x => x.Code).IsUnique();
         b.Entity<ProductModifier>().HasIndex(x => new { x.ProductId, x.ModifierId }).IsUnique();
-        b.Entity<ServiceLine>().HasIndex(x => x.Name).IsUnique();
+        // Only active rows: a deactivated service or product doesn't block its name (catalog admin).
+        b.Entity<ServiceLine>().HasIndex(x => x.Name).IsUnique().HasFilter("is_active");
         b.Entity<ModifierGroup>().HasIndex(x => new { x.ServiceLineId, x.Name }).IsUnique();
         b.Entity<Modifier>().HasIndex(x => new { x.ModifierGroupId, x.Name }).IsUnique();
-        b.Entity<Product>().HasIndex(x => new { x.ServiceLineId, x.Name }).IsUnique();
+        b.Entity<Product>().HasIndex(x => new { x.ServiceLineId, x.Name }).IsUnique().HasFilter("is_active");
         b.Entity<Payment>().HasIndex(x => x.ShiftId);
         b.Entity<GarmentStatusChange>().HasIndex(x => new { x.GarmentId, x.ChangedAtUtc });
         b.Entity<Payment>().ToTable(t =>

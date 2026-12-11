@@ -32,6 +32,10 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
     public const string BedCategory = "Ropa de cama y blancos";
     public static readonly IReadOnlySet<string> BedSizes = new HashSet<string> { "Matrimonial", "Queen / King" };
 
+    /// <summary>Whether a new product of this category offers an option of its line: all of them but the bed sizes, which only bed items get.</summary>
+    public static bool OfferedByDefault(Category category, Modifier option) =>
+        !BedSizes.Contains(option.Name) || category.Name == BedCategory;
+
     private static readonly (string Column, string ListName, PriceTier Tier)[] ListColumns =
         [("list_a", "Lista A", PriceTier.A), ("list_aa", "Lista AA", PriceTier.AA), ("list_b", "Lista B", PriceTier.B), ("list_c", "Lista C", PriceTier.C)];
 
@@ -140,10 +144,9 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
                 newProducts++;
             }
 
-            var isBedItem = category.Name == BedCategory;
             foreach (var option in groups.Where(g => g.ServiceLineId == line.Id).SelectMany(g => g.Modifiers))
             {
-                if (BedSizes.Contains(option.Name) && !isBedItem) continue;
+                if (!OfferedByDefault(category, option)) continue;
                 if (product.Modifiers.Any(pm => pm.ModifierId == option.Id)) continue;
                 product.Modifiers.Add(new ProductModifier { ModifierId = option.Id });
             }
