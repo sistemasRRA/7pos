@@ -1,54 +1,112 @@
+@inject DeliveryService DeliveryService
+@inject PosSession Session
 @inject NavigationManager Navigation
 
-@* "Confirmar entrega": the ticket, who receives it and its balance before handing the garments over.
-   Confirming is on hold: delivery belongs to the garment lifecycle, which waits for the client (docs/features/deliveries.md). *@
+@* "Confirmar entrega": the ticket, who receives it and its balance before handing the garments over. Confirming needs
+   every garment in Armado (Control prendas), no balance, the receiver's name and the customer's check.
+   Rules: docs/features/deliveries.md. *@
 
 <Modal Title="Confirmar entrega" OnClose="() => OnClose.InvokeAsync()">
     <div class="facts">
-        <div><span>Ticket</span><strong class="blue">@Ticket.Folio.ToString("D6")</strong><small class="code">@Ticket.PublicOrderId</small></div>
+        <div><span>Ticket</span><strong class="blue">@Ticket.Folio.ToString("D6")</strong><small class="mono">@Ticket.PublicOrderId</small></div>
         <div><span>Cliente</span><strong>@Ticket.GuestName</strong></div>
-        <div><span>Prendas</span><strong class="grey">@Ticket.Garments</strong></div>
+        <div><span>Prendas armadas</span><strong class="@(Ready ? "green" : "grey")">@Ticket.GarmentsReady de @Ticket.Garments</strong></div>
         <div><span>Saldo</span><strong class="@(Owes ? "red" : "green")">@Display.Money(Ticket.BalanceDue)</strong></div>
     </div>
 
     @if (Owes)
     {
-        <p class="warning">
-            Este ticket debe <strong>@Display.Money(Ticket.BalanceDue)</strong>. Las prendas no se entregan hasta que esté pagado por completo.
+        <p class="error">
+            <span>Este ticket debe <strong>@Display.Money(Ticket.BalanceDue)</strong>. Las prendas no se entregan hasta que esté pagado por completo.</span>
         </p>
     }
-    else
+    @if (!Ready)
     {
-        <p class="info">Al confirmar, el ticket quedará como <strong>Entregado</strong> y ya no podrá modificarse desde la operación normal.</p>
+        <p class="notice">
+            <span>Faltan <strong>@Missing</strong> por armar. Pásalas a Armado en <a href="garments">Control prendas</a> antes de entregar.</span>
+        </p>
+    }
+    @if (CanDeliver)
+    {
+        <p class="info"><Icon Name="circle-check" Size="18" /> <span>Al confirmar, el ticket quedará como <strong>Entregado</strong> y ya no podrá modificarse desde la operación normal.</span></p>
+
+        <label class="field">Nombre de quien recibe
+            <input class="input" type="text" maxlength="@DeliveryService.MaxReceiverLength" @bind="_receiver" @bind:event="oninput" />
+        </label>
+        <label class="check">
+            <input type="checkbox" @bind="_confirmed" />
+            El cliente confirma que recibe sus prendas
+        </label>
     }
 
-    <label class="receiver">Nombre de quien recibe
-        <input type="text" maxlength="200" @bind="_receiver" />
-    </label>
-    <p class="quote">El cliente confirma que recibe sus prendas.</p>
+    @if (_error is not null)
+    {
+        <p class="error" role="alert">@_error</p>
+    }
 
-    <p class="hint">La confirmación de entrega está en espera: se activa cuando se defina el ciclo de las prendas con el cliente.</p>
-
-    <footer>
+    <footer class="modal-actions">
         <button type="button" class="secondary" @onclick="() => OnClose.InvokeAsync()">Cancelar</button>
         @if (Owes)
         {
             <button type="button" class="primary" @onclick="Collect">Cobrar @Display.Money(Ticket.BalanceDue)</button>
         }
-        <button type="button" class="confirm" disabled title="En espera">Confirmar entrega</button>
+        else if (CanDeliver)
+        {
+            <button type="button" class="primary confirm" disabled="@(!_confirmed || string.IsNullOrWhiteSpace(_receiver) || _busy)" @onclick="DeliverAsync">
+                <Icon Name="package-check" Size="18" /> Confirmar entrega
+            </button>
+        }
     </footer>
 </Modal>
 
 @code {
     [Parameter, EditorRequired] public TicketRow Ticket { get; set; } = default!;
     [Parameter] public EventCallback OnClose { get; set; }
+    /// <summary>After a delivery, with the message for the page.</summary>
+    [Parameter] public EventCallback<string> OnDelivered { get; set; }
 
     private string _receiver = "";
+    private bool _confirmed;
+    private bool _busy;
+    private string? _error;
 
     private bool Owes => Ticket.BalanceDue > 0;
+    private bool Ready => Ticket.GarmentsReady == Ticket.Garments;
+    private bool CanDeliver => !Owes && Ready;
+    private int MissingCount => Ticket.Garments - Ticket.GarmentsReady;
+    private string Missing => MissingCount == 1 ? "1 prenda" : $"{MissingCount} prendas";
 
     /// <summary>Starts with the customer's name; someone else may pick the garments up.</summary>
     protected override void OnInitialized() => _receiver = Ticket.GuestName;
 
     private void Collect() => Navigation.NavigateTo($"pay?ticket={Ticket.Id}");
+
+    private async Task DeliverAsync()
+    {
+        if (Session.CurrentUser is not { } user || _busy) return;
+        _busy = true;
+        try
+        {
+            var result = await DeliveryService.DeliverAsync(user.Id, Ticket.Id, _receiver);
+            if (result.Succeeded)
+            {
+                await OnDelivered.InvokeAsync($"Ticket {Ticket.Folio:D6} entregado a {_receiver.Trim()}.");
+                return;
+            }
+            _error = result.Error switch
+            {
+                DeliveryError.AlreadyDelivered => "Este ticket ya fue entregado. Cierra y actualiza la lista.",
+                DeliveryError.BalanceDue => "El ticket tiene saldo pendiente. Cóbralo antes de entregar.",
+                DeliveryError.NotReady => "Alguna prenda ya no está en Armado. Revísalo en Control prendas.",
+                DeliveryError.TicketCancelled => "El ticket fue cancelado.",
+                DeliveryError.ReceiverRequired => "Escribe el nombre de quien recibe.",
+                DeliveryError.ReceiverTooLong => $"El nombre puede tener hasta {DeliveryService.MaxReceiverLength} caracteres.",
+                _ => "No se pudo confirmar la entrega. Vuelve a entrar e inténtalo de nuevo.",
+            };
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 }

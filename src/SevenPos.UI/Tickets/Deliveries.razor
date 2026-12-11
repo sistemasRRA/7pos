@@ -4,8 +4,8 @@
 @inject PosSession Session
 @inject TimeProvider Clock
 
-@* Entregas: the branch's tickets still to hand over, with the cards and a search. "Entregar" opens the
-   confirmation dialog; confirming is on hold until the garment lifecycle is defined. Rules: docs/features/deliveries.md. *@
+@* Entregas: the branch's tickets ready to hand over (every garment in Armado in Control prendas), with the cards
+   and a search. "Entregar" opens the confirmation dialog, which delivers a paid ticket. Rules: docs/features/deliveries.md. *@
 
 <PageTitle>Entregas · 7Pos</PageTitle>
 
@@ -20,11 +20,16 @@ else
     @if (_list is not null)
     {
         <div class="cards">
-            <div><span>Por entregar</span><strong class="blue">@_list.ToDeliver</strong></div>
+            <div><span>Listos para entregar</span><strong class="blue">@_list.ToDeliver</strong></div>
             <div><span>Con saldo</span><strong class="@(_list.WithBalance > 0 ? "red" : "grey")">@_list.WithBalance</strong></div>
-            <div><span>Listos</span><strong class="green">@_list.Ready</strong></div>
+            <div><span>Pagados</span><strong class="green">@_list.Paid</strong></div>
             <div><span>Prendas</span><strong class="grey">@_list.Garments</strong></div>
         </div>
+    }
+
+    @if (_message is not null)
+    {
+        <p class="success" role="status">@_message</p>
     }
 
     <TicketSearchForm Title="Buscar ticket" Fields="_fields" Applied="@_applied.RangeText()" OnSearch="SearchAsync" OnClear="ClearAsync" />
@@ -35,7 +40,7 @@ else
     }
     else if (_list.Rows.Count == 0)
     {
-        <p class="hint">No hay tickets por entregar con esta búsqueda.</p>
+        <p class="hint">No hay tickets listos para entregar con esta búsqueda. Un ticket aparece aquí cuando todas sus prendas están en Armado en <a href="garments">Control prendas</a>.</p>
     }
     else
     {
@@ -77,7 +82,7 @@ else
     }
     @if (_delivering is { } ticket)
     {
-        <DeliveryDialog Ticket="ticket" OnClose="() => _delivering = null" />
+        <DeliveryDialog Ticket="ticket" OnClose="() => _delivering = null" OnDelivered="DeliveredAsync" />
     }
 }
 
@@ -87,6 +92,7 @@ else
     private DeliveryList? _list;
     private Guid? _viewing;
     private TicketRow? _delivering;
+    private string? _message;
 
     protected override async Task OnInitializedAsync() => await ClearAsync();
 
@@ -110,6 +116,14 @@ else
     {
         if (Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
         _list = await TicketService.ListForDeliveryAsync(user.Id, _applied.ToFilter());
+    }
+
+    /// <summary>After a delivery the ticket leaves the list, so reload it and say what happened.</summary>
+    private async Task DeliveredAsync(string message)
+    {
+        _delivering = null;
+        _message = message;
+        await LoadAsync();
     }
 
     /// <summary>Reload on close: the ticket dialog may have changed the ticket (an invoice request).</summary>

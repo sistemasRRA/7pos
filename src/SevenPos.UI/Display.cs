@@ -116,7 +116,7 @@ public static class Display
         Core.Tickets.GarmentStatus.InTransit => "En tránsito",
         Core.Tickets.GarmentStatus.Washed => "Lavado",
         Core.Tickets.GarmentStatus.Ironed => "Planchado",
-        Core.Tickets.GarmentStatus.Assembled => "Listo para entregar",
+        Core.Tickets.GarmentStatus.Assembled => "Armado",
         Core.Tickets.GarmentStatus.Delivered => "Entregado",
         _ => status.ToString(),
     };

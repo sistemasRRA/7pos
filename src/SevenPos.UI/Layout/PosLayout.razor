@@ -1,7 +1,7 @@
 @* Layout for every screen that needs a logged-in user. Without a session it sends the user to /login.
    Top bar (7Clean logo, the section's name, the user menu) and a side menu with the sections Ventas and
-   Navegación. On small screens the menu is a drawer opened from the top bar. Items without a page yet
-   (Tickets, Control prendas, Operación, Config. Caja) stay hidden until they are built (docs/roadmap.md).
+   Navegación. In Ventas, the group Prendas opens to show Control prendas, Entregas and Inventario prendas. On small screens the menu is a drawer opened from the top bar. Items without a page yet
+   (Tickets, Operación, Config. Caja) stay hidden until they are built (docs/roadmap.md).
    Design: docs/design.md. *@
 @inherits LayoutComponentBase
 @implements IDisposable
@@ -52,7 +52,12 @@
                 {
                     <p class="group">Ventas</p>
                     <ul>
-                        @foreach (var item in SalesItems)
+                        @foreach (var item in SalesTop)
+                        {
+                            <li><MenuLink Item="item" Active="item.IsActive(_path)" /></li>
+                        }
+                        <li><MenuGroup Label="Prendas" Icon="shirt" Items="GarmentItems" Path="@_path" /></li>
+                        @foreach (var item in SalesBottom)
                         {
                             <li><MenuLink Item="item" Active="item.IsActive(_path)" /></li>
                         }
@@ -77,12 +82,20 @@
     private bool _menuOpen;
     private bool _userMenuOpen;
 
-    private static readonly MenuItem[] SalesItems =
+    private static readonly MenuItem[] SalesTop =
     [
         new("Nueva venta", "tickets/new", "cart", Exact: ["tickets/new"]),
         new("Consulta de tickets", "tickets", "receipt", Exact: ["tickets"]),
+    ];
+    /// <summary>The group "Prendas", in the order of the garment's life: worked, handed over, and the inventory.</summary>
+    private static readonly MenuItem[] GarmentItems =
+    [
+        new("Control prendas", "garments", "package", Prefixes: ["garments"]),
         new("Entregas", "deliveries", "package-check", Prefixes: ["deliveries"]),
-        new("Inventario prendas", "inventory", "shirt", Prefixes: ["inventory"]),
+        new("Inventario prendas", "inventory", "grid", Prefixes: ["inventory"]),
+    ];
+    private static readonly MenuItem[] SalesBottom =
+    [
         new("Pagos", "pay", "card", Prefixes: ["pay", "receivables"]),
         new("Caja", "cash", "wallet", Prefixes: ["cash"]),
     ];
@@ -95,7 +108,7 @@
 
     /// <summary>The top bar shows the section's name, like the reference.</summary>
     private string SectionName =>
-        SalesItems.FirstOrDefault(i => i.IsActive(_path))?.Label ?? (AdminItem.IsActive(_path) ? "Admin" : "");
+        SalesTop.Concat(GarmentItems).Concat(SalesBottom).FirstOrDefault(i => i.IsActive(_path))?.Label ?? (AdminItem.IsActive(_path) ? "Admin" : "");
 
     protected override void OnInitialized()
     {

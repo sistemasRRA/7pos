@@ -51,13 +51,26 @@ Follows a "point of sale" layout: the catalog on the left, the ticket always vis
 - **Por cobrar:** stat cards (saldo pendiente, tickets con saldo, the oldest in days) and the table of tickets that owe.
 - `TicketDetails` (order number, folio, status, guest, garments with labels, totals) and `PaymentList` (each payment with its method icon, then the balance) are also on the "Ticket creado" screen of Nueva venta.
 
+## Control prendas (`/garments`)
+- Stat cards (Recepción, Lavado, Armado), a search card for the marcador (scanned or typed; Enter searches, so a scanner works), and the table "Prendas en proceso".
+- One button per step, as in the reference: a green → (to Lavado), a green box (to Armado) and a blue ↻ (back one step). An Armado garment shows a green "Lista para entregar" badge instead of a forward button.
+- To Armado opens a dialog with the garment's facts (`GarmentFacts`) and the check "Confirmo que la prenda está lista para entregar"; Confirmar stays disabled until it is checked. ↻ also asks first.
+- Status badges: Recepción blue, Lavado grey, Armado green.
+
+## Entregas: Confirmar entrega
+- The dialog: four fact cards (Ticket, Cliente, Prendas armadas "n de m", Saldo), then one of three states:
+  - **Owes:** a red message and **Cobrar $X**.
+  - **Not all Armado:** an orange message with the count and a link to Control prendas.
+  - **Ready:** the "Al confirmar…" note, **Nombre de quien recibe**, the check, and a green **Confirmar entrega**, enabled when both are filled.
+- The ticket status badges: Recibido blue, En proceso grey, Listo para entregar green. The rest of the Entregas page keeps its look until its design branch.
+
 ## Rules
 1. One primary color (blue) for actions; green is an accent, not a text color.
 2. Click targets are at least 44px high (menu items, top bar buttons).
 3. Keyboard: every control shows a focus ring (`:focus-visible`), and "Saltar al contenido" jumps over the menu.
 4. Motion is short (120–200ms) and turns off with the system's "reduce motion" setting.
 5. Amounts use tabular numbers, so they line up in columns.
-6. Screens from 1024px wide show the side menu; smaller screens open it as a drawer from the top bar.
+6. Screens from 1024px wide show the side menu; smaller screens open it as a drawer from the top bar. A menu group (Prendas) opens in place, with its items indented under it and a chevron that turns.
 
 ## Checking a page
 `tools/ui-screenshots.ps1` takes desktop and phone screenshots of any pages with headless Chrome (instructions at the top of the file). Use it before asking for the manual check.

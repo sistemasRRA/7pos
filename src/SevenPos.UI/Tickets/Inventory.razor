@@ -10,6 +10,7 @@
 <PageTitle>Inventario de prendas · 7Pos</PageTitle>
 
 <h1>Inventario de prendas</h1>
+<InventoryTabs />
 
 @if (Session.CurrentUser?.Role == UserRole.Marketing)
 {
@@ -132,7 +133,6 @@ else
                 }
             }
         </section>
-        <p class="hint">Mientras no se defina el ciclo de las prendas con el cliente, todas quedan en "Recepción".</p>
     }
 
     @if (_open is { } ticketId)

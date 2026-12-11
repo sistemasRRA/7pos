@@ -44,7 +44,7 @@ Source: the developer's reference screens (2026-12-04; the search box was added 
 - Screens: [`TicketOverview.razor`](../../src/SevenPos.UI/Tickets/TicketOverview.razor) (`/tickets`), [`TicketSearchForm`](../../src/SevenPos.UI/Tickets/TicketSearchForm.razor) (also used by Entregas), [`TicketDialog`](../../src/SevenPos.UI/Tickets/TicketDialog.razor), [`StatusBadge`](../../src/SevenPos.UI/Tickets/StatusBadge.razor)
 
 ## Not built yet
-- **Entregar ticket:** delivery belongs to the garment lifecycle (on hold). It must refuse a ticket that still owes money.
+- **Entregar ticket:** done in Entregas ([Confirmar entrega](deliveries.md)), not from this dialog.
 - **Imprimir ticket** and **Imprimir marcadores** (labels): printing is a feature of its own.
 
 ## Open questions

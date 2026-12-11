@@ -28,6 +28,11 @@ public class Ticket : SyncEntity
     public string? SignatureUrl { get; set; }
     public string? CancellationReason { get; set; }
 
+    /// <summary>Confirmar entrega: when the ticket was handed over, by which user, and the name of who received it.</summary>
+    public DateTime? DeliveredAtUtc { get; set; }
+    public Guid? DeliveredByUserId { get; set; }
+    public string? ReceivedBy { get; set; }
+
     public List<Garment> Garments { get; set; } = [];
     public List<Payment> Payments { get; set; } = [];
 }

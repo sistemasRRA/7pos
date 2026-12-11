@@ -140,6 +140,64 @@ public class GarmentInventoryServiceTests : IDisposable
         Assert.Null(await _inventory.GetAsync(_inactive.Id, new InventoryFilter()));
     }
 
+    // ---------- Prendas entregadas ----------
+
+    /// <summary>A ticket handed over at <paramref name="deliveredAtUtc"/> by the cashier, with its garments Entregado.</summary>
+    private Ticket AddDelivered(DateTime deliveredAtUtc, string receivedBy = "Ana López", DateTime? createdAtUtc = null,
+        Branch? branch = null, params Product[] products)
+    {
+        var ticket = AddTicket(createdAtUtc, branch, TicketStatus.Delivered,
+            products.Select(p => (p, GarmentStatus.Delivered)).ToArray());
+        using var db = _database.CreateDbContext();
+        var saved = db.Tickets.Single(t => t.Id == ticket.Id);
+        saved.DeliveredAtUtc = deliveredAtUtc;
+        saved.DeliveredByUserId = _cashier.Id;
+        saved.ReceivedBy = receivedBy;
+        db.SaveChanges();
+        return saved;
+    }
+
+    [Fact]
+    public async Task Delivered_ListsTheBranchsDeliveredGarments_WithWhoReceivedAndWhoHandedOver_NewestDeliveryFirst()
+    {
+        AddTicket(garments: [(_tie, GarmentStatus.Assembled)]);                                   // still in the branch
+        var earlier = AddDelivered(Now.AddHours(-3), "Luis Pérez", products: [_tie]);
+        var later = AddDelivered(Now.AddHours(-1), createdAtUtc: Now.AddDays(-20), products: [_suit, _shirt]);
+        AddDelivered(Now, branch: _otherBranch, products: [_tie]);
+
+        var delivered = (await _inventory.GetDeliveredAsync(_cashier.Id, new DeliveredFilter()))!;
+
+        Assert.Equal(["MK0003", "MK0004", "MK0002"], delivered.Garments.Select(g => g.Code));
+        Assert.Equal(new DeliveredGarment("MK0002", earlier.Id, earlier.Folio, "Ana López", "Tintorería",
+            "CORBATA / FAJILLA / MOÑO", Now.AddHours(-3), "Luis Pérez", "Carla"), delivered.Garments[2]);
+        Assert.Equal(later.Id, delivered.Garments[0].TicketId);
+        Assert.Equal((3, 2), (delivered.Count, delivered.Tickets));
+    }
+
+    [Fact]
+    public async Task Delivered_FiltersByDeliveryDate_NotTicketDate_AndService()
+    {
+        AddDelivered(Now.AddDays(-10), products: [_tie]);
+        AddDelivered(Now, createdAtUtc: Now.AddDays(-30), products: [_tie, _shirt]);
+
+        var today = (await _inventory.GetDeliveredAsync(_cashier.Id, new DeliveredFilter(FromUtc: Now.AddDays(-1))))!;
+        var before = (await _inventory.GetDeliveredAsync(_cashier.Id, new DeliveredFilter(ToUtc: Now.AddDays(-1))))!;
+        var laundry = (await _inventory.GetDeliveredAsync(_cashier.Id, new DeliveredFilter(ServiceLineId: _laundry.Id)))!;
+
+        Assert.Equal(["MK0002", "MK0003"], today.Garments.Select(g => g.Code));
+        Assert.Equal(["MK0001"], before.Garments.Select(g => g.Code));
+        Assert.Equal(["CAMISA"], laundry.Garments.Select(g => g.Product));
+        Assert.Equal(1, laundry.Tickets);
+    }
+
+    [Fact]
+    public async Task Delivered_IsForActiveBranchStaff()
+    {
+        Assert.NotNull(await _inventory.GetDeliveredAsync(_cashier.Id, new DeliveredFilter()));
+        Assert.Null(await _inventory.GetDeliveredAsync(_marketing.Id, new DeliveredFilter()));
+        Assert.Null(await _inventory.GetDeliveredAsync(_inactive.Id, new DeliveredFilter()));
+    }
+
     [Theory]
     [InlineData(GarmentStatus.Dirty, GarmentStage.Received)]
     [InlineData(GarmentStatus.InTransit, GarmentStage.InProcess)]

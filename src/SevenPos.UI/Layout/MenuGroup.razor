@@ -1,0 +1,40 @@
+@* A group of the side menu that opens to show its items, e.g. Prendas: Control prendas, Entregas, Inventario prendas.
+   It opens by itself each time one of its pages is shown; the button opens or closes it. While it is closed on one of
+   its pages, the group itself is highlighted so the user still sees where they are. *@
+
+<button type="button" class="menu-group @(Active && !_open ? "active" : "")"
+        aria-expanded="@(_open ? "true" : "false")" aria-controls="@_id" @onclick="() => _open = !_open">
+    <Icon Name="@Icon" />
+    <span class="label">@Label</span>
+    <span class="chevron @(_open ? "open" : "")"><Icon Name="chevron-down" Size="18" /></span>
+</button>
+@if (_open)
+{
+    <ul id="@_id" class="items">
+        @foreach (var item in Items)
+        {
+            <li><MenuLink Item="item" Active="item.IsActive(Path)" /></li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<MenuItem> Items { get; set; } = [];
+    /// <summary>The current address, as PosLayout keeps it (e.g. "inventory/delivered").</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+
+    private readonly string _id = $"menu-group-{Guid.NewGuid():N}";
+    private bool _open;
+    private string? _lastPath;
+
+    private bool Active => Items.Any(i => i.IsActive(Path));
+
+    /// <summary>Opens each time the user arrives at one of the group's pages; on the same page the button decides.</summary>
+    protected override void OnParametersSet()
+    {
+        if (Active && Path != _lastPath) _open = true;
+        _lastPath = Path;
+    }
+}
