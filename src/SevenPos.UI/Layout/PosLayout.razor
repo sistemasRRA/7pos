@@ -1,7 +1,7 @@
 @* Layout for every screen that needs a logged-in user. Without a session it sends the user to /login.
    Top bar (7Clean logo, the section's name, the user menu) and a side menu with the sections Ventas and
    Navegación. On small screens the menu is a drawer opened from the top bar. Items without a page yet
-   (Tickets, Control prendas, Operación, Config. Caja) stay hidden until they are built (docs/roadmap.md).
+   (Tickets, Operación, Config. Caja) stay hidden until they are built (docs/roadmap.md).
    Design: docs/design.md. *@
 @inherits LayoutComponentBase
 @implements IDisposable
@@ -82,6 +82,7 @@
         new("Nueva venta", "tickets/new", "cart", Exact: ["tickets/new"]),
         new("Consulta de tickets", "tickets", "receipt", Exact: ["tickets"]),
         new("Entregas", "deliveries", "package-check", Prefixes: ["deliveries"]),
+        new("Control prendas", "garments", "package", Prefixes: ["garments"]),
         new("Inventario prendas", "inventory", "shirt", Prefixes: ["inventory"]),
         new("Pagos", "pay", "card", Prefixes: ["pay", "receivables"]),
         new("Caja", "cash", "wallet", Prefixes: ["cash"]),
