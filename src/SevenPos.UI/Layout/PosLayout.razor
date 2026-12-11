@@ -110,6 +110,7 @@
 
     private static readonly MenuItem Services = new("Servicios", "admin/services", "layers", Prefixes: ["admin/services"]);
     private static readonly MenuItem Products = new("Productos", "admin/products", "shirt", Prefixes: ["admin/products"]);
+    private static readonly MenuItem Modifiers = new("Modificadores", "admin/modifiers", "sliders", Prefixes: ["admin/modifiers"]);
     private static readonly MenuItem Prices = new("Precios", "admin/prices", "tag", Prefixes: ["admin/prices", "prices"]);
     private static readonly MenuItem Users = new("Usuarios", "admin/users", "user", Prefixes: ["admin/users"]);
     private static readonly MenuItem Branches = new("Sucursales", "admin/branches", "store", Prefixes: ["admin/branches"]);
@@ -119,8 +120,8 @@
     /// <summary>The Admin group: the catalog for its editors (Admin and Mercadotecnia, ADR 0017), users and branches for Admin.</summary>
     private IReadOnlyList<MenuItem> AdminItems => Session.CurrentUser?.Role switch
     {
-        UserRole.Admin => [Services, Products, Prices, Users, Branches],
-        UserRole.Marketing => [Services, Products, Prices],
+        UserRole.Admin => [Services, Products, Modifiers, Prices, Users, Branches],
+        UserRole.Marketing => [Services, Products, Modifiers, Prices],
         _ => [],
     };
 

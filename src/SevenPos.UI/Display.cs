@@ -29,9 +29,14 @@ public static class Display
         option.Group is null || option.Group.Name == option.Name ? option.Name : $"{option.Group.Name}: {option.Name}";
 
     /// <summary>What an option adds: "+15%" or "+$159.00".</summary>
-    public static string Charge(Modifier option) => option.ChargeType == ChargeType.Fixed
-        ? "+" + Money(option.ChargeValue)
-        : "+" + option.ChargeValue.ToString("0.##", Culture) + "%";
+    public static string Charge(Modifier option) => Charge(option.ChargeType, option.ChargeValue);
+
+    /// <inheritdoc cref="Charge(Modifier)"/>
+    public static string Charge(ChargeType type, decimal value) => type == ChargeType.Fixed
+        ? "+" + Money(value)
+        : "+" + value.ToString("0.##", Culture) + "%";
+
+    public static string ChargeTypeName(ChargeType type) => type == ChargeType.Fixed ? "Cantidad fija" : "Porcentaje";
 
     /// <summary>Today in Mexico City.</summary>
     public static DateOnly LocalToday(TimeProvider clock) => BusinessTime.Today(clock);

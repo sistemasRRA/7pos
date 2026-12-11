@@ -1,0 +1,319 @@
+@page "/admin/modifiers"
+@layout PosLayout
+@inject ModifierAdminService ModifierService
+@inject CatalogAdminService CatalogService
+@inject PosSession Session
+
+@* Admin › Modificadores: the shared extras (ADR 0018). Each option has a category (its step in Nueva venta),
+   a charge and the services it applies to; which products offer it is ticked in Productos.
+   Rules: docs/features/catalog-admin.md. *@
+
+<PageTitle>Modificadores · 7Pos</PageTitle>
+
+<header class="page-head">
+    <h1><Icon Name="sliders" Size="26" /> Modificadores</h1>
+    @if (Session.IsCatalogEditor)
+    {
+        <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nuevo modificador</button>
+    }
+</header>
+
+@if (!Session.IsCatalogEditor)
+{
+    <p class="notice">Solo el Administrador y Mercadotecnia administran el catálogo.</p>
+}
+else
+{
+    <StatRow>
+        <StatCard Label="Total modificadores" Value="@(_list?.Total.ToString() ?? "…")" />
+        <StatCard Label="Categorías" Value="@_categories.Count.ToString()" Tone="green" />
+    </StatRow>
+
+    <div class="filters card">
+        <label class="field search">Buscar
+            <span class="input-icon">
+                <Icon Name="search" Size="18" />
+                <input class="input" type="search" placeholder="Nombre del modificador" @bind="_search" @bind:event="oninput" @bind:after="LoadAsync" />
+            </span>
+        </label>
+        <label class="field">Categoría
+            <select class="input" @bind="_categoryFilter" @bind:after="LoadAsync">
+                <option value="">Todas las categorías</option>
+                @foreach (var category in _categories)
+                {
+                    <option value="@category.Id">@category.Step. @category.Name</option>
+                }
+            </select>
+        </label>
+        <label class="field">Servicio
+            <select class="input" @bind="_serviceFilter" @bind:after="LoadAsync">
+                <option value="">Todos los servicios</option>
+                @foreach (var service in _services)
+                {
+                    <option value="@service.Id">@service.Name</option>
+                }
+            </select>
+        </label>
+        @if (_list is not null)
+        {
+            <span class="count">@_list.Rows.Count de @_list.Total</span>
+        }
+    </div>
+
+    @if (_message is not null) { <p class="success" role="status"><span>@_message</span></p> }
+
+    @if (_list is null)
+    {
+        <p>Cargando…</p>
+    }
+    else if (_list.Rows.Count == 0)
+    {
+        <p class="hint">No hay modificadores con esta búsqueda.</p>
+    }
+    else
+    {
+        <div class="table-card card">
+            <table class="table">
+                <thead><tr><th>Modificador</th><th>Categoría</th><th>Tipo</th><th class="num">Valor</th><th>Aplica a</th><th class="num">Productos</th><th class="actions-col">Acciones</th></tr></thead>
+                <tbody>
+                    @foreach (var modifier in _list.Rows)
+                    {
+                        <tr>
+                            <td><strong>@modifier.Name</strong></td>
+                            <td><span class="badge" title="Paso @modifier.Step en Nueva venta">@modifier.Step. @modifier.Category</span></td>
+                            <td>@Display.ChargeTypeName(modifier.Type)</td>
+                            <td class="num">@Display.Charge(modifier.Type, modifier.Value)</td>
+                            <td><div class="services">
+                                @foreach (var service in modifier.AppliesTo)
+                                {
+                                    <span class="badge badge-neutral">@service.Name</span>
+                                }
+                            </div></td>
+                            <td class="num">@modifier.Products</td>
+                            <td class="actions-col"><div class="row-actions">
+                                <button type="button" class="icon-only" title="Editar" aria-label="Editar @modifier.Name" @onclick="() => StartEdit(modifier)"><Icon Name="pencil" Size="18" /></button>
+                                <button type="button" class="icon-only danger-hover" title="Desactivar" aria-label="Desactivar @modifier.Name" @onclick="() => StartDeactivate(modifier)"><Icon Name="trash" Size="18" /></button>
+                            </div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@if (_editing)
+{
+    <Modal Title="@(_current is null ? "Nuevo modificador" : "Editar modificador")" OnClose="Close">
+        <form class="form" @onsubmit="SaveAsync">
+            <label class="field">Nombre
+                <input class="input" @bind="_name" @bind:event="oninput" maxlength="@CatalogAdminService.MaxNameLength" placeholder="Ej. Lino" autofocus />
+            </label>
+
+            @if (_newCategory is null)
+            {
+                <div class="category-row">
+                    <label class="field">Categoría
+                        <select class="input" @bind="_categoryId">
+                            <option value="">Elige una categoría</option>
+                            @foreach (var category in _categories)
+                            {
+                                <option value="@category.Id">@category.Step. @category.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <button type="button" class="secondary" @onclick="() => _newCategory = string.Empty"><Icon Name="plus" Size="18" /> Nueva categoría</button>
+                </div>
+            }
+            else
+            {
+                <div class="category-row">
+                    <label class="field">Nueva categoría
+                        <input class="input" @bind="_newCategory" @bind:event="oninput" maxlength="@CatalogAdminService.MaxNameLength" placeholder="Ej. Dificultad" />
+                    </label>
+                    <button type="button" class="secondary" @onclick="() => _newCategory = null">Cancelar</button>
+                    <button type="button" class="primary" disabled="@(string.IsNullOrWhiteSpace(_newCategory) || _busy)" @onclick="CreateCategoryAsync">Crear</button>
+                </div>
+                <p class="hint">Se pregunta al final en Nueva venta, después de @(_categories.LastOrDefault()?.Name ?? "las demás").</p>
+            }
+
+            <div class="two">
+                <label class="field">Tipo
+                    <select class="input" @bind="_type">
+                        <option value="@ChargeType.Percentage">Porcentaje del precio</option>
+                        <option value="@ChargeType.Fixed">Cantidad fija ($)</option>
+                    </select>
+                </label>
+                <label class="field">Valor @(_type == ChargeType.Percentage ? "(%)" : "($)")
+                    <input class="input" type="number" min="0" step="0.01" inputmode="decimal" @bind="_value" @bind:event="oninput" />
+                </label>
+            </div>
+            @if (_type == ChargeType.Percentage)
+            {
+                <p class="hint">Se calcula sobre el precio de lista de la prenda. Hasta 100%.</p>
+            }
+
+            <fieldset class="field services-field">
+                <legend>Aplica a</legend>
+                <div class="chips" role="group" aria-label="Servicios">
+                    @foreach (var service in _services)
+                    {
+                        var on = _serviceIds.Contains(service.Id);
+                        <button type="button" class="chip" role="checkbox" aria-checked="@(on ? "true" : "false")" @onclick="() => ToggleService(service.Id)">
+                            @if (on) { <Icon Name="check" Size="16" /> }
+                            @service.Name
+                        </button>
+                    }
+                </div>
+            </fieldset>
+
+            @if (Added.Count > 0)
+            {
+                <label class="check">
+                    <input type="checkbox" @bind="_offer" />
+                    <span>Ofrecerlo en todos los productos de @Names(Added)@(IsBedSize ? " (solo ropa de cama)" : "")</span>
+                </label>
+                @if (!_offer)
+                {
+                    <p class="hint">Si no, márcalo en cada producto, en Productos.</p>
+                }
+            }
+            @if (Removed.Count > 0)
+            {
+                <p class="notice"><span>Los productos de @Names(Removed) dejarán de ofrecerlo.</span></p>
+            }
+            @if (_current is { } current && (current.Value != _value || current.Type != _type))
+            {
+                <p class="notice"><span>El nuevo valor se cobra desde la siguiente venta, en todos sus servicios. Los tickets anteriores no cambian.</span></p>
+            }
+
+            @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+            <footer class="modal-actions">
+                <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+                <button type="submit" class="primary" disabled="@(!CanSave || _busy)">Guardar</button>
+            </footer>
+        </form>
+    </Modal>
+}
+
+@if (_deactivating is { } target)
+{
+    <Modal Title="Desactivar modificador" OnClose="Close">
+        <p>¿Desactivar <strong>@target.Category: @target.Name</strong>? Ningún producto lo ofrecerá en Nueva venta. Los tickets anteriores no cambian.</p>
+        @if (target.Products > 0)
+        {
+            <p class="notice"><span>Hoy lo ofrecen @target.Products productos.</span></p>
+        }
+        @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+        <footer class="modal-actions">
+            <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+            <button type="button" class="danger" disabled="@_busy" @onclick="DeactivateAsync">Desactivar</button>
+        </footer>
+    </Modal>
+}
+
+@code {
+    private List<ServiceRow> _services = [];
+    private List<ModifierCategoryRow> _categories = [];
+    private ModifierList? _list;
+    private string _search = "";
+    private Guid? _categoryFilter, _serviceFilter;
+
+    private bool _editing;
+    /// <summary>The row being edited; null for a new modifier.</summary>
+    private ModifierRow? _current;
+    private string _name = "";
+    private string? _newCategory;
+    private Guid? _categoryId;
+    private ChargeType _type = ChargeType.Percentage;
+    private decimal? _value;
+    private HashSet<Guid> _serviceIds = [];
+    private bool _offer = true;
+    private ModifierRow? _deactivating;
+    private string? _error, _message;
+    private bool _busy;
+
+    private bool CanSave => !string.IsNullOrWhiteSpace(_name) && _newCategory is null && _categoryId is not null
+        && _value is { } value && ModifierAdminService.ValidValue(_type, value) && _serviceIds.Count > 0;
+
+    /// <summary>Services ticked now that the option didn't apply to before (all of them for a new one).</summary>
+    private List<Guid> Added => _serviceIds.Where(id => _current?.AppliesTo.All(s => s.Id != id) ?? true).ToList();
+    private List<Guid> Removed => _current?.AppliesTo.Select(s => s.Id).Where(id => !_serviceIds.Contains(id)).ToList() ?? [];
+    private bool IsBedSize => CatalogImporter.BedSizes.Contains(_name.Trim());
+    private string Names(IEnumerable<Guid> ids) => string.Join(", ", _services.Where(s => ids.Contains(s.Id)).Select(s => s.Name));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsCatalogEditor) return;
+        _services = await CatalogService.GetServicesAsync();
+        _categories = await ModifierService.GetCategoriesAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() =>
+        _list = await ModifierService.GetModifiersAsync(new ModifierFilter(_search, _categoryFilter, _serviceFilter));
+
+    private void StartNew() =>
+        (_editing, _current, _name, _newCategory, _categoryId, _type, _value, _serviceIds, _offer, _error) =
+        (true, null, "", null, _categoryFilter, ChargeType.Percentage, null, _serviceFilter is { } s ? [s] : [], true, null);
+
+    private void StartEdit(ModifierRow modifier) =>
+        (_editing, _current, _name, _newCategory, _categoryId, _type, _value, _serviceIds, _offer, _error) =
+        (true, modifier, modifier.Name, null, modifier.CategoryId, modifier.Type, modifier.Value, modifier.AppliesTo.Select(s => s.Id).ToHashSet(), false, null);
+
+    private void StartDeactivate(ModifierRow modifier) => (_deactivating, _error) = (modifier, null);
+    private void Close() => (_editing, _current, _deactivating, _error) = (false, null, null, null);
+
+    private void ToggleService(Guid id)
+    {
+        if (!_serviceIds.Remove(id)) _serviceIds.Add(id);
+    }
+
+    private async Task CreateCategoryAsync()
+    {
+        if (Session.CurrentUser is not { } user || string.IsNullOrWhiteSpace(_newCategory) || _busy) return;
+        _busy = true;
+        try
+        {
+            var result = await ModifierService.CreateCategoryAsync(user.Id, _newCategory);
+            if (!result.Succeeded) { _error = CatalogMessages.Error(result.Error!.Value, "categoría"); return; }
+            _categories = await ModifierService.GetCategoriesAsync();
+            (_categoryId, _newCategory, _error) = (result.Id, null, null);
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Session.CurrentUser is not { } user || !CanSave || _busy) return;
+        _busy = true;
+        try
+        {
+            var form = new ModifierForm(_name, _categoryId!.Value, _type, _value!.Value, _serviceIds.ToList(), _offer && Added.Count > 0);
+            var result = _current is { } current
+                ? await ModifierService.UpdateModifierAsync(user.Id, current.Id, form)
+                : await ModifierService.CreateModifierAsync(user.Id, form);
+            if (!result.Succeeded) { _error = CatalogMessages.Error(result.Error!.Value, "modificador"); return; }
+            _message = _current is null ? $"Modificador {_name.Trim()} creado." : $"Modificador {_name.Trim()} guardado.";
+            Close();
+            _categories = await ModifierService.GetCategoriesAsync();
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DeactivateAsync()
+    {
+        if (Session.CurrentUser is not { } user || _deactivating is not { } target || _busy) return;
+        _busy = true;
+        try
+        {
+            var result = await ModifierService.DeactivateModifierAsync(user.Id, target.Id);
+            if (!result.Succeeded) { _error = CatalogMessages.Error(result.Error!.Value, "modificador"); return; }
+            _message = $"Modificador {target.Name} desactivado.";
+            Close();
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+}

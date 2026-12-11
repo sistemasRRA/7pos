@@ -4,7 +4,7 @@
 @inject PosSession Session
 
 @* Admin › Productos: search and filter the products, and create, edit or deactivate them in a pop-up (name,
-   service, group and the list A price). Rules: docs/features/catalog-admin.md. *@
+   service, group, the list A price and the modifiers it offers). Rules: docs/features/catalog-admin.md. *@
 
 <PageTitle>Productos · 7Pos</PageTitle>
 
@@ -97,7 +97,7 @@ else
             </label>
             <div class="two">
                 <label class="field">Servicio
-                    <select class="input" @bind="_serviceId">
+                    <select class="input" @bind="_serviceId" @bind:after="ServiceChangedAsync">
                         <option value="">Elige un servicio</option>
                         @foreach (var service in _services)
                         {
@@ -106,7 +106,7 @@ else
                     </select>
                 </label>
                 <label class="field">Grupo
-                    <select class="input" @bind="_categoryId">
+                    <select class="input" @bind="_categoryId" @bind:after="CategoryChangedAsync">
                         <option value="">Elige un grupo</option>
                         @foreach (var category in _categories)
                         {
@@ -119,10 +119,48 @@ else
                 <input class="input" type="number" min="0" step="0.01" inputmode="decimal" @bind="_price" @bind:event="oninput" />
             </label>
             <p class="hint">Las listas AA, B y C siguen a la Lista A: +$10, −$10 y −$20. Un cambio de precio queda en el historial.</p>
-            @if (_editingId is not null && _originalServiceId != _serviceId)
-            {
-                <p class="notice"><span>Al cambiar de servicio, el producto ofrecerá los modificadores del nuevo servicio.</span></p>
-            }
+            <fieldset class="field modifiers">
+                <legend>Modificadores <span class="legend-count">@_selected.Count elegidos</span></legend>
+                @if (_serviceId is null)
+                {
+                    <p class="hint">Elige un servicio para ver sus modificadores.</p>
+                }
+                else if (_choices is null)
+                {
+                    <p class="hint">Cargando…</p>
+                }
+                else if (_choices.Count == 0)
+                {
+                    <p class="hint">Este servicio no tiene modificadores. Créalos en Modificadores.</p>
+                }
+                else
+                {
+                    @foreach (var group in _choices)
+                    {
+                        var all = group.Options.All(o => _selected.Contains(o.Id));
+                        <div class="modifier-group">
+                            <div class="modifier-group-head">
+                                <span>@group.Name</span>
+                                <button type="button" class="link" @onclick="() => ToggleGroup(group, !all)">@(all ? "Ninguno" : "Todos")</button>
+                            </div>
+                            <div class="chips" role="group" aria-label="@group.Name">
+                                @foreach (var option in group.Options)
+                                {
+                                    var on = _selected.Contains(option.Id);
+                                    <button type="button" class="chip" role="checkbox" aria-checked="@(on ? "true" : "false")" @onclick="() => Toggle(option.Id)">
+                                        @if (on) { <Icon Name="check" Size="16" /> }
+                                        @option.Name <span class="charge">@Display.Charge(option.Type, option.Value)</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+                }
+                @if (_editingId is not null && _originalServiceId != _serviceId)
+                {
+                    <p class="notice"><span>Cambió el servicio: se marcaron los modificadores del nuevo servicio.</span></p>
+                }
+            </fieldset>
             @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
             <footer class="modal-actions">
                 <button type="button" class="secondary" @onclick="Close">Cancelar</button>
@@ -159,11 +197,14 @@ else
     private string _name = "";
     private Guid? _serviceId, _categoryId;
     private decimal? _price;
+    /// <summary>The options of the chosen service, by category; null while loading.</summary>
+    private List<ModifierChoiceGroup>? _choices;
+    private HashSet<Guid> _selected = [];
     private ProductRow? _deactivating;
     private string? _error, _message;
     private bool _busy;
 
-    private bool CanSave => !string.IsNullOrWhiteSpace(_name) && _serviceId is not null && _categoryId is not null && _price is > 0;
+    private bool CanSave => !string.IsNullOrWhiteSpace(_name) && _serviceId is not null && _categoryId is not null && _price is > 0 && _choices is not null;
 
     protected override async Task OnInitializedAsync()
     {
@@ -177,13 +218,53 @@ else
     private async Task LoadAsync() =>
         _list = await CatalogService.GetProductsAsync(new ProductFilter(_search, _serviceFilter, _categoryFilter));
 
-    private void StartNew() =>
+    private async Task StartNew()
+    {
         (_editing, _editingId, _originalServiceId, _name, _serviceId, _categoryId, _price, _error) =
-        (true, null, null, "", _serviceFilter, _categoryFilter, null, null);
+            (true, null, null, "", _serviceFilter, _categoryFilter, null, null);
+        await LoadChoicesAsync(useDefaults: true);
+    }
 
-    private void StartEdit(ProductRow product) =>
+    private async Task StartEdit(ProductRow product)
+    {
         (_editing, _editingId, _originalServiceId, _name, _serviceId, _categoryId, _price, _error) =
-        (true, product.Id, product.ServiceLineId, product.Name, product.ServiceLineId, product.CategoryId, product.Price, null);
+            (true, product.Id, product.ServiceLineId, product.Name, product.ServiceLineId, product.CategoryId, product.Price, null);
+        await LoadChoicesAsync(useDefaults: false);
+        _selected = (await CatalogService.GetOfferedModifierIdsAsync(product.Id)).ToHashSet();
+    }
+
+    /// <summary>A new service has other modifiers: tick its defaults. Back to the product's own service: tick what it offers.</summary>
+    private async Task ServiceChangedAsync()
+    {
+        await LoadChoicesAsync(useDefaults: true);
+        if (_editingId is { } id && _serviceId == _originalServiceId)
+            _selected = (await CatalogService.GetOfferedModifierIdsAsync(id)).ToHashSet();
+    }
+
+    /// <summary>For a new product the group decides the defaults (bed sizes only for bed items); an edit keeps its ticks.</summary>
+    private Task CategoryChangedAsync() => _editingId is null ? LoadChoicesAsync(useDefaults: true) : Task.CompletedTask;
+
+    private async Task LoadChoicesAsync(bool useDefaults)
+    {
+        if (_serviceId is not { } service) { (_choices, _selected) = (null, []); return; }
+        _choices = null;
+        var choices = await CatalogService.GetModifierChoicesAsync(service, _categoryId ?? Guid.Empty);
+        if (useDefaults) _selected = choices.SelectMany(g => g.Options).Where(o => o.Default).Select(o => o.Id).ToHashSet();
+        _choices = choices;
+    }
+
+    private void Toggle(Guid id)
+    {
+        if (!_selected.Remove(id)) _selected.Add(id);
+    }
+
+    private void ToggleGroup(ModifierChoiceGroup group, bool on)
+    {
+        foreach (var option in group.Options)
+        {
+            if (on) _selected.Add(option.Id); else _selected.Remove(option.Id);
+        }
+    }
 
     private void StartDeactivate(ProductRow product) => (_deactivating, _error) = (product, null);
     private void Close() => (_editing, _deactivating, _error) = (false, null, null);
@@ -194,7 +275,7 @@ else
         _busy = true;
         try
         {
-            var form = new ProductForm(_name, _serviceId!.Value, _categoryId!.Value, _price!.Value);
+            var form = new ProductForm(_name, _serviceId!.Value, _categoryId!.Value, _price!.Value, _selected.ToList());
             var result = _editingId is { } id
                 ? await CatalogService.UpdateProductAsync(user.Id, id, form)
                 : await CatalogService.CreateProductAsync(user.Id, form);
