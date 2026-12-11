@@ -152,9 +152,16 @@ erDiagram
     }
     modifier_groups {
         uuid id PK
-        uuid service_line_id FK
         text name
         int4 sort_order
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
+    }
+    modifier_service_lines {
+        uuid id PK
+        uuid modifier_id FK
+        uuid service_line_id FK
         timestamptz last_modified_utc
         text sync_status
         bool is_active
@@ -302,13 +309,14 @@ erDiagram
     guests ||--o{ tickets : "guest_id"
     modifier_groups ||--o{ modifiers : "modifier_group_id"
     modifiers ||--o{ garment_modifiers : "modifier_id"
+    modifiers ||--o{ modifier_service_lines : "modifier_id"
     modifiers ||--o{ product_modifiers : "modifier_id"
     price_lists |o--o{ branches : "price_list_id"
     price_lists ||--o{ price_list_items : "price_list_id"
     products ||--o{ garments : "product_id"
     products ||--o{ price_list_items : "product_id"
     products ||--o{ product_modifiers : "product_id"
-    service_lines ||--o{ modifier_groups : "service_line_id"
+    service_lines ||--o{ modifier_service_lines : "service_line_id"
     service_lines ||--o{ products : "service_line_id"
     shifts ||--o{ cash_withdrawals : "shift_id"
     shifts ||--o{ deposits : "shift_id"

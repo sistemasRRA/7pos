@@ -86,9 +86,9 @@ SevenPos.Core/
 ├── Common/        SyncEntity (base class with the sync fields), BusinessTime (Mexico City time)
 ├── Organization/  Branch, User, Attendance, AuditLog, PinHasher, LoginService,
 │                  BranchService, UserService, AdminGuard
-├── Catalog/       ServiceLine, Category, Product, ModifierGroup, Modifier, ProductModifier,
-│                  PriceList, PriceListItem, PriceCalculator, TaxCalculator,
-│                  PriceListService, CatalogImporter
+├── Catalog/       ServiceLine, Category, Product, ModifierGroup, Modifier, ModifierServiceLine,
+│                  ProductModifier, PriceList, PriceListItem, PriceCalculator, TaxCalculator,
+│                  PriceListService, CatalogImporter, CatalogAdminService, ModifierAdminService, CatalogEditors
 ├── Guests/        Guest, GuestAddress, PhoneNumber, GuestService
 ├── Tickets/       Ticket, Garment, GarmentModifier, TicketService, GarmentInventoryService
 ├── Cash/          Shift, Payment, CashWithdrawal, Deposit, BillCount, CardCount, ShiftService, ShiftReportService, PaymentService, ReceivablesService
@@ -109,7 +109,7 @@ A new business area gets its own folder plus a line in `GlobalUsings.cs`.
 SevenPos.UI/
 ├── Tickets/   TicketOverview (page /tickets), TicketSearchForm, Deliveries (page /deliveries), DeliveryDialog, Inventory (page /inventory), TicketDialog, StatusBadge, TicketWizard (page /tickets/new), TicketDetails, GarmentCapture, ProductPicker, TicketPanel, LineList, Totals, TicketLine, CategoryIcons
 ├── Guests/    GuestSearch (page /guests), GuestPicker, GuestForm, GuestCard
-├── Catalog/   BranchCatalog (pages / and /admin/catalog), Prices (pages /admin/prices and /prices), ServiceAdmin (page /admin/services), ProductAdmin (page /admin/products), CatalogMessages
+├── Catalog/   BranchCatalog (pages / and /admin/catalog), Prices (pages /admin/prices and /prices), ServiceAdmin (page /admin/services), ProductAdmin (page /admin/products), ModifierAdmin (page /admin/modifiers), CatalogMessages
 ├── Cash/      CashDrawer (pages /cash and /cash/cards: CashTab, CardTab, DepositDialog, CloseShiftDialog, BillCounter, CardCounter), CashClosures (page /cash/closures), CorteReport, CashTabs, PaymentTabs, CollectPayment (page /pay), Receivables (page /receivables), PaymentForm, PaymentList, Withdrawals
 ├── Login/     PinLogin (page /login), PinPad, TerminalBranchStore
 ├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), PinFields

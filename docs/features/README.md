@@ -20,7 +20,7 @@ One file per business area, written **when the feature is built** (not before). 
 | [Cierres de caja](shift-closures.md) (closures log, Corte Z report to view, print and save) | Built |
 | [Entregas](deliveries.md) (tickets to hand over, confirmation dialog) | Built, with Confirmar entrega |
 | [Invoice requests](invoicing.md) (factura at the end of the ticket, or later) | Built: records the request; accounting issues the CFDI |
-| [Catalog admin](catalog-admin.md) (Servicios and Productos, for Admin and Mercadotecnia) | Built (Modificadores and Texturas next) |
+| [Catalog admin](catalog-admin.md) (Servicios, Productos and Modificadores, for Admin and Mercadotecnia) | Built (Texturas next) |
 | [Side menu](navigation.md) (top bar, icon menu, drawer on small screens; Prendas and Admin groups) | Built (Tickets, Operación, Config. Caja not yet) |
 | Garment lifecycle | On hold: waiting for the client ([questions](../specs/2026-11-27-garment-lifecycle-questions.md)) |
 

@@ -33,11 +33,11 @@ Phase 1 as specified is large for one developer, so it is split:
 15. ✅ Cierres de caja: the log of closed shifts, with the Corte Z report to view, print or save as a file ([feature doc](features/shift-closures.md)). 
 16. ✅ Caja with Efectivo and Tarjetas tabs: count by bill and by card, deposits (cash and card batch), Recibido and change on cash payments, and a close with the cash and card cuadre ([feature doc](features/shifts.md)). The count is no longer blind ([ADR 0015](decisions/0015-caja-shows-expected-amounts.md)).
 17. ✅ Price lists follow list A: AA +$10, B −$10, C −$20 for every product; only list A is edited ([ADR 0016](decisions/0016-price-lists-follow-list-a.md), [feature doc](features/price-lists.md)).
-18. ✅ Side menu from the reference design: Ventas, Navegación and Config. Caja. Pagos groups Cobrar and Por cobrar; Admin groups Servicios, Productos, Precios, Usuarios and Sucursales (step 22); Prendas groups Control prendas, Entregas and Inventario prendas (step 8) ([feature doc](features/navigation.md)). The sections still missing are below.
+18. ✅ Side menu from the reference design: Ventas, Navegación and Config. Caja. Pagos groups Cobrar and Por cobrar; Admin groups Servicios, Productos, Modificadores, Precios, Usuarios and Sucursales (step 22); Prendas groups Control prendas, Entregas and Inventario prendas (step 8) ([feature doc](features/navigation.md)). The sections still missing are below.
 19. ✅ Design, part 1: 7Clean colors and fonts as design tokens, a top bar and an icon side menu following the Vendorin POS kit ([design](design.md)).
 20. ✅ Design, part 2: shared component styles (buttons, fields, chips, cards), a side panel, and Nueva venta as a point-of-sale screen: catalog cards with category icons, options in a side panel, the ticket always on the right ([design](design.md#nueva-venta-ticketsnew)).
 21. ✅ Design, part 3: Pagos (Cobrar and Por cobrar), with shared tables, badges, tabs, stat cards, ticket details and the payment list ([design](design.md#pagos-pay-receivables)). Next: Consulta de tickets and Entregas, then Caja, Inventario prendas, Login and Admin.
-22. ✅ Catalog admin, part 1: an **Admin** group in the side menu, **Servicios** and **Productos** (search, filters, and a pop-up to create and edit), for Admin and Mercadotecnia ([feature doc](features/catalog-admin.md), [ADR 0017](decisions/0017-admin-and-marketing-edit-the-catalog.md)). Next: shared **Modificadores**, then **Texturas** ([spec](specs/2026-12-11-catalog-admin.md)).
+22. ✅ Catalog admin: an **Admin** group in the side menu, **Servicios**, **Productos** (search, filters, a pop-up to create and edit, with the modifiers each product offers) and shared **Modificadores** with the services they apply to, for Admin and Mercadotecnia ([feature doc](features/catalog-admin.md), [ADR 0017](decisions/0017-admin-and-marketing-edit-the-catalog.md), [ADR 0018](decisions/0018-shared-modifiers.md)). Next: **Texturas** ([spec](specs/2026-12-11-catalog-admin.md)).
 
 ## Menu sections (2026-12-10)
 
@@ -53,7 +53,7 @@ The reference menu is the plan for what is left of Phase 1. One row per item; an
 | Inventario prendas | ✅ Built (steps 14, 8) | Generar reporte, branch selector |
 | Pagos | ✅ Built (steps 7, 10) | Payment links; cancellation with double approval ⏸ |
 | Caja | ✅ Built (steps 6, 15, 16) | Corte X, the deposit formula, Generar último archivo |
-| Admin | ✅ Built (steps 3, 9, 17, 22) | Modificadores and Texturas (next branches); creating price lists |
+| Admin | ✅ Built (steps 3, 9, 17, 22) | Texturas (next branch); creating price lists |
 | Operación | ❓ Not built | What it is (question C) |
 | Config. Caja | ❓ Not built | What is configured (question D) |
 
@@ -93,7 +93,7 @@ Answers received are recorded in [specs](specs/README.md) with the client's orig
 - **Price lists:** Marketing's 2026 lists A, AA, B and C, with extras in groups. New follow-ups are in the answers file.
 
 ### Answered (2026-11-26, third round) → [answers](specs/2026-11-26-modifier-groups-and-full-list-a.md)
-- **Modifier groups:** asked in step order (1–8), at most one option per group, only the groups assigned to each product.
+- **Modifier groups:** shared by every service (ADR 0018), asked in step order (1–8), at most one option per group, only the groups assigned to each product.
 
 ### Answered (2026-11-28) → [answers](specs/2026-11-28-advance-and-receivables.md)
 - **Advance:** recommended, not required; no minimum.

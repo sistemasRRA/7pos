@@ -67,7 +67,7 @@ sudo -u postgres psql -c "DROP DATABASE sevenpos;" -c "CREATE DATABASE sevenpos 
 1. Read [architecture](architecture.md) (10 minutes).
 2. Read [data rules](data-rules.md) before touching entities.
 3. Skim the [decisions](decisions/README.md) and the [glossary](glossary.md).
-4. Log in as Admin / 1234 and try three wrong PINs to see the lockout. Log in as Mercadotecnia / 5678: the menu's **Admin** group has Servicios, Productos and Precios. Edit a product's price in **Productos**; **Precios** shows it with its history. In **Admin › Precios › Sucursales**, move the branch to Lista AA and see every price go up $10. Finally, log in as Admin again and open **Nueva venta**: search a guest by the last 4 digits of their phone (or register one), pick EDREDON in Tintorería, answer the questions (Tamaño: Matrimonial, …) and create the ticket.
+4. Log in as Admin / 1234 and try three wrong PINs to see the lockout. Log in as Mercadotecnia / 5678: the menu's **Admin** group has Servicios, Productos, Modificadores and Precios. Edit a product's price and its modifiers in **Productos**; **Precios** shows it with its history. In **Admin › Precios › Sucursales**, move the branch to Lista AA and see every price go up $10. Finally, log in as Admin again and open **Nueva venta**: search a guest by the last 4 digits of their phone (or register one), pick EDREDON in Tintorería, answer the questions (Tamaño: Matrimonial, …) and create the ticket.
 5. Open `src/SevenPos.UI/Catalog/BranchCatalog.razor` and `src/SevenPos.Core/Catalog/PriceCalculator.cs` to see a full slice from screen to rule.
 
 ## Later: the Windows desktop app

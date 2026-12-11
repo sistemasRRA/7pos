@@ -15,7 +15,8 @@ The client documents are in Spanish; the code is in English. Use this table to t
 | Modificador | `Modifier` | One option of a group (Tamaño → Mediano). `ChargeType`: `Fixed` ($) or `Percentage` (% of the list price, ADR 0012). |
 | Producto_Modificador_Rel | `ProductModifier` | Which modifier options a product offers. |
 | Proceso / línea de servicio | `ServiceLine` | Tintorería, Planchado, Sastrería, 7shoes, 7PLUS, Lavandería. Each product belongs to one. |
-| Grupo (Tamaño, Textil, Almidón…) | `ModifierGroup` | A question of the wizard. `SortOrder` = the step number (1–8) on the lists. One option per group. |
+| Grupo / Categoría (Tamaño, Textil, Almidón…) | `ModifierGroup` | A question of the wizard, shared by every service (ADR 0018). `SortOrder` = the step number (1–8) on the lists. One option per group. Admin › Modificadores calls it Categoría. |
+| Aplica a | `ModifierServiceLine` | A service a modifier option applies to. Only that service's products may offer it. |
 | Tickets_Cabecera | `Ticket` | An order. Folio_Interno → `Folio`; Order_ID_Publico → `PublicOrderId`; Saldo_Pendiente → `BalanceDue`. |
 | Ticket_Items_Pulverizado | `Garment` | One row per physical garment. Item_Pulverizado_ID → `Code` (`BRANCH-YYYYMMDD-FOLIO-SEQ`); Precio_Lista → `ListPrice`; Precio_Cobrado → `PriceCharged`; Ubicacion_Fisica → `Location`. |
 | Ticket_Items_Modificadores | `GarmentModifier` | Extras sold on that exact garment. Cargo_Aplicado → `ChargeApplied`. |
