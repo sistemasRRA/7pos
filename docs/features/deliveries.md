@@ -29,7 +29,7 @@ Source: the developer's reference screens (2026-12-04, and 2026-12-11 for the co
 11. Refused when the ticket is not the user's branch, is cancelled or already delivered, still owes money, has a garment that is not Armado, or the receiver's name is empty (at most 200 characters).
 12. The ticket becomes **Entregado** with who received it, who handed it over and when. Every garment becomes **Entregado**, with a history row each (Armado → Entregado). Entregado is the final status for now.
 13. The ticket is locked (`SELECT … FOR UPDATE`) while it is delivered: two people confirming at once deliver it once; a payment or a garment change waits for it.
-14. A delivered ticket leaves the list right away. An empty list says that tickets show up once all their garments are Armado, with a link to Control prendas.
+14. A delivered ticket leaves the list right away; its garments show in [Inventario prendas › Entregadas](garment-inventory.md). An empty list says that tickets show up once all their garments are Armado, with a link to Control prendas.
 
 ## Code
 - Rules: [`TicketService.ListForDeliveryAsync`](../../src/SevenPos.Core/Tickets/TicketService.cs), [`DeliveryService`](../../src/SevenPos.Core/Tickets/DeliveryService.cs)

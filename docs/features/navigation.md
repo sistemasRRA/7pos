@@ -4,9 +4,9 @@
 Every screen of a logged-in user has a **top bar** (7Clean logo, the section's name, the user menu with **Cerrar sesión**) and a **side menu** with icons and the sections **Ventas** and **Navegación** ([design](../design.md)). Items without a page yet are hidden until they are built; the plan for them is in the [roadmap](../roadmap.md#menu-sections-2026-12-10).
 
 ## Rules
-1. **Ventas** (hidden for Mercadotecnia): Nueva venta, Consulta de tickets, Entregas, Inventario prendas, Pagos, Caja.
+1. **Ventas** (hidden for Mercadotecnia): Nueva venta, Consulta de tickets, Entregas, Control prendas, Inventario prendas, Pagos, Caja.
 2. **Navegación:** Admin, for every role. Admin opens on the first tab the role can see.
-3. **Pagos** has two tabs: Cobrar (`/pay`) and Por cobrar (`/receivables`).
+3. **Pagos** has two tabs: Cobrar (`/pay`) and Por cobrar (`/receivables`). **Inventario prendas** has two: En sucursal (`/inventory`) and Entregadas (`/inventory/delivered`).
 4. **Admin** has one tab per page, by role:
    - everyone: Catálogo (`/admin/catalog`, also `/`)
    - Mercadotecnia: Precios (`/admin/prices`, also `/prices`)

@@ -29,7 +29,7 @@ Phase 1 as specified is large for one developer, so it is split:
 11. ✅ Invoice requests: a paid ticket has "Solicitar factura" (after the sale, or later in Cobrar); accounting issues the CFDI ([feature doc](features/invoicing.md)). Sending by email comes later.
 12. ✅ Consulta de tickets: search the branch's tickets with totals, and a dialog with garments, payments and the factura ([feature doc](features/tickets.md)). Delivery is in Entregas (step 8); printing comes later; "Público general" is ⏸ on hold.
 13. ✅ Entregas: the tickets ready to hand over (every garment Armado), with cards and a confirmation dialog ([feature doc](features/deliveries.md)). Confirming came with step 8.
-14. ✅ Inventario de prendas: the garments in the branch by stage, by service and product, and by label ([feature doc](features/garment-inventory.md)). Garments move between stages with Control prendas (step 8).
+14. ✅ Inventario de prendas: the garments in the branch by stage, by service and product, and by label ([feature doc](features/garment-inventory.md)). Garments move between stages with Control prendas (step 8); delivered garments are in its **Entregadas** tab.
 15. ✅ Cierres de caja: the log of closed shifts, with the Corte Z report to view, print or save as a file ([feature doc](features/shift-closures.md)). 
 16. ✅ Caja with Efectivo and Tarjetas tabs: count by bill and by card, deposits (cash and card batch), Recibido and change on cash payments, and a close with the cash and card cuadre ([feature doc](features/shifts.md)). The count is no longer blind ([ADR 0015](decisions/0015-caja-shows-expected-amounts.md)).
 17. ✅ Price lists follow list A: AA +$10, B −$10, C −$20 for every product; only list A is edited ([ADR 0016](decisions/0016-price-lists-follow-list-a.md), [feature doc](features/price-lists.md)).
@@ -47,9 +47,9 @@ The reference menu is the plan for what is left of Phase 1. One row per item; an
 | Nueva venta | ✅ Built (step 5) | Discounts come with 1b |
 | Tickets | ❓ Not built | What it shows, next to Consulta de tickets (question A) |
 | Consulta de tickets | ✅ Built (step 12) | Printing the ticket; "Público general" ⏸ |
-| Entregas | ✅ Built (steps 13, 8) | Signature, delivery receipt; search by date in a delivery summary ([notes](specs/2026-12-11-control-prendas.md), question 9) |
+| Entregas | ✅ Built (steps 13, 8) | Signature, delivery receipt; the delivery summary's data beyond Inventario › Entregadas ([notes](specs/2026-12-11-control-prendas.md), question 9) |
 | Control prendas | ✅ Built (step 8) | Who may step back ⏸, when a garment enters ⏸ ([questions](specs/2026-12-11-control-prendas.md)) |
-| Inventario prendas | ✅ Built (step 14) | Generar reporte, branch selector |
+| Inventario prendas | ✅ Built (steps 14, 8) | Generar reporte, branch selector |
 | Pagos | ✅ Built (steps 7, 10) | Payment links; cancellation with double approval ⏸ |
 | Caja | ✅ Built (steps 6, 15, 16) | Corte X, the deposit formula, Generar último archivo |
 | Admin | ✅ Built (steps 3, 9, 17) | Creating products and price lists from the app |
