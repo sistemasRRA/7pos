@@ -1,0 +1,142 @@
+@page "/inventory/delivered"
+@layout PosLayout
+@inject GarmentInventoryService InventoryService
+@inject PosSession Session
+@inject TimeProvider Clock
+
+@* Inventario de prendas, tab "Entregadas": the garments handed over with Confirmar entrega, by delivery date.
+   The filters apply as soon as they change. Rules: docs/features/garment-inventory.md. *@
+
+<PageTitle>Prendas entregadas · 7Pos</PageTitle>
+
+<h1>Inventario de prendas</h1>
+<InventoryTabs />
+
+@if (Session.CurrentUser?.Role == UserRole.Marketing)
+{
+    <p class="notice">Mercadotecnia no ve el inventario. Entra con un usuario de sucursal.</p>
+}
+else
+{
+    @if (_delivered is not null)
+    {
+        <div class="cards">
+            <div><span>Prendas entregadas</span><strong class="green">@_delivered.Count</strong></div>
+            <div><span>Tickets entregados</span><strong class="blue">@_delivered.Tickets</strong></div>
+        </div>
+    }
+
+    <section class="panel filters">
+        <header>
+            <h2>Fecha de entrega</h2>
+            <span>@RangeText</span>
+        </header>
+        <div class="fields">
+            <label>Desde <input type="date" @bind="_from" @bind:after="LoadAsync" /></label>
+            <label>Hasta <input type="date" @bind="_to" @bind:after="LoadAsync" /></label>
+            <label>Servicio
+                <select @bind="_serviceLineId" @bind:after="LoadAsync">
+                    <option value="">Todos los servicios</option>
+                    @foreach (var line in _serviceLines)
+                    {
+                        <option value="@line.Id">@line.Name</option>
+                    }
+                </select>
+            </label>
+        </div>
+        <div class="actions">
+            <button type="button" class="secondary" @onclick="ClearAsync">Limpiar filtros</button>
+        </div>
+    </section>
+
+    @if (_delivered is null)
+    {
+        <p>Cargando…</p>
+    }
+    else
+    {
+        <section class="panel">
+            <header>
+                <h2>Prendas entregadas</h2>
+                <span>@_delivered.Count prendas</span>
+            </header>
+            @if (_delivered.Garments.Count == 0)
+            {
+                <p class="hint">No hay prendas entregadas con estos filtros.</p>
+            }
+            else
+            {
+                <table class="list">
+                    <thead>
+                        <tr><th>Marcador</th><th>Ticket</th><th>Cliente</th><th>Servicio</th><th>Prenda</th><th>Entregada</th><th>Recibió</th><th>Entregó</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var garment in _delivered.Garments)
+                        {
+                            <tr class="clickable" title="Ver ticket" @onclick="() => _open = garment.TicketId">
+                                <td class="code">@garment.Code</td>
+                                <td>@garment.Folio.ToString("D6")</td>
+                                <td>@garment.GuestName</td>
+                                <td>@garment.Service</td>
+                                <td>@garment.Product</td>
+                                <td>@Display.DateTime(garment.DeliveredAtUtc)</td>
+                                <td>@garment.ReceivedBy</td>
+                                <td>@garment.DeliveredBy</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (_delivered.Truncated)
+                {
+                    <p class="hint">Se muestran las @GarmentInventoryService.MaxGarments entregas más recientes. Acorta las fechas para ver el resto.</p>
+                }
+            }
+        </section>
+    }
+
+    @if (_open is { } ticketId)
+    {
+        <TicketDialog TicketId="ticketId" OnClose="() => _open = null" />
+    }
+}
+
+@code {
+    private DateOnly? _from, _to;
+    private Guid? _serviceLineId;
+    private List<ServiceLine> _serviceLines = [];
+    private DeliveredGarments? _delivered;
+    private Guid? _open;
+
+    private string RangeText => (_from, _to) switch
+    {
+        ({ } from, { } to) => $"Del {Display.Date(from)} al {Display.Date(to)}",
+        ({ } from, null) => $"Desde {Display.Date(from)}",
+        (null, { } to) => $"Hasta {Display.Date(to)}",
+        _ => "Todas las fechas",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _serviceLines = await InventoryService.ServiceLinesAsync();
+        await ClearAsync();
+    }
+
+    /// <summary>Back to the default: delivered from the 1st of the month to today, every service.</summary>
+    private async Task ClearAsync()
+    {
+        var today = Display.LocalToday(Clock);
+        _from = new DateOnly(today.Year, today.Month, 1);
+        _to = today;
+        _serviceLineId = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
+        _delivered = await InventoryService.GetDeliveredAsync(user.Id, new DeliveredFilter(
+            FromUtc: _from is { } from ? Display.StartOfLocalDayUtc(from) : null,
+            ToUtc: _to is { } to ? Display.StartOfLocalDayUtc(to.AddDays(1)) : null,
+            ServiceLineId: _serviceLineId));
+    }
+}
