@@ -24,6 +24,7 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<Garment> Garments => Set<Garment>();
     public DbSet<GarmentModifier> GarmentModifiers => Set<GarmentModifier>();
+    public DbSet<GarmentStatusChange> GarmentStatusChanges => Set<GarmentStatusChange>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<InvoiceRequest> InvoiceRequests => Set<InvoiceRequest>();
 
@@ -50,6 +51,7 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         b.Entity<Modifier>().HasIndex(x => new { x.ModifierGroupId, x.Name }).IsUnique();
         b.Entity<Product>().HasIndex(x => new { x.ServiceLineId, x.Name }).IsUnique();
         b.Entity<Payment>().HasIndex(x => x.ShiftId);
+        b.Entity<GarmentStatusChange>().HasIndex(x => new { x.GarmentId, x.ChangedAtUtc });
         b.Entity<Payment>().ToTable(t =>
         {
             t.HasCheckConstraint("ck_payments_amount_positive", "amount > 0");
@@ -122,6 +124,10 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         b.Entity<Ticket>().HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId);
         b.Entity<Ticket>().HasOne<User>().WithMany().HasForeignKey(x => x.CashierId);
         b.Entity<Ticket>().HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId);
+
+        b.Entity<GarmentStatusChange>().HasOne<Garment>().WithMany().HasForeignKey(x => x.GarmentId);
+        b.Entity<GarmentStatusChange>().HasOne<Ticket>().WithMany().HasForeignKey(x => x.TicketId);
+        b.Entity<GarmentStatusChange>().HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
 
         b.Entity<PriceListItem>().HasOne<User>().WithMany().HasForeignKey(x => x.SetByUserId);
 

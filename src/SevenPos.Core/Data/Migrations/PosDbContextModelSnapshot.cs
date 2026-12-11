@@ -1221,6 +1221,71 @@ namespace SevenPos.Core.Data.Migrations
                     b.ToTable("garment_modifiers", (string)null);
                 });
 
+            modelBuilder.Entity("SevenPos.Core.Tickets.GarmentStatusChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at_utc");
+
+                    b.Property<string>("FromStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("from_status");
+
+                    b.Property<Guid>("GarmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("garment_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsStepBack")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_step_back");
+
+                    b.Property<DateTime>("LastModifiedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified_utc");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sync_status");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ticket_id");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("to_status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_garment_status_changes");
+
+                    b.HasIndex("TicketId")
+                        .HasDatabaseName("ix_garment_status_changes_ticket_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_garment_status_changes_user_id");
+
+                    b.HasIndex("GarmentId", "ChangedAtUtc")
+                        .HasDatabaseName("ix_garment_status_changes_garment_id_changed_at_utc");
+
+                    b.ToTable("garment_status_changes", (string)null);
+                });
+
             modelBuilder.Entity("SevenPos.Core.Tickets.Ticket", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1787,6 +1852,30 @@ namespace SevenPos.Core.Data.Migrations
                         .HasConstraintName("fk_garment_modifiers_modifiers_modifier_id");
 
                     b.Navigation("Modifier");
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Tickets.GarmentStatusChange", b =>
+                {
+                    b.HasOne("SevenPos.Core.Tickets.Garment", null)
+                        .WithMany()
+                        .HasForeignKey("GarmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_garment_status_changes_garments_garment_id");
+
+                    b.HasOne("SevenPos.Core.Tickets.Ticket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_garment_status_changes_tickets_ticket_id");
+
+                    b.HasOne("SevenPos.Core.Organization.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_garment_status_changes_users_user_id");
                 });
 
             modelBuilder.Entity("SevenPos.Core.Tickets.Ticket", b =>
