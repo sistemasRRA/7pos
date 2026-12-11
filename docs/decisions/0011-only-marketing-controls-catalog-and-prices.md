@@ -1,6 +1,6 @@
 # 0011 · Only Marketing controls the catalog and prices
 
-- **Status:** Accepted
+- **Status:** Superseded by [0017](0017-admin-and-marketing-edit-the-catalog.md) (Admin edits the catalog too)
 - **Date:** 2026-11-26
 
 ## Context
