@@ -66,20 +66,43 @@ public class CatalogImporterTests : IDisposable
     }
 
     [Fact]
-    public async Task Import_CreatesGroupsWithTheirStepNumber_AndTheirOptions()
+    public async Task Import_CreatesSharedGroupsWithTheFirstLinesStepNumber_AndTheirOptions()
     {
         await ImportAsync();
 
         await using var db = _database.CreateDbContext();
-        var groups = await db.ModifierGroups
-            .Where(g => db.ServiceLines.Any(l => l.Id == g.ServiceLineId && l.Name == "Tintorería"))
-            .Include(g => g.Modifiers)
-            .OrderBy(g => g.SortOrder)
-            .ToListAsync();
+        var groups = await db.ModifierGroups.Include(g => g.Modifiers).OrderBy(g => g.SortOrder).ToListAsync();
+        // ADR 0018: one Tamaño and one Urgente for both lines; Planchado's step 4 doesn't move Urgente.
         Assert.Equal([("Tamaño", 1), ("Almidón", 6), ("Urgente", 8)], groups.Select(g => (g.Name, g.SortOrder)));
         Assert.Equal(["Mediano", "Matrimonial", "Queen / King"], groups[0].Modifiers.OrderBy(m => m.SortOrder).Select(m => m.Name));
         var queen = groups[0].Modifiers.Single(m => m.Name == "Queen / King");
         Assert.Equal((ChargeType.Percentage, 20m), (queen.ChargeType, queen.ChargeValue));
+    }
+
+    [Fact]
+    public async Task Import_AddsEachLineToTheServicesAnOptionAppliesTo()
+    {
+        await ImportAsync();
+
+        Assert.Equal(["Planchado", "Tintorería"], await AppliesToAsync("Mediano"));
+        Assert.Equal(["Tintorería"], await AppliesToAsync("Ligero"));
+    }
+
+    [Fact]
+    public async Task Import_AnOptionWithAnotherValueInAnotherLine_KeepsTheSharedValue_AndReportsIt()
+    {
+        const string modifiers = """
+            service,step,group,option,charge_type,value,notes
+            Tintorería,1,Tamaño,Mediano,percent,15,
+            Planchado,1,Tamaño,Mediano,percent,10,
+            """;
+
+        var result = await _importer.ImportAsync(_marketing.Id, new StringReader(Products), new StringReader(modifiers), ["Tintorería", "Planchado"]);
+
+        Assert.Contains("Planchado · Tamaño: Mediano: 10 differs from the shared 15, which is kept", result.Skipped);
+        await using var db = _database.CreateDbContext();
+        Assert.Equal(15m, (await db.Modifiers.SingleAsync()).ChargeValue);
+        Assert.Equal(["Planchado", "Tintorería"], await AppliesToAsync("Mediano"));
     }
 
     [Fact]
@@ -202,8 +225,16 @@ public class CatalogImporterTests : IDisposable
         var result = await _importer.Import2026Async(_marketing.Id);
 
         Assert.True(result.Succeeded);
-        Assert.Equal((136, 16, 41, 136), (result.Products, result.Groups, result.Options, result.Prices));
+        // Shared (ADR 0018): 8 categories and 21 options for the three lines.
+        Assert.Equal((136, 8, 21, 136), (result.Products, result.Groups, result.Options, result.Prices));
         Assert.Equal(3, result.Skipped.Count);
+    }
+
+    private async Task<List<string>> AppliesToAsync(string option)
+    {
+        await using var db = _database.CreateDbContext();
+        return await db.ModifierServiceLines.Where(s => s.Modifier!.Name == option)
+            .Select(s => s.ServiceLine!.Name).OrderBy(n => n).ToListAsync();
     }
 
     private async Task<List<string>> OptionsOfAsync(string line, string product)

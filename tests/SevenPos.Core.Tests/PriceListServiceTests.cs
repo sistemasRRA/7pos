@@ -29,7 +29,7 @@ public class PriceListServiceTests : IDisposable
         _northBranch = new Branch { Name = "Norte 1", Code = "N1", PriceListId = _listA.Id };
         _southBranch = new Branch { Name = "Sur 1", Code = "S1", PriceListId = _listB.Id };
         _branchWithoutList = new Branch { Name = "Nueva", Code = "NVA" };
-        _extras = new ModifierGroup { ServiceLineId = _line.Id, Name = "Extras", SortOrder = 1 };
+        _extras = new ModifierGroup { Name = "Extras", SortOrder = 1 };
         _shirt = new Product { ServiceLineId = _line.Id, Name = "Camisa", BasePrice = 50, CategoryId = _shirts.Id };
         _jeans = new Product { ServiceLineId = _line.Id, Name = "Jeans", BasePrice = 60, CategoryId = _shirts.Id };
         _oldCoat = new Product { ServiceLineId = _line.Id, Name = "Abrigo viejo", BasePrice = 90, CategoryId = _shirts.Id, IsActive = false };

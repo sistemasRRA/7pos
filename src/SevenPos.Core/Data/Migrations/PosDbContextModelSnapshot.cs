@@ -395,7 +395,8 @@ namespace SevenPos.Core.Data.Migrations
 
                     b.HasIndex("ModifierGroupId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_modifiers_modifier_group_id_name");
+                        .HasDatabaseName("ix_modifiers_modifier_group_id_name")
+                        .HasFilter("is_active");
 
                     b.ToTable("modifiers", (string)null);
                 });
@@ -420,10 +421,6 @@ namespace SevenPos.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
-                    b.Property<Guid>("ServiceLineId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("service_line_id");
-
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
@@ -436,11 +433,53 @@ namespace SevenPos.Core.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_modifier_groups");
 
-                    b.HasIndex("ServiceLineId", "Name")
+                    b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_modifier_groups_service_line_id_name");
+                        .HasDatabaseName("ix_modifier_groups_name")
+                        .HasFilter("is_active");
 
                     b.ToTable("modifier_groups", (string)null);
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Catalog.ModifierServiceLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime>("LastModifiedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified_utc");
+
+                    b.Property<Guid>("ModifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modifier_id");
+
+                    b.Property<Guid>("ServiceLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_line_id");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sync_status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_modifier_service_lines");
+
+                    b.HasIndex("ServiceLineId")
+                        .HasDatabaseName("ix_modifier_service_lines_service_line_id");
+
+                    b.HasIndex("ModifierId", "ServiceLineId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_modifier_service_lines_modifier_id_service_line_id");
+
+                    b.ToTable("modifier_service_lines", (string)null);
                 });
 
             modelBuilder.Entity("SevenPos.Core.Catalog.PriceList", b =>
@@ -1664,14 +1703,25 @@ namespace SevenPos.Core.Data.Migrations
                     b.Navigation("Group");
                 });
 
-            modelBuilder.Entity("SevenPos.Core.Catalog.ModifierGroup", b =>
+            modelBuilder.Entity("SevenPos.Core.Catalog.ModifierServiceLine", b =>
                 {
-                    b.HasOne("SevenPos.Core.Catalog.ServiceLine", null)
-                        .WithMany("ModifierGroups")
+                    b.HasOne("SevenPos.Core.Catalog.Modifier", "Modifier")
+                        .WithMany("ServiceLines")
+                        .HasForeignKey("ModifierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_modifier_service_lines_modifiers_modifier_id");
+
+                    b.HasOne("SevenPos.Core.Catalog.ServiceLine", "ServiceLine")
+                        .WithMany()
                         .HasForeignKey("ServiceLineId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_modifier_groups_service_lines_service_line_id");
+                        .HasConstraintName("fk_modifier_service_lines_service_lines_service_line_id");
+
+                    b.Navigation("Modifier");
+
+                    b.Navigation("ServiceLine");
                 });
 
             modelBuilder.Entity("SevenPos.Core.Catalog.PriceListItem", b =>
@@ -1948,6 +1998,11 @@ namespace SevenPos.Core.Data.Migrations
                     b.Navigation("Products");
                 });
 
+            modelBuilder.Entity("SevenPos.Core.Catalog.Modifier", b =>
+                {
+                    b.Navigation("ServiceLines");
+                });
+
             modelBuilder.Entity("SevenPos.Core.Catalog.ModifierGroup", b =>
                 {
                     b.Navigation("Modifiers");
@@ -1961,11 +2016,6 @@ namespace SevenPos.Core.Data.Migrations
             modelBuilder.Entity("SevenPos.Core.Catalog.Product", b =>
                 {
                     b.Navigation("Modifiers");
-                });
-
-            modelBuilder.Entity("SevenPos.Core.Catalog.ServiceLine", b =>
-                {
-                    b.Navigation("ModifierGroups");
                 });
 
             modelBuilder.Entity("SevenPos.Core.Guests.Guest", b =>

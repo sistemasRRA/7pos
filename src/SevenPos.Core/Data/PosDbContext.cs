@@ -17,6 +17,7 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ServiceLine> ServiceLines => Set<ServiceLine>();
     public DbSet<ModifierGroup> ModifierGroups => Set<ModifierGroup>();
+    public DbSet<ModifierServiceLine> ModifierServiceLines => Set<ModifierServiceLine>();
     public DbSet<Modifier> Modifiers => Set<Modifier>();
     public DbSet<ProductModifier> ProductModifiers => Set<ProductModifier>();
     public DbSet<PriceList> PriceLists => Set<PriceList>();
@@ -49,8 +50,9 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         b.Entity<ProductModifier>().HasIndex(x => new { x.ProductId, x.ModifierId }).IsUnique();
         // Only active rows: a deactivated service or product doesn't block its name (catalog admin).
         b.Entity<ServiceLine>().HasIndex(x => x.Name).IsUnique().HasFilter("is_active");
-        b.Entity<ModifierGroup>().HasIndex(x => new { x.ServiceLineId, x.Name }).IsUnique();
-        b.Entity<Modifier>().HasIndex(x => new { x.ModifierGroupId, x.Name }).IsUnique();
+        b.Entity<ModifierGroup>().HasIndex(x => x.Name).IsUnique().HasFilter("is_active");
+        b.Entity<ModifierServiceLine>().HasIndex(x => new { x.ModifierId, x.ServiceLineId }).IsUnique();
+        b.Entity<Modifier>().HasIndex(x => new { x.ModifierGroupId, x.Name }).IsUnique().HasFilter("is_active");
         b.Entity<Product>().HasIndex(x => new { x.ServiceLineId, x.Name }).IsUnique().HasFilter("is_active");
         b.Entity<Payment>().HasIndex(x => x.ShiftId);
         b.Entity<GarmentStatusChange>().HasIndex(x => new { x.GarmentId, x.ChangedAtUtc });

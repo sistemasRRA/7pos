@@ -61,8 +61,9 @@ public static class SeedData
         {
             oldLine.IsActive = false;
             await db.Products.Where(p => p.ServiceLineId == oldLine.Id).ForEachAsync(p => p.IsActive = false);
-            await db.ModifierGroups.Where(g => g.ServiceLineId == oldLine.Id).Include(g => g.Modifiers)
-                .ForEachAsync(g => { g.IsActive = false; g.Modifiers.ForEach(m => m.IsActive = false); });
+            await db.Modifiers.Where(m => m.ServiceLines.Any(s => s.ServiceLineId == oldLine.Id)).ForEachAsync(m => m.IsActive = false);
+            await db.SaveChangesAsync();
+            await db.ModifierGroups.Where(g => !g.Modifiers.Any(m => m.IsActive)).ForEachAsync(g => g.IsActive = false);
             await db.PriceLists.Where(l => l.Name == "Lista General").ForEachAsync(l => l.IsActive = false);
             await db.SaveChangesAsync();
         }

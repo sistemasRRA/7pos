@@ -17,8 +17,8 @@ public class CatalogAdminServiceTests : IDisposable
     private readonly Branch _branch;
     private readonly ServiceLine _dryCleaning = new() { Name = "Tintorería", SortOrder = 1 };
     private readonly ServiceLine _ironing = new() { Name = "Planchado", SortOrder = 2 };
-    private readonly ModifierGroup _size, _ironingSize;
-    private readonly Modifier _medium, _kingSize, _ironingMedium;
+    private readonly ModifierGroup _size, _starch;
+    private readonly Modifier _medium, _kingSize, _heavyStarch;
     private readonly Category _clothes = new() { Name = "Prendas" };
     private readonly Category _bedding = new() { Name = CatalogImporter.BedCategory };
     private readonly Product _shirt, _quilt, _oldCoat;
@@ -31,11 +31,12 @@ public class CatalogAdminServiceTests : IDisposable
         _catalog = new CatalogAdminService(_database, _clock);
         _prices = new PriceListService(_database, _clock);
         _branch = new Branch { Name = "Leones", Code = "LEO", PriceListId = _listA.Id };
-        _size = new ModifierGroup { ServiceLineId = _dryCleaning.Id, Name = "Tamaño", SortOrder = 1 };
-        _medium = new Modifier { ModifierGroupId = _size.Id, Name = "Mediano", ChargeType = ChargeType.Percentage, ChargeValue = 15 };
-        _kingSize = new Modifier { ModifierGroupId = _size.Id, Name = "Queen / King", ChargeType = ChargeType.Percentage, ChargeValue = 20 };
-        _ironingSize = new ModifierGroup { ServiceLineId = _ironing.Id, Name = "Tamaño", SortOrder = 1 };
-        _ironingMedium = new Modifier { ModifierGroupId = _ironingSize.Id, Name = "Mediano", ChargeType = ChargeType.Percentage, ChargeValue = 15 };
+        // Shared modifiers (ADR 0018): Mediano applies to both services, Queen / King to Tintorería, Rígido to Planchado.
+        _size = new ModifierGroup { Name = "Tamaño", SortOrder = 1 };
+        _starch = new ModifierGroup { Name = "Almidón", SortOrder = 6 };
+        _medium = new Modifier { ModifierGroupId = _size.Id, Name = "Mediano", ChargeType = ChargeType.Percentage, ChargeValue = 15, SortOrder = 1 };
+        _kingSize = new Modifier { ModifierGroupId = _size.Id, Name = "Queen / King", ChargeType = ChargeType.Percentage, ChargeValue = 20, SortOrder = 2 };
+        _heavyStarch = new Modifier { ModifierGroupId = _starch.Id, Name = "Rígido", ChargeType = ChargeType.Percentage, ChargeValue = 15, SortOrder = 1 };
         _shirt = new Product { ServiceLineId = _dryCleaning.Id, CategoryId = _clothes.Id, Name = "CAMISA", BasePrice = 89 };
         _quilt = new Product { ServiceLineId = _dryCleaning.Id, CategoryId = _bedding.Id, Name = "EDREDON", BasePrice = 235 };
         _oldCoat = new Product { ServiceLineId = _dryCleaning.Id, CategoryId = _clothes.Id, Name = "ABRIGO VIEJO", BasePrice = 90, IsActive = false };
@@ -47,8 +48,13 @@ public class CatalogAdminServiceTests : IDisposable
         db.PriceLists.Add(_listA);
         db.Branches.Add(_branch);
         db.ServiceLines.AddRange(_dryCleaning, _ironing);
-        db.ModifierGroups.AddRange(_size, _ironingSize);
-        db.Modifiers.AddRange(_medium, _kingSize, _ironingMedium);
+        db.ModifierGroups.AddRange(_size, _starch);
+        db.Modifiers.AddRange(_medium, _kingSize, _heavyStarch);
+        db.ModifierServiceLines.AddRange(
+            new ModifierServiceLine { ModifierId = _medium.Id, ServiceLineId = _dryCleaning.Id },
+            new ModifierServiceLine { ModifierId = _medium.Id, ServiceLineId = _ironing.Id },
+            new ModifierServiceLine { ModifierId = _kingSize.Id, ServiceLineId = _dryCleaning.Id },
+            new ModifierServiceLine { ModifierId = _heavyStarch.Id, ServiceLineId = _ironing.Id });
         db.Categories.AddRange(_clothes, _bedding);
         db.Products.AddRange(_shirt, _quilt, _oldCoat);
         db.Users.AddRange(_marketing, _admin, _cashier);
@@ -60,8 +66,16 @@ public class CatalogAdminServiceTests : IDisposable
 
     public void Dispose() => _database.Dispose();
 
-    private ProductForm Form(string name = "MANTEL", ServiceLine? line = null, Category? category = null, decimal price = 120) =>
-        new(name, (line ?? _dryCleaning).Id, (category ?? _clothes).Id, price);
+    private ProductForm Form(string name = "MANTEL", ServiceLine? line = null, Category? category = null, decimal price = 120,
+        Modifier[]? modifiers = null) =>
+        new(name, (line ?? _dryCleaning).Id, (category ?? _clothes).Id, price, modifiers?.Select(m => m.Id).ToList());
+
+    private async Task<List<string>> OfferedAsync(Guid productId)
+    {
+        await using var db = _database.CreateDbContext();
+        return await db.ProductModifiers.Where(pm => pm.ProductId == productId && pm.IsActive)
+            .Select(pm => pm.Modifier!.Name).OrderBy(n => n).ToListAsync();
+    }
 
     private async Task<List<string>> AuditAsync()
     {
@@ -282,9 +296,64 @@ public class CatalogAdminServiceTests : IDisposable
 
         await _catalog.UpdateProductAsync(_marketing.Id, _shirt.Id, Form("CAMISA", line: _ironing, price: 89));
 
-        await using var check = _database.CreateDbContext();
-        Assert.Equal([_ironingMedium.Id],
-            await check.ProductModifiers.Where(pm => pm.ProductId == _shirt.Id && pm.IsActive).Select(pm => pm.ModifierId).ToListAsync());
+        // Mediano is shared, so it stays; Rígido is Planchado's.
+        Assert.Equal(["Mediano", "Rígido"], await OfferedAsync(_shirt.Id));
+    }
+
+    // ---------- Productos: their modifiers (ADR 0018) ----------
+
+    [Fact]
+    public async Task ModifierChoices_AreTheOptionsOfTheService_ByStep_WithTheDefaultsForTheGroup()
+    {
+        var clothes = await _catalog.GetModifierChoicesAsync(_dryCleaning.Id, _clothes.Id);
+        var bedding = await _catalog.GetModifierChoicesAsync(_dryCleaning.Id, _bedding.Id);
+        var ironing = await _catalog.GetModifierChoicesAsync(_ironing.Id, _clothes.Id);
+
+        Assert.Equal([("Tamaño", "Mediano", true), ("Tamaño", "Queen / King", false)],
+            clothes.SelectMany(g => g.Options.Select(o => (g.Name, o.Name, o.Default))));
+        Assert.True(bedding.Single().Options.All(o => o.Default));
+        Assert.Equal(["Tamaño", "Almidón"], ironing.Select(g => g.Name));
+    }
+
+    [Fact]
+    public async Task CreateProduct_WithChosenModifiers_OffersExactlyThose()
+    {
+        var result = await _catalog.CreateProductAsync(_admin.Id, Form("MANTEL", modifiers: [_kingSize]));
+
+        Assert.Equal(["Queen / King"], await OfferedAsync(result.Id!.Value));
+        Assert.Equal([_kingSize.Id], await _catalog.GetOfferedModifierIdsAsync(result.Id.Value));
+    }
+
+    [Fact]
+    public async Task CreateProduct_WithAModifierOfAnotherService_IsRefused()
+    {
+        var result = await _catalog.CreateProductAsync(_admin.Id, Form("MANTEL", modifiers: [_heavyStarch]));
+
+        Assert.Equal(CatalogError.ModifierNotAvailable, result.Error);
+        Assert.Empty(await AuditAsync());
+    }
+
+    [Fact]
+    public async Task UpdateProduct_WithChosenModifiers_OffersExactlyThose_AndCanTakeThemBack()
+    {
+        await _catalog.UpdateProductAsync(_marketing.Id, _quilt.Id, Form("EDREDON", category: _bedding, price: 235, modifiers: [_medium, _kingSize]));
+        Assert.Equal(["Mediano", "Queen / King"], await OfferedAsync(_quilt.Id));
+
+        await _catalog.UpdateProductAsync(_marketing.Id, _quilt.Id, Form("EDREDON", category: _bedding, price: 235, modifiers: [_kingSize]));
+        Assert.Equal(["Queen / King"], await OfferedAsync(_quilt.Id));
+
+        await _catalog.UpdateProductAsync(_marketing.Id, _quilt.Id, Form("EDREDON", category: _bedding, price: 235, modifiers: [_medium, _kingSize]));
+        Assert.Equal(["Mediano", "Queen / King"], await OfferedAsync(_quilt.Id));
+        var sold = (await _prices.GetBranchCatalogAsync(_branch.Id)).Single(e => e.Product.Id == _quilt.Id);
+        Assert.Equal(2, sold.Product.Modifiers.Count);
+    }
+
+    [Fact]
+    public async Task UpdateProduct_WithNoModifiers_OffersNone()
+    {
+        await _catalog.UpdateProductAsync(_marketing.Id, _shirt.Id, Form("CAMISA", price: 89) with { ModifierIds = [] });
+
+        Assert.Empty(await OfferedAsync(_shirt.Id));
     }
 
     [Fact]
