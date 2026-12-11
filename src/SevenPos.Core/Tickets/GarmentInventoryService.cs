@@ -29,6 +29,17 @@ public record GarmentInventory(
     IReadOnlyList<InventoryLine> Lines, IReadOnlyList<InventoryGarment> Garments, bool Truncated,
     int InBranch, int Received, int InProcess, int ReadyForPickup);
 
+/// <summary>What "Prendas entregadas" searches by. Dates are the delivery's; ToUtc is exclusive.</summary>
+public record DeliveredFilter(DateTime? FromUtc = null, DateTime? ToUtc = null, Guid? ServiceLineId = null);
+
+/// <summary>One delivered garment: its ticket, when it was handed over, who received it and who handed it over.</summary>
+public record DeliveredGarment(
+    string Code, Guid TicketId, int Folio, string GuestName, string Service, string Product,
+    DateTime DeliveredAtUtc, string ReceivedBy, string DeliveredBy);
+
+/// <summary>The delivered garments (at most <see cref="GarmentInventoryService.MaxGarments"/>) with the cards.</summary>
+public record DeliveredGarments(IReadOnlyList<DeliveredGarment> Garments, bool Truncated, int Count, int Tickets);
+
 /// <summary>Inventario de prendas: the garments still in the branch. Rules: docs/features/garment-inventory.md.</summary>
 public class GarmentInventoryService(IDbContextFactory<PosDbContext> dbFactory)
 {
@@ -101,6 +112,43 @@ public class GarmentInventoryService(IDbContextFactory<PosDbContext> dbFactory)
         return new GarmentInventory(
             lines, detail.Take(MaxGarments).ToList(), detail.Count > MaxGarments,
             lines.Sum(l => l.Total), lines.Sum(l => l.Received), lines.Sum(l => l.InProcess), lines.Sum(l => l.ReadyForPickup));
+    }
+
+    /// <summary>
+    /// Prendas entregadas: the garments of the user's branch handed over with Confirmar entrega, matching
+    /// <paramref name="filter"/>, newest delivery first. Null when the user is not active branch staff.
+    /// </summary>
+    public async Task<DeliveredGarments?> GetDeliveredAsync(Guid actorUserId, DeliveredFilter filter)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
+        if (actor is not { IsActive: true } || actor.Role == UserRole.Marketing) return null;
+
+        var garments =
+            from g in db.Garments
+            join t in db.Tickets on g.TicketId equals t.Id
+            join u in db.Users on t.DeliveredByUserId equals u.Id
+            where t.BranchId == actor.BranchId && t.IsActive && t.Status == TicketStatus.Delivered
+                && g.IsActive && g.Status == GarmentStatus.Delivered
+            select new { Garment = g, Ticket = t, DeliveredBy = u.Name, DeliveredAt = t.DeliveredAtUtc!.Value };
+        if (filter.FromUtc is { } from) garments = garments.Where(x => x.DeliveredAt >= from);
+        if (filter.ToUtc is { } to) garments = garments.Where(x => x.DeliveredAt < to);
+        if (filter.ServiceLineId is { } line) garments = garments.Where(x => x.Garment.Product!.ServiceLineId == line);
+
+        var totals = await garments
+            .GroupBy(_ => 1)
+            .Select(g => new { Count = g.Count(), Tickets = g.Select(x => x.Ticket.Id).Distinct().Count() })
+            .SingleOrDefaultAsync();
+        var rows = await garments
+            .OrderByDescending(x => x.DeliveredAt).ThenByDescending(x => x.Ticket.Folio).ThenBy(x => x.Garment.Code)
+            .Take(MaxGarments + 1)
+            .Select(x => new DeliveredGarment(
+                x.Garment.Code, x.Ticket.Id, x.Ticket.Folio, x.Ticket.Guest!.FullName,
+                x.Garment.Product!.ServiceLine!.Name, x.Garment.Product.Name,
+                x.DeliveredAt, x.Ticket.ReceivedBy ?? "", x.DeliveredBy))
+            .ToListAsync();
+
+        return new DeliveredGarments(rows.Take(MaxGarments).ToList(), rows.Count > MaxGarments, totals?.Count ?? 0, totals?.Tickets ?? 0);
     }
 
     /// <summary>The service lines for the "Servicio" filter, in their order.</summary>
