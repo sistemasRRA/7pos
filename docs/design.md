@@ -57,6 +57,13 @@ Follows a "point of sale" layout: the catalog on the left, the ticket always vis
 - To Armado opens a dialog with the garment's facts (`GarmentFacts`) and the check "Confirmo que la prenda está lista para entregar"; Confirmar stays disabled until it is checked. ↻ also asks first.
 - Status badges: Recepción blue, Lavado grey, Armado green.
 
+## Entregas: Confirmar entrega
+- The dialog: four fact cards (Ticket, Cliente, Prendas armadas "n de m", Saldo), then one of three states:
+  - **Owes:** a red message and **Cobrar $X**.
+  - **Not all Armado:** an orange message with the count and a link to Control prendas.
+  - **Ready:** the "Al confirmar…" note, **Nombre de quien recibe**, the check, and a green **Confirmar entrega**, enabled when both are filled.
+- The ticket status badges: Recibido blue, En proceso grey, Listo para entregar green. The rest of the Entregas page keeps its look until its design branch.
+
 ## Rules
 1. One primary color (blue) for actions; green is an accent, not a text color.
 2. Click targets are at least 44px high (menu items, top bar buttons).

@@ -47,7 +47,6 @@ The customer can pay **part or all** of a ticket when it is created (an **advanc
 - Screens: [`CollectPayment.razor`](../../src/SevenPos.UI/Cash/CollectPayment.razor) (`/pay`, "Cobrar"), [`PaymentForm`](../../src/SevenPos.UI/Cash/PaymentForm.razor), [`PaymentList`](../../src/SevenPos.UI/Cash/PaymentList.razor), [`TicketWizard.razor`](../../src/SevenPos.UI/Tickets/TicketWizard.razor), [`TicketDetails`](../../src/SevenPos.UI/Tickets/TicketDetails.razor)
 
 ## Not built yet
-- **Delivery (pickup):** marking garments as delivered (garment lifecycle, roadmap step 8). It must refuse a ticket that still owes money.
 - Refunds and cancelling a payment (and who authorizes them).
 - Card authorization number and last 4 digits.
 - Wallet (Phase 3), and checking payment links with the provider; discounts from promotions (1b).

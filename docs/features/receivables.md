@@ -30,7 +30,7 @@ Receivables are **not stored separately**. They are read from the tickets and th
 - **Ticket created with the drawer closed:** it has no shift, so it never appears in a shift's "pending from this shift". It still counts in the branch total and in Por cobrar.
 - **A shift's ticket paid later in the same shift:** it no longer owes at the close, so it is not pending.
 - **Corte of an open shift:** the numbers are computed as of now; the Caja page only shows them after the close.
-- **Delivery:** the rule "nothing is delivered until paid" is enforced when delivery is built (garment lifecycle, on hold).
+- **Delivery:** "nothing is delivered until paid" is enforced by Confirmar entrega ([deliveries](deliveries.md)).
 
 ## Code
 - Rules: [`ReceivablesService`](../../src/SevenPos.Core/Cash/ReceivablesService.cs), [`ShiftService.GetSummaryAsync`](../../src/SevenPos.Core/Cash/ShiftService.cs)

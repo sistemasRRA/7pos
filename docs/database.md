@@ -272,6 +272,9 @@ erDiagram
         timestamptz last_modified_utc
         text sync_status
         bool is_active
+        timestamptz delivered_at_utc "nullable"
+        uuid delivered_by_user_id FK "nullable"
+        varchar received_by "nullable"
     }
     users {
         uuid id PK
@@ -326,4 +329,5 @@ erDiagram
     users |o--o{ shifts : "closed_by_user_id"
     users ||--o{ shifts : "user_id"
     users ||--o{ tickets : "cashier_id"
+    users |o--o{ tickets : "delivered_by_user_id"
 ```
