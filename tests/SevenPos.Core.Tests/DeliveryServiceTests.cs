@@ -174,7 +174,7 @@ public class DeliveryServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DeliveryList_CountsTheArmadoGarmentsOfEachTicket_AndADeliveredTicketLeavesIt()
+    public async Task DeliveryList_ShowsOnlyTicketsWithEveryGarmentArmado_AndADeliveredTicketLeavesIt()
     {
         var ready = AddTicket();
         var halfway = AddTicket(TicketStatus.InProcess, garments: [GarmentStatus.Assembled, GarmentStatus.Washed, GarmentStatus.Dirty]);
@@ -183,8 +183,8 @@ public class DeliveryServiceTests : IDisposable
         await _deliveries.DeliverAsync(_cashier.Id, ready.Id, "Ana López");
         var after = (await _tickets.ListForDeliveryAsync(_cashier.Id, new TicketFilter()))!;
 
-        Assert.Equal([(halfway.Id, 3, 1), (ready.Id, 2, 2)], before.Rows.Select(r => (r.Id, r.Garments, r.GarmentsReady)));
-        Assert.Equal(1, before.Ready);
-        Assert.Equal([halfway.Id], after.Rows.Select(r => r.Id));
+        Assert.Equal([(ready.Id, 2, 2)], before.Rows.Select(r => (r.Id, r.Garments, r.GarmentsReady)));
+        Assert.DoesNotContain(halfway.Id, before.Rows.Select(r => r.Id));
+        Assert.Empty(after.Rows);
     }
 }

@@ -713,46 +713,54 @@ public class TicketServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Deliveries_ListTheBranchsTicketsNotYetDelivered_NewestFirst()
+    public async Task Deliveries_ListOnlyTheBranchsReadyTickets_NewestFirst()
     {
         var received = (await CreateAsync(Garment(_shirt))).Ticket!;
+        var inProcess = (await CreateAsync(Garment(_shirt))).Ticket!;
         var ready = (await CreateAsync(Garment(_jeans))).Ticket!;
         var delivered = (await CreateAsync(Garment(_shirt))).Ticket!;
         var cancelled = (await CreateAsync(Garment(_shirt))).Ticket!;
         _clock.Advance(TimeSpan.FromMinutes(1));
         var newest = (await CreateAsync(Garment(_shirt))).Ticket!;
-        await _tickets.CreateAsync(new NewTicket(_otherCashier.Id, _guest.Id, [Garment(_shirt)]));
+        var otherBranch = (await _tickets.CreateAsync(new NewTicket(_otherCashier.Id, _guest.Id, [Garment(_shirt)]))).Ticket!;
+        await SetStatusAsync(inProcess, TicketStatus.InProcess);
         await SetStatusAsync(ready, TicketStatus.Ready);
+        await SetStatusAsync(newest, TicketStatus.Ready);
+        await SetStatusAsync(otherBranch, TicketStatus.Ready);
         await SetStatusAsync(delivered, TicketStatus.Delivered);
         await SetStatusAsync(cancelled, TicketStatus.Cancelled);
 
         var list = (await _tickets.ListForDeliveryAsync(_cashier.Id, new TicketFilter()))!;
 
-        Assert.Equal(newest.Id, list.Rows[0].Id);
-        Assert.Equal(new[] { received.Id, ready.Id, newest.Id }.Order(), list.Rows.Select(r => r.Id).Order());
+        Assert.Equal([newest.Id, ready.Id], list.Rows.Select(r => r.Id));
+        Assert.DoesNotContain(received.Id, list.Rows.Select(r => r.Id));
     }
 
     [Fact]
-    public async Task Deliveries_Cards_CountToDeliverWithBalanceReadyAndGarments()
+    public async Task Deliveries_Cards_CountReadyWithBalancePaidAndGarments()
     {
         OpenShift();
-        await CreateAsync(Garment(_shirt), Garment(_jeans));                             // owes
-        var ready = (await _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt)],
-            new NewPayment(55, PaymentMethod.Cash)))).Ticket!;                          // paid
+        var owes = (await CreateAsync(Garment(_shirt), Garment(_jeans))).Ticket!;
+        var paid = (await _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt)],
+            new NewPayment(55, PaymentMethod.Cash)))).Ticket!;
+        await CreateAsync(Garment(_jeans));                                              // still in Recepción
         var delivered = (await CreateAsync(Garment(_jeans))).Ticket!;
-        await SetStatusAsync(ready, TicketStatus.Ready);
+        await SetStatusAsync(owes, TicketStatus.Ready);
+        await SetStatusAsync(paid, TicketStatus.Ready);
         await SetStatusAsync(delivered, TicketStatus.Delivered);
 
         var list = (await _tickets.ListForDeliveryAsync(_cashier.Id, new TicketFilter()))!;
 
-        Assert.Equal((2, 1, 1, 3), (list.ToDeliver, list.WithBalance, list.Ready, list.Garments));
+        Assert.Equal((2, 1, 1, 3), (list.ToDeliver, list.WithBalance, list.Paid, list.Garments));
     }
 
     [Fact]
     public async Task Deliveries_UseTheSearch()
     {
         var first = (await CreateAsync(Garment(_shirt))).Ticket!;
-        await CreateAsync(Garment(_jeans));
+        var second = (await CreateAsync(Garment(_jeans))).Ticket!;
+        await SetStatusAsync(first, TicketStatus.Ready);
+        await SetStatusAsync(second, TicketStatus.Ready);
 
         var list = (await _tickets.ListForDeliveryAsync(_cashier.Id, new TicketFilter(Number: first.Folio.ToString())))!;
 
