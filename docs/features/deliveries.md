@@ -1,7 +1,7 @@
 # Entregas (tickets to hand over)
 
 ## What it does
-The **Entregas** page lists the branch's tickets that are still to be handed over, with four cards at the top and the same search box as Consultar tickets. **"Entregar"** opens the **Confirmar entrega** dialog. Confirming the delivery is **⏸ on hold**: it belongs to the garment lifecycle, which waits for the client ([questions](../specs/2026-11-27-garment-lifecycle-questions.md)).
+The **Entregas** page lists the branch's tickets that are still to be handed over, with four cards at the top and the same search box as Consultar tickets. **"Entregar"** opens the **Confirmar entrega** dialog. Confirming the delivery is **not built yet**: it is the next step after [Control prendas](garment-control.md), which marks each garment as Armado (ready).
 
 Source: the developer's reference screens (2026-12-04).
 
@@ -13,7 +13,7 @@ Source: the developer's reference screens (2026-12-04).
 3. The cards count the tickets of the search:
    - **Por entregar:** how many
    - **Con saldo:** how many still owe money
-   - **Listos:** how many are "Listo para entregar". Today this is always 0, because nothing moves a ticket to Listo until the garment lifecycle is built.
+   - **Listos:** how many are "Listo para entregar". Today this is always 0: Control prendas changes the garments, and whether the ticket follows them is an [open question](../specs/2026-12-11-control-prendas.md#questions-for-the-client-spanish-ready-to-send).
    - **Prendas:** how many garments
 4. At most 500 rows, like Consulta de tickets.
 5. Only active branch staff (Cashier, Manager, Admin); Marketing can't.

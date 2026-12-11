@@ -51,6 +51,12 @@ Follows a "point of sale" layout: the catalog on the left, the ticket always vis
 - **Por cobrar:** stat cards (saldo pendiente, tickets con saldo, the oldest in days) and the table of tickets that owe.
 - `TicketDetails` (order number, folio, status, guest, garments with labels, totals) and `PaymentList` (each payment with its method icon, then the balance) are also on the "Ticket creado" screen of Nueva venta.
 
+## Control prendas (`/garments`)
+- Stat cards (Recepción, Lavado, Armado), a search card for the marcador (scanned or typed; Enter searches, so a scanner works), and the table "Prendas en proceso".
+- One button per step, as in the reference: a green → (to Lavado), a green box (to Armado) and a blue ↻ (back one step). An Armado garment shows a green "Lista para entregar" badge instead of a forward button.
+- To Armado opens a dialog with the garment's facts (`GarmentFacts`) and the check "Confirmo que la prenda está lista para entregar"; Confirmar stays disabled until it is checked. ↻ also asks first.
+- Status badges: Recepción blue, Lavado grey, Armado green.
+
 ## Rules
 1. One primary color (blue) for actions; green is an accent, not a text color.
 2. Click targets are at least 44px high (menu items, top bar buttons).

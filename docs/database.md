@@ -80,6 +80,19 @@ erDiagram
         text sync_status
         bool is_active
     }
+    garment_status_changes {
+        uuid id PK
+        uuid garment_id FK
+        uuid ticket_id FK
+        uuid user_id FK
+        text from_status
+        text to_status
+        bool is_step_back
+        timestamptz changed_at_utc
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
+    }
     garments {
         uuid id PK
         text code UK
@@ -280,6 +293,7 @@ erDiagram
     branches ||--o{ users : "branch_id"
     categories ||--o{ products : "category_id"
     garments ||--o{ garment_modifiers : "garment_id"
+    garments ||--o{ garment_status_changes : "garment_id"
     guests ||--o{ guest_addresses : "guest_id"
     guests ||--o{ invoice_requests : "guest_id"
     guests ||--o{ tickets : "guest_id"
@@ -297,6 +311,7 @@ erDiagram
     shifts ||--o{ deposits : "shift_id"
     shifts ||--o{ payments : "shift_id"
     shifts |o--o{ tickets : "shift_id"
+    tickets ||--o{ garment_status_changes : "ticket_id"
     tickets ||--o{ garments : "ticket_id"
     tickets ||--o{ invoice_requests : "ticket_id"
     tickets ||--o{ payments : "ticket_id"
@@ -304,6 +319,7 @@ erDiagram
     users |o--o{ audit_logs : "user_id"
     users ||--o{ cash_withdrawals : "user_id"
     users ||--o{ deposits : "user_id"
+    users ||--o{ garment_status_changes : "user_id"
     users ||--o{ invoice_requests : "requested_by_user_id"
     users ||--o{ payments : "user_id"
     users ||--o{ price_list_items : "set_by_user_id"

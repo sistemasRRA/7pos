@@ -21,8 +21,8 @@ Source: the developer's reference screen (2026-12-04). The developer asked only 
 6. **Filters**, applied as soon as they change: Desde / Hasta (the **ticket's** date, calendar days in Mexico City), Servicio, Estatus operativo (a stage). Everything on the page follows the filters. The default and **Limpiar filtros** is from the 1st of the month to today.
 7. Only active branch staff (Cashier, Manager, Admin); Marketing can't.
 
-## Today, every garment is in "Recepción"
-Nothing changes a garment's status until the garment lifecycle is built (⏸ [questions](../specs/2026-11-27-garment-lifecycle-questions.md)), so the page says so. The stages above are our assumption and should be checked with the client together with those questions.
+## Where the statuses change
+Garments move in [Control prendas](garment-control.md): Recepción → Lavado → Armado. So today a garment is in Recepcionadas sin iniciar, En proceso (Lavado) or Por entregar (Armado). En tránsito and Planchado are not used by that flow. The garment status `Assembled` reads "Armado" on screen.
 
 ## Code
 - Rules: [`GarmentInventoryService`](../../src/SevenPos.Core/Tickets/GarmentInventoryService.cs)

@@ -23,13 +23,13 @@ Phase 1 as specified is large for one developer, so it is split:
    ✅ Real catalog: service lines, modifier groups in step order, the 2026 price lists, a list per branch area ([feature doc](features/real-catalog.md)). Sastrería, 7shoes and Lavandería wait for the client.
 6. ✅ Shift open / close (Corte Z), cash withdrawals ([feature doc](features/shifts.md)); the blind count was later replaced (step 16). Built before payments so every payment belongs to a shift. Corte X and the deposit wait for the client.
 7. ✅ Payments: advance when the ticket is created and settlement later, by cash, card (type and brand) or link, with the naturaleza chosen by the cashier, on the open shift ([feature doc](features/payments.md)). The advance is only recommended, and nothing is delivered until paid ([answers](specs/2026-11-28-advance-and-receivables.md)).
-8. ⏸ Garment lifecycle with status history: **on hold, waiting for the client's explanation** ([questions to send](specs/2026-11-27-garment-lifecycle-questions.md))
+8. ✅ Garment lifecycle, part 1: **Control prendas** moves each garment Recepción → Lavado → Armado, and back one step, with a history row per change ([feature doc](features/garment-control.md), [notes](specs/2026-12-11-control-prendas.md)). The ticket's status following its garments, and who may step back, are ⏸ open questions. Confirmar entrega comes next.
 9. ✅ Users and branches admin, and each terminal chooses its branch ([feature doc](features/user-admin.md)). Built while step 8 waits.
 10. ✅ Accounts receivable: Por cobrar page and receivables in the Corte Z ([feature doc](features/receivables.md)). Cancellation with double approval is ⏸ on hold ([answers](specs/2026-11-28-advance-and-receivables.md)).
 11. ✅ Invoice requests: a paid ticket has "Solicitar factura" (after the sale, or later in Cobrar); accounting issues the CFDI ([feature doc](features/invoicing.md)). Sending by email comes later.
 12. ✅ Consulta de tickets: search the branch's tickets with totals, and a dialog with garments, payments and the factura ([feature doc](features/tickets.md)). Delivery and printing come later; "Público general" is ⏸ on hold.
 13. ✅ Entregas: the tickets still to hand over, with cards and a confirmation dialog ([feature doc](features/deliveries.md)). Confirming is ⏸ on hold with step 8.
-14. ✅ Inventario de prendas: the garments in the branch by stage, by service and product, and by label ([feature doc](features/garment-inventory.md)). Every garment stays in "Recepción" until step 8.
+14. ✅ Inventario de prendas: the garments in the branch by stage, by service and product, and by label ([feature doc](features/garment-inventory.md)). Garments move between stages with Control prendas (step 8).
 15. ✅ Cierres de caja: the log of closed shifts, with the Corte Z report to view, print or save as a file ([feature doc](features/shift-closures.md)). 
 16. ✅ Caja with Efectivo and Tarjetas tabs: count by bill and by card, deposits (cash and card batch), Recibido and change on cash payments, and a close with the cash and card cuadre ([feature doc](features/shifts.md)). The count is no longer blind ([ADR 0015](decisions/0015-caja-shows-expected-amounts.md)).
 17. ✅ Price lists follow list A: AA +$10, B −$10, C −$20 for every product; only list A is edited ([ADR 0016](decisions/0016-price-lists-follow-list-a.md), [feature doc](features/price-lists.md)).
@@ -47,16 +47,16 @@ The reference menu is the plan for what is left of Phase 1. One row per item; an
 | Nueva venta | ✅ Built (step 5) | Discounts come with 1b |
 | Tickets | ❓ Not built | What it shows, next to Consulta de tickets (question A) |
 | Consulta de tickets | ✅ Built (step 12) | Printing the ticket; "Público general" ⏸ |
-| Entregas | ✅ Built (step 13) | Confirmar entrega ⏸, with Control prendas |
-| Control prendas | ⏸ Not built | The garment lifecycle (step 8): status changes per garment. Waits for the [lifecycle answers](specs/2026-11-27-garment-lifecycle-questions.md) (question B) |
-| Inventario prendas | ✅ Built (step 14) | Generar reporte, branch selector; real stages come with Control prendas |
+| Entregas | ✅ Built (step 13) | Confirmar entrega: next, now that Control prendas exists |
+| Control prendas | ✅ Built (step 8) | The ticket's status from its garments, who may step back ⏸ ([questions](specs/2026-12-11-control-prendas.md)) |
+| Inventario prendas | ✅ Built (step 14) | Generar reporte, branch selector |
 | Pagos | ✅ Built (steps 7, 10) | Payment links; cancellation with double approval ⏸ |
 | Caja | ✅ Built (steps 6, 15, 16) | Corte X, the deposit formula, Generar último archivo |
 | Admin | ✅ Built (steps 3, 9, 17) | Creating products and price lists from the app |
 | Operación | ❓ Not built | What it is (question C) |
 | Config. Caja | ❓ Not built | What is configured (question D) |
 
-Suggested order: **Control prendas** (it unblocks Entregas and Inventario), then **Config. Caja**, **Tickets** and **Operación** as their answers arrive. While they wait, finish the "What is missing" of the built sections.
+Suggested order: **Confirmar entrega** in Entregas (it builds on Control prendas), then **Config. Caja**, **Tickets** and **Operación** as their answers arrive. While they wait, finish the "What is missing" of the built sections.
 
 **Removed for now** (developer's decision, 2026-12-10): **CRM, Logística, BOH, RRHH, Dashboard and Checador** are not in the menu and not planned for Phase 1. Logística and BOH were already Phase 2. The Clientes page (`/guests`) still works, but it is out of the menu; customers are searched and registered in Nueva venta.
 
