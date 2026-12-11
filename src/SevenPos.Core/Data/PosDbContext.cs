@@ -44,6 +44,7 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         b.Entity<Guest>().Property(x => x.CreatedAtUtc).HasDefaultValueSql("now()");
         b.Entity<Ticket>().HasIndex(x => new { x.BranchId, x.Folio }).IsUnique();
         b.Entity<Ticket>().HasIndex(x => x.PublicOrderId).IsUnique();
+        b.Entity<Ticket>().Property(x => x.ReceivedBy).HasMaxLength(DeliveryService.MaxReceiverLength);
         b.Entity<Garment>().HasIndex(x => x.Code).IsUnique();
         b.Entity<ProductModifier>().HasIndex(x => new { x.ProductId, x.ModifierId }).IsUnique();
         b.Entity<ServiceLine>().HasIndex(x => x.Name).IsUnique();
@@ -124,6 +125,7 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         b.Entity<Ticket>().HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId);
         b.Entity<Ticket>().HasOne<User>().WithMany().HasForeignKey(x => x.CashierId);
         b.Entity<Ticket>().HasOne<Shift>().WithMany().HasForeignKey(x => x.ShiftId);
+        b.Entity<Ticket>().HasOne<User>().WithMany().HasForeignKey(x => x.DeliveredByUserId);
 
         b.Entity<GarmentStatusChange>().HasOne<Garment>().WithMany().HasForeignKey(x => x.GarmentId);
         b.Entity<GarmentStatusChange>().HasOne<Ticket>().WithMany().HasForeignKey(x => x.TicketId);

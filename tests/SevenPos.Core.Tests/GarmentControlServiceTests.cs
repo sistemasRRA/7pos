@@ -78,6 +78,12 @@ public class GarmentControlServiceTests : IDisposable
         return (await db.Garments.SingleAsync(g => g.Id == garment.Id)).Status;
     }
 
+    private async Task<TicketStatus> TicketStatusOfAsync(Ticket ticket)
+    {
+        await using var db = _database.CreateDbContext();
+        return (await db.Tickets.SingleAsync(t => t.Id == ticket.Id)).Status;
+    }
+
     private async Task<List<GarmentStatusChange>> ChangesAsync()
     {
         await using var db = _database.CreateDbContext();
@@ -238,5 +244,43 @@ public class GarmentControlServiceTests : IDisposable
         Assert.Equal(GarmentControlError.NotAllowed, (await _control.StepBackAsync(_inactive.Id, garment.Id, GarmentStatus.Dirty)).Error);
         Assert.Equal(GarmentStatus.Dirty, await StatusOfAsync(garment));
         Assert.Empty(await ChangesAsync());
+    }
+
+    // ---------- The ticket's status ----------
+
+    [Fact]
+    public async Task Change_TheTicketStatusFollowsItsGarments()
+    {
+        var ticket = AddTicket(garments: [(_tie, GarmentStatus.Dirty), (_suit, GarmentStatus.Dirty)]);
+        var (tie, suit) = (ticket.Garments[0].Id, ticket.Garments[1].Id);
+        var seen = new List<TicketStatus>();
+        async Task Step(Task<GarmentChangeResult> change) { Assert.True((await change).Succeeded); seen.Add(await TicketStatusOfAsync(ticket)); }
+
+        await Step(_control.AdvanceAsync(_cashier.Id, tie, GarmentStatus.Dirty));         // Lavado, Recepción
+        await Step(_control.AdvanceAsync(_cashier.Id, tie, GarmentStatus.Washed));        // Armado, Recepción
+        await Step(_control.AdvanceAsync(_cashier.Id, suit, GarmentStatus.Dirty));        // Armado, Lavado
+        await Step(_control.AdvanceAsync(_cashier.Id, suit, GarmentStatus.Washed));       // Armado, Armado
+        await Step(_control.StepBackAsync(_cashier.Id, suit, GarmentStatus.Assembled));   // Armado, Lavado
+        await Step(_control.StepBackAsync(_cashier.Id, suit, GarmentStatus.Washed));      // Armado, Recepción
+        await Step(_control.StepBackAsync(_cashier.Id, tie, GarmentStatus.Assembled));    // Lavado, Recepción
+        await Step(_control.StepBackAsync(_cashier.Id, tie, GarmentStatus.Washed));       // Recepción, Recepción
+
+        Assert.Equal(
+            [TicketStatus.InProcess, TicketStatus.InProcess, TicketStatus.InProcess, TicketStatus.Ready,
+             TicketStatus.InProcess, TicketStatus.InProcess, TicketStatus.InProcess, TicketStatus.Received],
+            seen);
+    }
+
+    [Fact]
+    public async Task Change_TwoGarmentsOfOneTicketMovedToArmadoAtOnce_LeaveTheTicketReady()
+    {
+        var ticket = AddTicket(garments: [(_tie, GarmentStatus.Washed), (_suit, GarmentStatus.Washed)]);
+
+        var results = await Task.WhenAll(
+            _control.AdvanceAsync(_cashier.Id, ticket.Garments[0].Id, GarmentStatus.Washed),
+            _control.AdvanceAsync(_secondCashier.Id, ticket.Garments[1].Id, GarmentStatus.Washed));
+
+        Assert.All(results, r => Assert.True(r.Succeeded));
+        Assert.Equal(TicketStatus.Ready, await TicketStatusOfAsync(ticket));
     }
 }

@@ -30,6 +30,7 @@ builder.Services.AddScoped<PriceListService>();
 builder.Services.AddScoped<TicketService>();
 builder.Services.AddScoped<GarmentInventoryService>();
 builder.Services.AddScoped<GarmentControlService>();
+builder.Services.AddScoped<DeliveryService>();
 builder.Services.AddScoped<ShiftService>();
 builder.Services.AddScoped<ShiftReportService>();
 builder.Services.AddScoped<PaymentService>();

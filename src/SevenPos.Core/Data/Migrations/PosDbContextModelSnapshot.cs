@@ -1314,6 +1314,14 @@ namespace SevenPos.Core.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<DateTime?>("DeliveredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered_at_utc");
+
+                    b.Property<Guid?>("DeliveredByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("delivered_by_user_id");
+
                     b.Property<decimal>("Discounts")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
@@ -1344,6 +1352,11 @@ namespace SevenPos.Core.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("public_order_id");
+
+                    b.Property<string>("ReceivedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("received_by");
 
                     b.Property<Guid?>("ShiftId")
                         .HasColumnType("uuid")
@@ -1378,6 +1391,9 @@ namespace SevenPos.Core.Data.Migrations
 
                     b.HasIndex("CashierId")
                         .HasDatabaseName("ix_tickets_cashier_id");
+
+                    b.HasIndex("DeliveredByUserId")
+                        .HasDatabaseName("ix_tickets_delivered_by_user_id");
 
                     b.HasIndex("GuestId")
                         .HasDatabaseName("ix_tickets_guest_id");
@@ -1893,6 +1909,12 @@ namespace SevenPos.Core.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tickets_users_cashier_id");
+
+                    b.HasOne("SevenPos.Core.Organization.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveredByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_tickets_users_delivered_by_user_id");
 
                     b.HasOne("SevenPos.Core.Guests.Guest", "Guest")
                         .WithMany()

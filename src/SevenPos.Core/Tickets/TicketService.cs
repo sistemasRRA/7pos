@@ -21,7 +21,7 @@ public enum TicketError
 /// <summary>One row of the Tickets list.</summary>
 public record TicketRow(
     Guid Id, int Folio, string PublicOrderId, DateTime CreatedAtUtc, string GuestName,
-    int Garments, decimal Total, decimal BalanceDue, TicketStatus Status);
+    int Garments, decimal Total, decimal BalanceDue, TicketStatus Status, int GarmentsReady = 0);
 
 public enum BalanceFilter { All, Owing, Paid }
 
@@ -271,7 +271,7 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
         .OrderByDescending(t => t.CreatedAtUtc).ThenByDescending(t => t.Folio)
         .Take(MaxListRows + 1)
         .Select(t => new TicketRow(t.Id, t.Folio, t.PublicOrderId, t.CreatedAtUtc, t.Guest!.FullName,
-            t.Garments.Count, t.Total, t.BalanceDue, t.Status))
+            t.Garments.Count, t.Total, t.BalanceDue, t.Status, t.Garments.Count(g => g.Status == GarmentStatus.Assembled)))
         .ToListAsync();
 
     /// <summary>Applies the search fields. Empty fields don't filter.</summary>

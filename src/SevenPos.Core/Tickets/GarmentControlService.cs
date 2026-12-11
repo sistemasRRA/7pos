@@ -100,14 +100,16 @@ public class GarmentControlService(IDbContextFactory<PosDbContext> dbFactory, Ti
         var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
         if (!IsBranchStaff(actor)) return Fail(GarmentControlError.NotAllowed);
 
+        var ticketId = await db.Garments.Where(g => g.Id == garmentId && g.IsActive).Select(g => (Guid?)g.TicketId).SingleOrDefaultAsync();
+        if (ticketId is null) return Fail(GarmentControlError.GarmentNotFound);
+
         await using var transaction = await db.Database.BeginTransactionAsync();
-        // Lock the garment: two people moving it at once run one after the other,
-        // so the second one sees the status the first one left and is refused.
-        var garment = await db.Garments
-            .FromSql($"SELECT * FROM garments WHERE id = {garmentId} FOR UPDATE")
-            .SingleOrDefaultAsync();
-        if (garment is not { IsActive: true }) return Fail(GarmentControlError.GarmentNotFound);
-        var ticket = await db.Tickets.AsNoTracking().SingleAsync(t => t.Id == garment.TicketId);
+        // Lock the ticket, then the garment (always in this order, like the delivery). Two people moving the
+        // same garment run one after the other, so the second one sees the status the first one left and is
+        // refused; two garments of one ticket moved at once each see the other's new status, so the ticket's
+        // status comes out right.
+        var ticket = await db.Tickets.FromSql($"SELECT * FROM tickets WHERE id = {ticketId} FOR UPDATE").SingleAsync();
+        var garment = await db.Garments.FromSql($"SELECT * FROM garments WHERE id = {garmentId} FOR UPDATE").SingleAsync();
         if (ticket.BranchId != actor!.BranchId) return Fail(GarmentControlError.OtherBranch);
         if (ticket.Status == TicketStatus.Cancelled) return Fail(GarmentControlError.TicketCancelled);
         if (garment.Status != shownStatus) return new(garment.Status, GarmentControlError.StatusChanged);
@@ -125,9 +127,20 @@ public class GarmentControlService(IDbContextFactory<PosDbContext> dbFactory, Ti
         });
         garment.Status = to;
         await db.SaveChangesAsync();
+        var statuses = await db.Garments.Where(g => g.TicketId == ticket.Id && g.IsActive).Select(g => g.Status).ToListAsync();
+        ticket.Status = TicketStatusOf(statuses);
+        await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return new(to, null);
     }
+
+    /// <summary>
+    /// A ticket's status from its garments: all in Recepción → Received; all Armado → Ready; any other mix → InProcess.
+    /// </summary>
+    public static TicketStatus TicketStatusOf(IReadOnlyCollection<GarmentStatus> garments) =>
+        garments.All(s => s == GarmentStatus.Dirty) ? TicketStatus.Received
+        : garments.All(s => s == GarmentStatus.Assembled) ? TicketStatus.Ready
+        : TicketStatus.InProcess;
 
     private static bool IsBranchStaff(User? user) => user is { IsActive: true } && user.Role != UserRole.Marketing;
 
