@@ -70,7 +70,7 @@ Follows a "point of sale" layout: the catalog on the left, the ticket always vis
 3. Keyboard: every control shows a focus ring (`:focus-visible`), and "Saltar al contenido" jumps over the menu.
 4. Motion is short (120–200ms) and turns off with the system's "reduce motion" setting.
 5. Amounts use tabular numbers, so they line up in columns.
-6. Screens from 1024px wide show the side menu; smaller screens open it as a drawer from the top bar.
+6. Screens from 1024px wide show the side menu; smaller screens open it as a drawer from the top bar. A menu group (Prendas) opens in place, with its items indented under it and a chevron that turns.
 
 ## Checking a page
 `tools/ui-screenshots.ps1` takes desktop and phone screenshots of any pages with headless Chrome (instructions at the top of the file). Use it before asking for the manual check.
