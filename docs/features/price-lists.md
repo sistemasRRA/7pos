@@ -1,7 +1,7 @@
 # Price lists
 
 ## What it does
-Marketing sets the price of every product in **Lista A**. The other lists follow it by a fixed amount: **Lista AA +$10, Lista B −$10, Lista C −$20** ([ADR 0016](../decisions/0016-price-lists-follow-list-a.md)). Each branch sells from one list, so branches in different zones charge different prices. Branch staff can never create items or type a price ([ADR 0011](../decisions/0011-only-marketing-controls-catalog-and-prices.md)). All prices include IVA ([ADR 0010](../decisions/0010-prices-include-iva.md)).
+Mercadotecnia and Admin set the price of every product in **Lista A** ([ADR 0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)), here or in the product pop-up of [Productos](catalog-admin.md). The other lists follow it by a fixed amount: **Lista AA +$10, Lista B −$10, Lista C −$20** ([ADR 0016](../decisions/0016-price-lists-follow-list-a.md)). Each branch sells from one list, so branches in different zones charge different prices. Branch staff can never create items or type a price ([ADR 0011](../decisions/0011-only-marketing-controls-catalog-and-prices.md), [0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)). All prices include IVA ([ADR 0010](../decisions/0010-prices-include-iva.md)).
 
 ## Rules
 
@@ -18,7 +18,7 @@ Marketing sets the price of every product in **Lista A**. The other lists follow
 8. Prices stored in AA, B or C by an older version are ignored (the migration deletes them).
 
 **Changing prices** (`PriceListService.SetPriceAsync`)
-9. Only an **active user with the Marketing role** may change a price. The role is read from the database on every change, never trusted from the screen.
+9. Only an **active Admin or Marketing user** may change a price ([ADR 0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)). The role is read from the database on every change, never trusted from the screen.
 10. A change **adds a new row** and never edits one ([ADR 0007](../decisions/0007-store-facts-derive-totals.md)). The full history stays, newest first, with who set each price.
 11. A price must be greater than 0, in whole cents, and **more than $20**, so list C stays above $0 (`PriceTooLow`).
 12. Prices are changed **only in list A**. A change in AA, B or C is refused (`DerivedList`); the Precios page shows those lists read-only, with their rule and history.
@@ -39,11 +39,11 @@ Marketing sets the price of every product in **Lista A**. The other lists follow
 - Rules: [`PriceListService`](../../src/SevenPos.Core/Catalog/PriceListService.cs), [`TaxCalculator`](../../src/SevenPos.Core/Catalog/TaxCalculator.cs)
 - Model: [`PriceList`](../../src/SevenPos.Core/Catalog/PriceList.cs) (with `Tier`), [`PriceTier`](../../src/SevenPos.Core/Catalog/PriceTier.cs), [`PriceListItem`](../../src/SevenPos.Core/Catalog/PriceListItem.cs), `Branch.PriceListId`, `UserRole.Marketing`
 - Tests: [`PriceListServiceTests`](../../tests/SevenPos.Core.Tests/PriceListServiceTests.cs), [`TaxCalculatorTests`](../../tests/SevenPos.Core.Tests/TaxCalculatorTests.cs)
-- Screens: [`BranchCatalog.razor`](../../src/SevenPos.UI/Catalog/BranchCatalog.razor) (branch prices with IVA), [`Prices.razor`](../../src/SevenPos.UI/Catalog/Prices.razor) (Marketing)
+- Screens: [`BranchCatalog.razor`](../../src/SevenPos.UI/Catalog/BranchCatalog.razor) (branch prices with IVA), [`Prices.razor`](../../src/SevenPos.UI/Catalog/Prices.razor) (Admin and Mercadotecnia)
 
 ## Not built yet
 - Creating or renaming price lists. Assigning a branch its list is built: Admin → Precios → Sucursales ([real catalog](real-catalog.md)).
-- Creating and deactivating products (Marketing only, per ADR 0011).
+- Creating and deactivating products: built in [catalog admin](catalog-admin.md).
 
 ## Open questions
 - IVA details still to confirm: the rounding method above, per-ticket breakdown, any 8% border-zone branch, CFDI invoicing.

@@ -226,7 +226,7 @@ erDiagram
     }
     service_lines {
         uuid id PK
-        text name UK
+        text name
         int4 sort_order
         timestamptz last_modified_utc
         text sync_status
