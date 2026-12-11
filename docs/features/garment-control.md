@@ -19,9 +19,9 @@ Source: the developer's reference screens and notes ([2026-12-11](../specs/2026-
 
    A garment in another status (En tránsito, Planchado) can't be moved from this page.
 5. **Every change is saved as its own row** in `garment_status_changes`: the garment, its ticket, the user, the time, the status before and after, and whether it was a step back. The garment's current status is updated in the same transaction.
-6. **Two people at once:** the screen sends the status it showed. If the garment changed in the meantime (someone else moved it), nothing is saved and the screen says so and reloads. The garment row is locked (`SELECT … FOR UPDATE`) while it changes.
+6. **Two people at once:** the screen sends the status it showed. If the garment changed in the meantime (someone else moved it), nothing is saved and the screen says so and reloads. The ticket and then the garment are locked (`SELECT … FOR UPDATE`) while it changes, so two garments of the same ticket moved at once still leave the right ticket status.
 7. Only active branch staff (Cashier, Manager, Admin), and only garments of their own branch. Marketing can't.
-8. The ticket's own status does not change yet ([question 2](../specs/2026-12-11-control-prendas.md#questions-for-the-client-spanish-ready-to-send)).
+8. **The ticket's status follows its garments**, in the same transaction: all in Recepción → Recibido; all Armado → Listo para entregar; any other mix → En proceso. A delivered or cancelled ticket keeps its status.
 
 ## Code
 - Rules: [`GarmentControlService`](../../src/SevenPos.Core/Tickets/GarmentControlService.cs), [`GarmentStatusChange`](../../src/SevenPos.Core/Tickets/GarmentStatusChange.cs)
@@ -29,11 +29,8 @@ Source: the developer's reference screens and notes ([2026-12-11](../specs/2026-
 - Screen: [`GarmentControl.razor`](../../src/SevenPos.UI/Tickets/GarmentControl.razor) (`/garments`)
 
 ## Not built yet
-- Moving the ticket to "En proceso" / "Listo" from its garments (question 2).
-- **Confirmar entrega** in Entregas: the next step.
 - Showing a garment's history on screen (the rows are saved).
 
 ## Open questions
 1. ⏸ When does a garment enter Control prendas: when its ticket is fully paid, or as soon as the ticket is created? (We show all.)
-2. ⏸ Should the ticket's status follow its garments?
-3. ⏸ Who may step a garment back (↻): any branch staff, as built, or only the manager?
+2. ⏸ Who may step a garment back (↻): any branch staff, as built, or only the manager?

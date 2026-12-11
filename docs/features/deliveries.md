@@ -1,9 +1,9 @@
 # Entregas (tickets to hand over)
 
 ## What it does
-The **Entregas** page lists the branch's tickets that are still to be handed over, with four cards at the top and the same search box as Consultar tickets. **"Entregar"** opens the **Confirmar entrega** dialog. Confirming the delivery is **not built yet**: it is the next step after [Control prendas](garment-control.md), which marks each garment as Armado (ready).
+The **Entregas** page lists the branch's tickets that are still to be handed over, with four cards at the top and the same search box as Consultar tickets. **"Entregar"** opens the **Confirmar entrega** dialog. **Confirmar entrega** hands the ticket over once [Control prendas](garment-control.md) has every garment in Armado.
 
-Source: the developer's reference screens (2026-12-04).
+Source: the developer's reference screens (2026-12-04, and 2026-12-11 for the confirmation, [notes](../specs/2026-12-11-control-prendas.md)).
 
 ## Rules
 
@@ -13,25 +13,33 @@ Source: the developer's reference screens (2026-12-04).
 3. The cards count the tickets of the search:
    - **Por entregar:** how many
    - **Con saldo:** how many still owe money
-   - **Listos:** how many are "Listo para entregar". Today this is always 0: Control prendas changes the garments, and whether the ticket follows them is an [open question](../specs/2026-12-11-control-prendas.md#questions-for-the-client-spanish-ready-to-send).
+   - **Listos:** how many are "Listo para entregar" (every garment Armado).
    - **Prendas:** how many garments
 4. At most 500 rows, like Consulta de tickets.
 5. Only active branch staff (Cashier, Manager, Admin); Marketing can't.
 
 **The dialog** (`DeliveryDialog`)
-6. Shows the ticket, customer, number of garments and balance.
+6. Shows the ticket, customer, number of garments, how many are Armado, and the balance.
 7. **Nombre de quien recibe** starts with the customer's name; someone else may come for the garments.
 8. A ticket that **still owes** shows a warning (nothing is handed over until it is paid, [answers](../specs/2026-11-28-advance-and-receivables.md)) and a **Cobrar $X** button that opens it in Cobrar.
-9. **Confirmar entrega** is shown but disabled, with a note that it is on hold.
+9. A ticket whose garments are **not all Armado** shows how many are missing and a link to Control prendas.
+10. **Confirmar entrega** is enabled only when the ticket is ready and paid, the name is filled in, and the check **"El cliente confirma que recibe sus prendas"** is marked.
+
+**Confirming** (`DeliveryService.DeliverAsync`)
+11. Refused when the ticket is not the user's branch, is cancelled or already delivered, still owes money, has a garment that is not Armado, or the receiver's name is empty (at most 200 characters).
+12. The ticket becomes **Entregado** with who received it, who handed it over and when. Every garment becomes **Entregado**, with a history row each (Armado → Entregado). Entregado is the final status for now.
+13. The ticket is locked (`SELECT … FOR UPDATE`) while it is delivered: two people confirming at once deliver it once; a payment or a garment change waits for it.
+14. A delivered ticket leaves the list right away.
 
 ## Code
-- Rules: [`TicketService.ListForDeliveryAsync`](../../src/SevenPos.Core/Tickets/TicketService.cs)
-- Tests: [`TicketServiceTests`](../../tests/SevenPos.Core.Tests/TicketServiceTests.cs) (section "Deliveries list")
+- Rules: [`TicketService.ListForDeliveryAsync`](../../src/SevenPos.Core/Tickets/TicketService.cs), [`DeliveryService`](../../src/SevenPos.Core/Tickets/DeliveryService.cs)
+- Tests: [`TicketServiceTests`](../../tests/SevenPos.Core.Tests/TicketServiceTests.cs) (section "Deliveries list"), [`DeliveryServiceTests`](../../tests/SevenPos.Core.Tests/DeliveryServiceTests.cs)
 - Screens: [`Deliveries.razor`](../../src/SevenPos.UI/Tickets/Deliveries.razor) (`/deliveries`), [`DeliveryDialog`](../../src/SevenPos.UI/Tickets/DeliveryDialog.razor); "Ver" reuses `TicketDialog`
 
 ## Not built yet
-- **Confirming the delivery** (⏸): saving who received it, marking the ticket and its garments as delivered, refusing a ticket that still owes. When it is built, it needs a migration for the receiver's name and the delivery time.
+- A signature (`SignatureUrl` exists on the ticket) and printing a delivery receipt.
+- Partial delivery: not allowed; the whole ticket is handed over at once.
 
 ## Open questions
-1. ⏸ What exactly happens on delivery (part of the garment lifecycle questions): is the receiver's name enough, or a signature (`SignatureUrl` exists on the ticket)? Can part of a ticket be delivered?
-2. Does a delivered ticket leave this list right away? (We assume yes.)
+1. ⏸ Is the receiver's name enough, or is a signature needed?
+2. ⏸ What comes after Entregado, if anything ([question 2b](../specs/2026-12-11-control-prendas.md#questions-for-the-client-spanish-ready-to-send))?

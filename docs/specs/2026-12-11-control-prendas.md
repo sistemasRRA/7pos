@@ -41,18 +41,29 @@ Follow-up answers from the developer:
 - The flow is **Recepción → Lavado → Armado**; Armado is the end.
 - Who may use ↻ is **on hold**: build the function now, discuss later.
 
+Later the same day, for **Confirmar entrega** in Entregas, with the reference screens (the Entregas table with Recibido and En proceso tickets, and the "Confirmar entrega" dialog: Ticket, Cliente, Prendas, Saldo, "Al confirmar, el ticket quedará como Entregado…", Nombre de quien recibe, the check "El cliente confirma que recibe sus prendas", Cancelar and Confirmar entrega):
+
+> in the same branch can we finish making the entregas also. so when we do the armado in entrega of that we have the estatus of recibido the second SS is fromt recibido to en proceso and the last one is from proceso. i see thats the last proces so just leave it as finish status and i will ask what is next
+
+Follow-up answers from the developer:
+- A ticket is delivered **only when all its garments are Armado** (the reference allows Entregar from Recibido; we don't).
+- **The ticket's status follows its garments** in Control prendas.
+- **Entregado is the final status** for now; the developer will ask the client what comes after.
+
 ## Our interpretation
 - **Control prendas** is the garment lifecycle (roadmap step 8), used by the **branch**. Its statuses map to the ones already in the code: Recepción = `Dirty`, Lavado = `Washed`, Armado = `Assembled`. En tránsito and Planchado are not used by this flow.
 - Each change moves **one garment** one step and is saved as its own row: the garment, its ticket, who and when, from and to. The ticket and the customer come from the garment's ticket ([2026-11-26 answer 4](2026-11-26-client-answers.md#4-garment-status-history-explanation-pending)).
 - Moving to Armado asks for the check "Confirmo que la prenda está lista para entregar".
-- The ticket's own status does not change yet (question 2).
+- **The ticket's status follows its garments:** all in Recepción → Recibido; all Armado → Listo para entregar; any other mix → En proceso.
+- **Confirmar entrega** needs every garment Armado, no balance (as decided on [2026-11-28](2026-11-28-advance-and-receivables.md)), the receiver's name and the customer's check. Then the ticket and all its garments are Entregado, with who received them, who handed them over and when.
 - The rest of the notes (services per branch, sets with several labels, the delivery check, the Admin selection, the date search in Entregas and the stamps) are separate features, recorded with their questions below.
 
 ## Questions for the client (Spanish, ready to send)
 
 > **Control de prendas**
 > 1. "Al cobrar la prenda moverlo a control de prenda": ¿una prenda entra a Control de prendas solo cuando su ticket está **pagado completo**, o desde que se crea el ticket (aunque no tenga pago o solo tenga anticipo)? Por ahora mostramos todas las prendas de la sucursal que no se han entregado.
-> 2. Cuando todas las prendas de un ticket están en **Armado**, ¿el ticket debe pasar a "Listo para entregar"? Y cuando la primera pasa a Lavado, ¿el ticket pasa a "En proceso"?
+> 2. ~~¿El estatus del ticket sigue a sus prendas?~~ *Answered by the developer 2026-12-11: yes.*
+> 2b. Después de **Entregado**, ¿hay algún otro paso o estatus (por ejemplo, encuesta, garantía o reclamo)?
 > 3. El botón ↻ regresa la prenda un paso (Armado → Lavado → Recepción). ¿Quién puede usarlo: cualquier empleado de la sucursal, o solo el gerente?
 >
 > **Entrega**
