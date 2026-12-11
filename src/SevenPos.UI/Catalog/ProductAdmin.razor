@@ -1,0 +1,223 @@
+@page "/admin/products"
+@layout PosLayout
+@inject CatalogAdminService CatalogService
+@inject PosSession Session
+
+@* Admin › Productos: search and filter the products, and create, edit or deactivate them in a pop-up (name,
+   service, group and the list A price). Rules: docs/features/catalog-admin.md. *@
+
+<PageTitle>Productos · 7Pos</PageTitle>
+
+<header class="page-head">
+    <h1><Icon Name="shirt" Size="26" /> Productos</h1>
+    @if (Session.IsCatalogEditor)
+    {
+        <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nuevo producto</button>
+    }
+</header>
+
+@if (!Session.IsCatalogEditor)
+{
+    <p class="notice">Solo el Administrador y Mercadotecnia administran el catálogo.</p>
+}
+else
+{
+    <div class="filters card">
+        <label class="field search">Buscar
+            <span class="input-icon">
+                <Icon Name="search" Size="18" />
+                <input class="input" type="search" placeholder="Nombre del producto" @bind="_search" @bind:event="oninput" @bind:after="LoadAsync" />
+            </span>
+        </label>
+        <label class="field">Servicio
+            <select class="input" @bind="_serviceFilter" @bind:after="LoadAsync">
+                <option value="">Todos los servicios</option>
+                @foreach (var service in _services)
+                {
+                    <option value="@service.Id">@service.Name</option>
+                }
+            </select>
+        </label>
+        <label class="field">Grupo
+            <select class="input" @bind="_categoryFilter" @bind:after="LoadAsync">
+                <option value="">Todos los grupos</option>
+                @foreach (var category in _categories)
+                {
+                    <option value="@category.Id">@category.Name</option>
+                }
+            </select>
+        </label>
+        @if (_list is not null)
+        {
+            <span class="count">@_list.Rows.Count de @_list.Total</span>
+        }
+    </div>
+
+    @if (_message is not null) { <p class="success" role="status"><span>@_message</span></p> }
+
+    @if (_list is null)
+    {
+        <p>Cargando…</p>
+    }
+    else if (_list.Rows.Count == 0)
+    {
+        <p class="hint">No hay productos con esta búsqueda.</p>
+    }
+    else
+    {
+        <div class="table-card card">
+            <table class="table">
+                <thead><tr><th>Producto</th><th>Servicio</th><th>Grupo</th><th class="num">Precio Lista A</th><th class="actions-col">Acciones</th></tr></thead>
+                <tbody>
+                    @foreach (var product in _list.Rows)
+                    {
+                        <tr>
+                            <td><strong>@product.Name</strong></td>
+                            <td><span class="badge badge-neutral">@product.Service</span></td>
+                            <td><span class="badge">@product.Category</span></td>
+                            <td class="num">@(product.Price is { } price ? Display.Money(price) : "Sin precio")</td>
+                            <td class="actions-col"><div class="row-actions">
+                                <button type="button" class="icon-only" title="Editar" aria-label="Editar @product.Name" @onclick="() => StartEdit(product)"><Icon Name="pencil" Size="18" /></button>
+                                <button type="button" class="icon-only danger-hover" title="Desactivar" aria-label="Desactivar @product.Name" @onclick="() => StartDeactivate(product)"><Icon Name="trash" Size="18" /></button>
+                            </div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@if (_editing)
+{
+    <Modal Title="@(_editingId is null ? "Nuevo producto" : "Editar producto")" OnClose="Close">
+        <form class="form" @onsubmit="SaveAsync">
+            <label class="field">Nombre
+                <input class="input" @bind="_name" @bind:event="oninput" maxlength="@CatalogAdminService.MaxNameLength" placeholder="Ej. MANTEL" autofocus />
+            </label>
+            <div class="two">
+                <label class="field">Servicio
+                    <select class="input" @bind="_serviceId">
+                        <option value="">Elige un servicio</option>
+                        @foreach (var service in _services)
+                        {
+                            <option value="@service.Id">@service.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="field">Grupo
+                    <select class="input" @bind="_categoryId">
+                        <option value="">Elige un grupo</option>
+                        @foreach (var category in _categories)
+                        {
+                            <option value="@category.Id">@category.Name</option>
+                        }
+                    </select>
+                </label>
+            </div>
+            <label class="field">Precio Lista A (IVA incluido)
+                <input class="input" type="number" min="0" step="0.01" inputmode="decimal" @bind="_price" @bind:event="oninput" />
+            </label>
+            <p class="hint">Las listas AA, B y C siguen a la Lista A: +$10, −$10 y −$20. Un cambio de precio queda en el historial.</p>
+            @if (_editingId is not null && _originalServiceId != _serviceId)
+            {
+                <p class="notice"><span>Al cambiar de servicio, el producto ofrecerá los modificadores del nuevo servicio.</span></p>
+            }
+            @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+            <footer class="modal-actions">
+                <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+                <button type="submit" class="primary" disabled="@(!CanSave || _busy)">Guardar</button>
+            </footer>
+        </form>
+    </Modal>
+}
+
+@if (_deactivating is { } target)
+{
+    <Modal Title="Desactivar producto" OnClose="Close">
+        <p>¿Desactivar <strong>@target.Name</strong> de @target.Service? Las sucursales dejarán de venderlo. Los tickets anteriores no cambian.</p>
+        @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+        <footer class="modal-actions">
+            <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+            <button type="button" class="danger" disabled="@_busy" @onclick="DeactivateAsync">Desactivar</button>
+        </footer>
+    </Modal>
+}
+
+@code {
+    /// <summary>Servicios links here with its id, to open the list filtered by that service.</summary>
+    [SupplyParameterFromQuery(Name = "service")] public Guid? ServiceQuery { get; set; }
+
+    private List<ServiceRow> _services = [];
+    private List<Category> _categories = [];
+    private ProductList? _list;
+    private string _search = "";
+    private Guid? _serviceFilter, _categoryFilter;
+
+    private bool _editing;
+    private Guid? _editingId, _originalServiceId;
+    private string _name = "";
+    private Guid? _serviceId, _categoryId;
+    private decimal? _price;
+    private ProductRow? _deactivating;
+    private string? _error, _message;
+    private bool _busy;
+
+    private bool CanSave => !string.IsNullOrWhiteSpace(_name) && _serviceId is not null && _categoryId is not null && _price is > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsCatalogEditor) return;
+        _services = await CatalogService.GetServicesAsync();
+        _categories = await CatalogService.GetCategoriesAsync();
+        _serviceFilter = ServiceQuery;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() =>
+        _list = await CatalogService.GetProductsAsync(new ProductFilter(_search, _serviceFilter, _categoryFilter));
+
+    private void StartNew() =>
+        (_editing, _editingId, _originalServiceId, _name, _serviceId, _categoryId, _price, _error) =
+        (true, null, null, "", _serviceFilter, _categoryFilter, null, null);
+
+    private void StartEdit(ProductRow product) =>
+        (_editing, _editingId, _originalServiceId, _name, _serviceId, _categoryId, _price, _error) =
+        (true, product.Id, product.ServiceLineId, product.Name, product.ServiceLineId, product.CategoryId, product.Price, null);
+
+    private void StartDeactivate(ProductRow product) => (_deactivating, _error) = (product, null);
+    private void Close() => (_editing, _deactivating, _error) = (false, null, null);
+
+    private async Task SaveAsync()
+    {
+        if (Session.CurrentUser is not { } user || !CanSave || _busy) return;
+        _busy = true;
+        try
+        {
+            var form = new ProductForm(_name, _serviceId!.Value, _categoryId!.Value, _price!.Value);
+            var result = _editingId is { } id
+                ? await CatalogService.UpdateProductAsync(user.Id, id, form)
+                : await CatalogService.CreateProductAsync(user.Id, form);
+            if (!result.Succeeded) { _error = CatalogMessages.Error(result.Error!.Value, "producto"); return; }
+            _message = _editingId is null ? $"Producto {_name.Trim()} creado." : $"Producto {_name.Trim()} guardado.";
+            Close();
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DeactivateAsync()
+    {
+        if (Session.CurrentUser is not { } user || _deactivating is not { } target || _busy) return;
+        _busy = true;
+        try
+        {
+            var result = await CatalogService.DeactivateProductAsync(user.Id, target.Id);
+            if (!result.Succeeded) { _error = CatalogMessages.Error(result.Error!.Value, "producto"); return; }
+            _message = $"Producto {target.Name} desactivado.";
+            Close();
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+}

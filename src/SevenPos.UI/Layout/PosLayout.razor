@@ -1,6 +1,7 @@
 @* Layout for every screen that needs a logged-in user. Without a session it sends the user to /login.
    Top bar (7Clean logo, the section's name, the user menu) and a side menu with the sections Ventas and
-   Navegación. In Ventas, the group Prendas opens to show Control prendas, Entregas and Inventario prendas. On small screens the menu is a drawer opened from the top bar. Items without a page yet
+   Navegación. In Navegación, the group Admin opens to show the pages of the user's role (branch staff get a
+   Catálogo link instead). In Ventas, the group Prendas opens to show Control prendas, Entregas and Inventario prendas. On small screens the menu is a drawer opened from the top bar. Items without a page yet
    (Tickets, Operación, Config. Caja) stay hidden until they are built (docs/roadmap.md).
    Design: docs/design.md. *@
 @inherits LayoutComponentBase
@@ -65,7 +66,14 @@
                 }
                 <p class="group">Navegación</p>
                 <ul>
-                    <li><MenuLink Item="AdminItem" Active="AdminItem.IsActive(_path)" /></li>
+                    @if (AdminItems.Count > 0)
+                    {
+                        <li><MenuGroup Label="Admin" Icon="settings" Items="AdminItems" Path="@_path" /></li>
+                    }
+                    else
+                    {
+                        <li><MenuLink Item="CatalogItem" Active="CatalogItem.IsActive(_path)" /></li>
+                    }
                 </ul>
             </nav>
         </aside>
@@ -100,15 +108,28 @@
         new("Caja", "cash", "wallet", Prefixes: ["cash"]),
     ];
 
-    /// <summary>Admin opens on the first tab the role can see.</summary>
-    private MenuItem AdminItem => new("Admin", Session.CurrentUser?.Role == UserRole.Admin ? "admin/users" : "admin/catalog",
-        "settings", Exact: [""], Prefixes: ["admin", "prices"]);
+    private static readonly MenuItem Services = new("Servicios", "admin/services", "layers", Prefixes: ["admin/services"]);
+    private static readonly MenuItem Products = new("Productos", "admin/products", "shirt", Prefixes: ["admin/products"]);
+    private static readonly MenuItem Prices = new("Precios", "admin/prices", "tag", Prefixes: ["admin/prices", "prices"]);
+    private static readonly MenuItem Users = new("Usuarios", "admin/users", "user", Prefixes: ["admin/users"]);
+    private static readonly MenuItem Branches = new("Sucursales", "admin/branches", "store", Prefixes: ["admin/branches"]);
+    /// <summary>Branch staff see the catalog read-only, as a single link.</summary>
+    private static readonly MenuItem CatalogItem = new("Catálogo", "admin/catalog", "grid", Exact: [""], Prefixes: ["admin/catalog"]);
 
-    private string Home => Session.CurrentUser?.Role == UserRole.Marketing ? "admin/catalog" : "tickets/new";
+    /// <summary>The Admin group: the catalog for its editors (Admin and Mercadotecnia, ADR 0017), users and branches for Admin.</summary>
+    private IReadOnlyList<MenuItem> AdminItems => Session.CurrentUser?.Role switch
+    {
+        UserRole.Admin => [Services, Products, Prices, Users, Branches],
+        UserRole.Marketing => [Services, Products, Prices],
+        _ => [],
+    };
+
+    private string Home => Session.CurrentUser?.Role == UserRole.Marketing ? "admin/products" : "tickets/new";
 
     /// <summary>The top bar shows the section's name, like the reference.</summary>
     private string SectionName =>
-        SalesTop.Concat(GarmentItems).Concat(SalesBottom).FirstOrDefault(i => i.IsActive(_path))?.Label ?? (AdminItem.IsActive(_path) ? "Admin" : "");
+        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Concat(AdminItems).Append(CatalogItem)
+            .FirstOrDefault(i => i.IsActive(_path))?.Label ?? "";
 
     protected override void OnInitialized()
     {

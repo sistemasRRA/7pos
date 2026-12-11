@@ -3,13 +3,12 @@
 @inject BranchService BranchService
 @inject PosSession Session
 
-@* Admin: create, edit and deactivate branches. Price lists are assigned by Marketing (Precios → Sucursales).
+@* Admin: create, edit and deactivate branches. Price lists are assigned in Admin › Precios › Sucursales.
    Rules: docs/features/user-admin.md. *@
 
 <PageTitle>Sucursales · 7Pos</PageTitle>
 
 <h1>Sucursales</h1>
-<AdminTabs />
 
 @if (Session.CurrentUser?.Role != UserRole.Admin)
 {
@@ -32,7 +31,7 @@ else
                 <tr class="@(row.Branch.IsActive ? "" : "inactive")">
                     <td>@row.Branch.Name</td>
                     <td class="code">@row.Branch.Code</td>
-                    <td>@(row.PriceListName ?? "Sin lista (la asigna Mercadotecnia)")</td>
+                    <td>@(row.PriceListName ?? "Sin lista (se asigna en Precios)")</td>
                     <td>@row.ActiveUsers</td>
                     <td>@(row.Branch.IsActive ? "Activa" : "Inactiva")</td>
                     <td class="actions">

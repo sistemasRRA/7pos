@@ -8,11 +8,10 @@
 <PageTitle>Precios · 7Pos</PageTitle>
 
 <h1>Listas de precios</h1>
-<AdminTabs />
 
-@if (Session.CurrentUser?.Role != UserRole.Marketing)
+@if (!Session.IsCatalogEditor)
 {
-    <p class="notice">Solo Mercadotecnia puede administrar precios.</p>
+    <p class="notice">Solo el Administrador y Mercadotecnia administran precios.</p>
 }
 else if (_lists is null)
 {
@@ -167,7 +166,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        if (Session.CurrentUser?.Role != UserRole.Marketing) return;
+        if (!Session.IsCatalogEditor) return;
         _lists = await PriceListService.GetPriceListsAsync();
         _branches = await PriceListService.GetBranchesAsync();
         if (_lists.Count > 0)
