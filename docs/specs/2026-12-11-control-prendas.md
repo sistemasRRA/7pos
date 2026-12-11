@@ -56,12 +56,19 @@ After seeing it built, the developer on which tickets Entregas lists:
 >
 > control prenda we do everything until armado then en entregas we just display the one that we did armado in entregas
 
+And on where delivered garments go:
+
+> i see something. so when the status is armado and when we do the entregar. we don't show anymore that in entregas and control prendas. so i think for now create a new status that say entregado and display in inventario prendas. maybe creating another tab there that is prendas entregadas or something like that, what do you think?
+
+Follow-up answers from the developer: a tab in Inventario prendas (recommended), in the same branch.
+
 ## Our interpretation
 - **Control prendas** is the garment lifecycle (roadmap step 8), used by the **branch**. Its statuses map to the ones already in the code: Recepción = `Dirty`, Lavado = `Washed`, Armado = `Assembled`. En tránsito and Planchado are not used by this flow.
 - Each change moves **one garment** one step and is saved as its own row: the garment, its ticket, who and when, from and to. The ticket and the customer come from the garment's ticket ([2026-11-26 answer 4](2026-11-26-client-answers.md#4-garment-status-history-explanation-pending)).
 - Moving to Armado asks for the check "Confirmo que la prenda está lista para entregar".
 - **The ticket's status follows its garments:** all in Recepción → Recibido; all Armado → Listo para entregar; any other mix → En proceso.
 - **Entregas lists only the tickets that are Listo para entregar** (every garment Armado). A ticket still in Recepción or Lavado is worked in Control prendas and doesn't show in Entregas until it is ready.
+- **Delivered garments show in Inventario prendas, tab "Entregadas".** The Entregado status already existed (Confirmar entrega sets it on the ticket and every garment), so no new status is needed. The tab searches by **delivery date** and shows who received and who handed over each one. It also covers most of the "resumen de entregas … buscar por fecha" note (question 9).
 - **Confirmar entrega** needs every garment Armado, no balance (as decided on [2026-11-28](2026-11-28-advance-and-receivables.md)), the receiver's name and the customer's check. Then the ticket and all its garments are Entregado, with who received them, who handed them over and when.
 - The rest of the notes (services per branch, sets with several labels, the delivery check, the Admin selection, the date search in Entregas and the stamps) are separate features, recorded with their questions below.
 
