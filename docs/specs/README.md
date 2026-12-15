@@ -16,5 +16,6 @@ The original requirement documents from the client. They are **inputs, not the s
 | [2026-12-10-price-list-rule.md](2026-12-10-price-list-rule.md) | Lists AA, B and C are list A +$10, −$10 and −$20, for every product |
 | [2026-12-11-control-prendas.md](2026-12-11-control-prendas.md) | Notes and reference screens for Control prendas, Confirmar entrega and delivered garments, with questions |
 | [2026-12-11-catalog-admin.md](2026-12-11-catalog-admin.md) | Catalog admin from reference screens: Servicios, Productos, shared Modificadores and Texturas, with questions |
+| [2026-12-15-promotions-and-coupons.md](2026-12-15-promotions-and-coupons.md) | Promociones and Cupones from reference screens, the Admin sections, and Precios on hold, with questions |
 
 When the client sends a new version, add it here with a date or revision number. Do not overwrite the old one, because decisions refer to specific versions.
