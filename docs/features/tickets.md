@@ -28,7 +28,7 @@ Source: the developer's reference screens (2026-12-04; the search box was added 
 **The ticket view** (`TicketDialog`)
 7. Customer, date and status.
 8. Each garment: product, **service line**, **label** (marcador), its extras and its price.
-9. Subtotal, discounts, total and pending balance.
+9. Subtotal, each discount (promotion, and its coupon code), total and pending balance.
 10. Each payment, oldest first: its naturaleza with a number ("Anticipo 1"), method with card details, **the balance before and after it**, date and amount.
 11. **Factura:** the request if there is one. Otherwise, **"Solicitar factura"** when the ticket is paid in full, or a note saying it can be requested once it is ([invoicing](invoicing.md)).
 12. **"Cobrar"** when the ticket still owes money: it opens the ticket in Cobrar.

@@ -90,7 +90,8 @@ SevenPos.Core/
 │                  ProductModifier, PriceList, PriceListItem, PriceCalculator, TaxCalculator,
 │                  PriceListService, CatalogImporter, CatalogAdminService, ModifierAdminService, CatalogEditors
 ├── Guests/        Guest, GuestAddress, PhoneNumber, GuestService
-├── Tickets/       Ticket, Garment, GarmentModifier, TicketService, GarmentInventoryService
+├── Tickets/       Ticket, Garment, GarmentModifier, TicketDiscount, TicketService, GarmentInventoryService
+├── Promotions/    Promotion, PromotionTarget, Coupon, PromotionCalculator, PromotionService, PromotionAdminService
 ├── Cash/          Shift, Payment, CashWithdrawal, Deposit, BillCount, CardCount, ShiftService, ShiftReportService, PaymentService, ReceivablesService
 ├── Invoicing/     InvoiceRequest, CfdiCatalog, InvoiceService
 ├── Data/          PosDbContext, PosDatabase, SeedData, Migrations
@@ -111,6 +112,7 @@ SevenPos.UI/
 ├── Guests/    GuestSearch (page /guests), GuestPicker, GuestForm, GuestCard
 ├── Catalog/   BranchCatalog (pages / and /admin/catalog), Prices (pages /admin/prices and /prices), ServiceAdmin (page /admin/services), ProductAdmin (page /admin/products), ModifierAdmin (page /admin/modifiers), CatalogMessages
 ├── Cash/      CashDrawer (pages /cash and /cash/cards: CashTab, CardTab, DepositDialog, CloseShiftDialog, BillCounter, CardCounter), CashClosures (page /cash/closures), CorteReport, CashTabs, PaymentTabs, CollectPayment (page /pay), Receivables (page /receivables), PaymentForm, PaymentList, Withdrawals
+├── Promotions/  PromotionAdmin (page /admin/promotions), CouponAdmin (page /admin/coupons), PromotionText
 ├── Login/     PinLogin (page /login), PinPad, TerminalBranchStore
 ├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), PinFields
 ├── Invoicing/ InvoiceRequestForm, InvoiceRequestSummary

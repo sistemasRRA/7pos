@@ -16,7 +16,7 @@ At the counter, the cashier creates a ticket for a customer in three steps: **Cl
 6. A modifier the product does not offer (or an inactive one) is refused. The same modifier sent twice is charged once.
 7. A percentage extra is a percentage of the **list price**, never of the price with other extras: $100 + Almidón 10% + Express 50% = $160 ([ADR 0012](../decisions/0012-percentage-modifiers-on-list-price.md)). Charges are stored in `Modifier.SortOrder`.
 8. Each garment stores its list price (`ListPrice`), its final price (`PriceCharged`) and each extra's charge (`GarmentModifier.ChargeApplied`). Later price changes never change a saved ticket ([data rules](../data-rules.md#3-freeze-prices-at-the-moment-of-sale)).
-9. `Subtotal` = sum of the garment prices; `Discounts` = 0 until promotions exist, because there are **no manual discounts** ([ADR 0013](../decisions/0013-no-manual-discounts.md)); `Total = Subtotal − Discounts`; `BalanceDue = Total − advance`.
+9. `Subtotal` = sum of the garment prices; `Discounts` = the sum of the promotions and coupon the ticket gets, recalculated by the server ([promotions](promotions.md)); there are **no manual discounts** ([ADR 0013](../decisions/0013-no-manual-discounts.md)); `Total = Subtotal − Discounts`; `BalanceDue = Total − advance`.
 10. Prices include IVA. The screen breaks the ticket total down, per ticket ([ADR 0010](../decisions/0010-prices-include-iva.md)).
 
 **Numbers**
@@ -50,7 +50,6 @@ At the counter, the cashier creates a ticket for a customer in three steps: **Cl
 - Screen: [`TicketWizard.razor`](../../src/SevenPos.UI/Tickets/TicketWizard.razor), components [`GuestPicker`](../../src/SevenPos.UI/Guests/GuestPicker.razor), [`ProductPicker`](../../src/SevenPos.UI/Tickets/ProductPicker.razor), [`GarmentCapture`](../../src/SevenPos.UI/Tickets/GarmentCapture.razor), [`TicketPanel`](../../src/SevenPos.UI/Tickets/TicketPanel.razor), [`LineList`](../../src/SevenPos.UI/Tickets/LineList.razor), [`Totals`](../../src/SevenPos.UI/Tickets/Totals.razor)
 
 ## Not built yet
-- Promotions and coupons (roadmap 1b), the only source of discounts.
 - Printing the ticket and labels, the photo step (Phase 2).
 - Searching and opening existing tickets; cancelling a ticket.
 - Editing branch codes.

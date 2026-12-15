@@ -5,7 +5,7 @@ Every screen of a logged-in user has a **top bar** (7Clean logo, the section's n
 
 ## Rules
 1. **Ventas** (hidden for Mercadotecnia): Nueva venta, Consulta de tickets, **Prendas**, Pagos, Caja. **Prendas** is a group that opens to show Control prendas, Entregas and Inventario prendas, in the order of the garment's life ([developer's decision, 2026-12-11](../specs/2026-12-11-control-prendas.md)).
-2. **Navegación:** for Admin and Mercadotecnia, an **Admin** group that opens like Prendas: Servicios, Productos, Modificadores and Precios, plus Usuarios and Sucursales for Admin ([ADR 0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)). Branch staff get a **Catálogo** link instead (`/admin/catalog`, also `/`), read-only.
+2. **Navegación:** for Admin and Mercadotecnia, an **Admin** group that opens like Prendas, in titled sections: **Catálogo** (Servicios, Productos, Modificadores, Precios), **Comercial** (Promociones, Cupones) and, for Admin only, **Operación** (Usuarios, Sucursales) ([ADR 0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md), [promotions](promotions.md)). Branch staff get a **Catálogo** link instead (`/admin/catalog`, also `/`), read-only.
 3. **Pagos** has two tabs: Cobrar (`/pay`) and Por cobrar (`/receivables`). **Inventario prendas** has two: En sucursal (`/inventory`) and Entregadas (`/inventory/delivered`).
 4. Mercadotecnia's home (the brand logo) is Productos; everyone else's is Nueva venta.
 5. A menu item is highlighted on every page of its section (for example Caja on Efectivo, Tarjetas and Cierres de caja).
@@ -19,7 +19,7 @@ Every screen of a logged-in user has a **top bar** (7Clean logo, the section's n
 - The pages still check the role themselves; the menu only hides what a role doesn't use.
 
 ## Code
-- [`PosLayout.razor`](../../src/SevenPos.UI/Layout/PosLayout.razor) (top bar, menu, drawer), [`MenuItem`](../../src/SevenPos.UI/Layout/MenuItem.cs) (which addresses highlight an item), [`MenuLink`](../../src/SevenPos.UI/Layout/MenuLink.razor), [`MenuGroup`](../../src/SevenPos.UI/Layout/MenuGroup.razor) (the Prendas and Admin groups)
+- [`PosLayout.razor`](../../src/SevenPos.UI/Layout/PosLayout.razor) (top bar, menu, drawer), [`MenuItem`](../../src/SevenPos.UI/Layout/MenuItem.cs) (which addresses highlight an item), [`MenuLink`](../../src/SevenPos.UI/Layout/MenuLink.razor), [`MenuGroup`](../../src/SevenPos.UI/Layout/MenuGroup.razor) (the Prendas and Admin groups; `MenuSection` gives a group titled sections)
 - [`TabBar`](../../src/SevenPos.UI/Shared/TabBar.razor), used by [`CashTabs`](../../src/SevenPos.UI/Cash/CashTabs.razor), [`PaymentTabs`](../../src/SevenPos.UI/Cash/PaymentTabs.razor) and [`InventoryTabs`](../../src/SevenPos.UI/Tickets/InventoryTabs.razor)
 
 ## Open questions
