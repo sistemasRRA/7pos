@@ -7,3 +7,4 @@ global using SevenPos.Core.Guests;
 global using SevenPos.Core.Organization;
 global using SevenPos.Core.Tickets;
 global using SevenPos.Core.Invoicing;
+global using SevenPos.Core.Promotions;
