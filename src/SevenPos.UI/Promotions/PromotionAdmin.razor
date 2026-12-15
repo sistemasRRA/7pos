@@ -1,0 +1,336 @@
+@page "/admin/promotions"
+@layout PosLayout
+@inject PromotionAdminService PromotionService
+@inject CatalogAdminService CatalogService
+@inject BranchService Branches
+@inject PosSession Session
+@inject TimeProvider Clock
+
+@* Admin › Promociones: the promotions with their dates, days, branch, uses and status. Admin and Mercadotecnia
+   create, edit and deactivate them in a pop-up. Nueva venta applies them by itself. Rules: docs/features/promotions.md. *@
+
+<PageTitle>Promociones · 7Pos</PageTitle>
+
+<header class="page-head">
+    <h1><Icon Name="percent" Size="26" /> Promociones</h1>
+    @if (Session.IsCatalogEditor)
+    {
+        <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nueva promoción</button>
+    }
+</header>
+
+@if (!Session.IsCatalogEditor)
+{
+    <p class="notice">Solo el Administrador y Mercadotecnia administran las promociones.</p>
+}
+else if (_list is null)
+{
+    <p>Cargando…</p>
+}
+else
+{
+    <StatRow>
+        <StatCard Label="Total promociones" Value="@_list.Rows.Count.ToString()" />
+        <StatCard Label="Vigentes" Value="@_list.Current.ToString()" Tone="green" />
+        <StatCard Label="Usos totales" Value="@_list.Uses.ToString()" Tone="grey" />
+    </StatRow>
+
+    @if (_message is not null) { <p class="success" role="status"><span>@_message</span></p> }
+
+    @if (_list.Rows.Count == 0)
+    {
+        <p class="hint">Aún no hay promociones. Crea la primera con <strong>Nueva promoción</strong>.</p>
+    }
+    else
+    {
+        <div class="table-card card">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Nombre</th><th>Tipo</th><th>Descripción</th><th>Vigencia</th><th>Días</th><th>Sucursal</th>
+                        <th class="num">Usos</th><th>Estado</th><th class="actions-col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _list.Rows)
+                    {
+                        var (status, badge) = PromotionText.Status(row.Status);
+                        <tr>
+                            <td class="name">
+                                <strong>@row.Name</strong>
+                                @if (!row.Combinable) { <span class="sub">No se combina</span> }
+                            </td>
+                            <td><span class="badge badge-neutral">@PromotionText.ShortType(row.Type)</span></td>
+                            <td class="description">@PromotionText.Description(row)</td>
+                            <td class="dates">@Display.Date(row.StartsOn)<br />– @Display.Date(row.EndsOn)</td>
+                            <td>@PromotionText.Days(row.Days)</td>
+                            <td class="nowrap">@(row.Branch ?? "Toda la red")</td>
+                            <td class="num">@row.Uses</td>
+                            <td><span class="badge @badge">@status</span></td>
+                            <td class="actions-col"><div class="row-actions">
+                                <button type="button" class="icon-only" title="Editar" aria-label="Editar @row.Name" @onclick="() => StartEdit(row)"><Icon Name="pencil" Size="18" /></button>
+                                <button type="button" class="icon-only danger-hover" title="Desactivar" aria-label="Desactivar @row.Name" @onclick="() => StartDeactivate(row)"><Icon Name="trash" Size="18" /></button>
+                            </div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@if (_editing)
+{
+    <Modal Title="@(_editingId is null ? "Nueva promoción" : "Editar promoción")" OnClose="Close">
+        <form class="form" @onsubmit="SaveAsync">
+            <label class="field">Nombre
+                <input class="input" @bind="_name" @bind:event="oninput" maxlength="@CatalogAdminService.MaxNameLength" placeholder="Ej. 2×1 en Planchado" autofocus />
+            </label>
+
+            <label class="field">Tipo
+                <select class="input" @bind="_type">
+                    @foreach (var type in PromotionText.Types)
+                    {
+                        <option value="@type">@PromotionText.Type(type)</option>
+                    }
+                </select>
+            </label>
+
+            @if (_type is PromotionType.VolumePercentOff or PromotionType.VolumeFixedPrice)
+            {
+                <div class="two">
+                    <label class="field">Mínimo de prendas
+                        <input class="input" type="number" min="2" step="1" inputmode="numeric" @bind="_minGarments" @bind:event="oninput" />
+                    </label>
+                    @if (_type == PromotionType.VolumeFixedPrice)
+                    {
+                        <label class="field">Precio por prenda ($)
+                            <input class="input" type="number" min="0" step="0.01" inputmode="decimal" @bind="_fixedPrice" @bind:event="oninput" />
+                        </label>
+                    }
+                    else
+                    {
+                        <label class="field">Descuento (%)
+                            <input class="input" type="number" min="0" max="100" step="0.01" inputmode="decimal" @bind="_percent" @bind:event="oninput" />
+                        </label>
+                    }
+                </div>
+            }
+            else if (_type is PromotionType.PercentOff or PromotionType.Coupon)
+            {
+                <label class="field">Descuento (%)
+                    <input class="input" type="number" min="0" max="100" step="0.01" inputmode="decimal" @bind="_percent" @bind:event="oninput" />
+                </label>
+            }
+            <p class="hint">@TypeHint</p>
+
+            <fieldset class="field plain">
+                <legend>Aplica a</legend>
+                <div class="segmented" role="radiogroup" aria-label="Aplica a">
+                    @foreach (var scope in new[] { PromotionScope.Ticket, PromotionScope.Services, PromotionScope.Products })
+                    {
+                        <button type="button" role="radio" aria-checked="@(_scope == scope ? "true" : "false")" @onclick="() => SetScope(scope)">@PromotionText.Scope(scope)</button>
+                    }
+                </div>
+                @if (_scope == PromotionScope.Services)
+                {
+                    <div class="chips targets" role="group" aria-label="Servicios">
+                        @foreach (var service in _services)
+                        {
+                            <CheckChip Label="@service.Name" On="_targetIds.Contains(service.Id)" OnToggle="() => Toggle(service.Id)" />
+                        }
+                    </div>
+                }
+                else if (_scope == PromotionScope.Products)
+                {
+                    <label class="input-icon targets-search">
+                        <Icon Name="search" Size="18" />
+                        <input class="input" type="search" @bind="_productSearch" @bind:event="oninput" placeholder="Buscar producto o servicio" aria-label="Buscar producto" />
+                    </label>
+                    <div class="chips targets" role="group" aria-label="Productos">
+                        @foreach (var product in VisibleProducts)
+                        {
+                            <CheckChip Label="@($"{product.Name} · {product.Service}")" On="_targetIds.Contains(product.Id)" OnToggle="() => Toggle(product.Id)" />
+                        }
+                    </div>
+                    <p class="hint">@_targetIds.Count elegido(s). @(MatchingProducts.Count() > MaxProductsShown ? $"Se muestran {MaxProductsShown}; busca para ver otros." : "")</p>
+                }
+            </fieldset>
+
+            <div class="two">
+                <label class="field">Fecha inicio
+                    <input class="input" type="date" @bind="_startsOn" />
+                </label>
+                <label class="field">Fecha fin
+                    <input class="input" type="date" @bind="_endsOn" />
+                </label>
+            </div>
+
+            <fieldset class="field plain">
+                <legend>Días válidos</legend>
+                <div class="chips days" role="group" aria-label="Días válidos">
+                    @foreach (var (day, label) in PromotionText.Week)
+                    {
+                        <CheckChip Label="@label" On="_days.HasFlag(day)" OnToggle="() => _days ^= day" />
+                    }
+                </div>
+            </fieldset>
+
+            <label class="field">Sucursal
+                <select class="input" @bind="_branchId">
+                    <option value="">Toda la red</option>
+                    @foreach (var branch in _branches)
+                    {
+                        <option value="@branch.Id">@branch.Name</option>
+                    }
+                </select>
+            </label>
+
+            <label class="toggle">
+                <span><strong>Combinable</strong><small>Se suma a otras promociones y cupones del mismo ticket. Si no, el cliente recibe la que más le conviene.</small></span>
+                <input type="checkbox" role="switch" class="switch" @bind="_combinable" />
+            </label>
+            <label class="toggle">
+                <span><strong>Activa</strong><small>Apagada, no se aplica aunque esté en fechas.</small></span>
+                <input type="checkbox" role="switch" class="switch" @bind="_enabled" />
+            </label>
+
+            @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+            <footer class="modal-actions">
+                <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+                <button type="submit" class="primary" disabled="@(string.IsNullOrWhiteSpace(_name) || _busy)">Guardar</button>
+            </footer>
+        </form>
+    </Modal>
+}
+
+@if (_deactivating is { } target)
+{
+    <Modal Title="Desactivar promoción" OnClose="Close">
+        <p>¿Desactivar <strong>@target.Name</strong>? Deja de aplicarse en Nueva venta y sale de la lista. Los tickets anteriores conservan su descuento.</p>
+        @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+        <footer class="modal-actions">
+            <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+            <button type="button" class="danger" disabled="@_busy" @onclick="DeactivateAsync">Desactivar</button>
+        </footer>
+    </Modal>
+}
+
+@code {
+    private const int MaxProductsShown = 60;
+
+    private PromotionList? _list;
+    private List<ServiceRow> _services = [];
+    private IReadOnlyList<ProductRow> _products = [];
+    private List<Branch> _branches = [];
+
+    private bool _editing;
+    private Guid? _editingId;
+    private string _name = "";
+    private PromotionType _type = PromotionType.PercentOff;
+    private PromotionScope _scope = PromotionScope.Ticket;
+    private decimal? _percent, _fixedPrice;
+    private int? _minGarments;
+    private HashSet<Guid> _targetIds = [];
+    private string _productSearch = "";
+    private DateOnly _startsOn, _endsOn;
+    private ValidDays _days = ValidDays.All;
+    private string _branchId = "";
+    private bool _enabled = true, _combinable = true;
+
+    private PromotionRow? _deactivating;
+    private string? _error, _message;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsCatalogEditor) return;
+        _services = await CatalogService.GetServicesAsync();
+        _products = (await CatalogService.GetProductsAsync(new ProductFilter())).Rows;
+        _branches = (await Branches.GetAllAsync()).Select(b => b.Branch).Where(b => b.IsActive).OrderBy(b => b.Name).ToList();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => _list = await PromotionService.GetPromotionsAsync();
+
+    private string TypeHint => _type switch
+    {
+        PromotionType.BuyTwoPayOne => "Por cada 2 prendas, la más barata es gratis.",
+        PromotionType.PercentOff => "Se descuenta de cada prenda a la que aplica.",
+        PromotionType.VolumePercentOff => "El descuento aplica cuando el ticket lleva al menos ese número de prendas a las que aplica.",
+        PromotionType.VolumeFixedPrice => "Con el mínimo de prendas, cada una cuesta ese precio (si ya costaba menos, no cambia).",
+        _ => "Solo aplica cuando el cajero escribe un cupón ligado a esta promoción. Crea los códigos en Cupones.",
+    };
+
+    private IEnumerable<ProductRow> MatchingProducts => string.IsNullOrWhiteSpace(_productSearch)
+        ? _products
+        : _products.Where(p => p.Name.Contains(_productSearch.Trim(), StringComparison.CurrentCultureIgnoreCase)
+                               || p.Service.Contains(_productSearch.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
+    /// <summary>The chosen products first, so they can be unticked without searching; then the matches.</summary>
+    private IEnumerable<ProductRow> VisibleProducts =>
+        _products.Where(p => _targetIds.Contains(p.Id))
+            .Concat(MatchingProducts.Where(p => !_targetIds.Contains(p.Id)).Take(MaxProductsShown));
+
+    private void SetScope(PromotionScope scope)
+    {
+        if (scope != _scope) _targetIds = [];
+        _scope = scope;
+    }
+
+    private void Toggle(Guid id)
+    {
+        if (!_targetIds.Remove(id)) _targetIds.Add(id);
+    }
+
+    private void StartNew()
+    {
+        var today = Display.LocalToday(Clock);
+        (_editing, _editingId, _name, _type, _scope, _percent, _minGarments, _fixedPrice) = (true, null, "", PromotionType.PercentOff, PromotionScope.Ticket, null, null, null);
+        (_targetIds, _productSearch, _startsOn, _endsOn, _days, _branchId, _enabled, _combinable, _error) = ([], "", today, today.AddMonths(1), ValidDays.All, "", true, true, null);
+    }
+
+    private void StartEdit(PromotionRow row)
+    {
+        (_editing, _editingId, _name, _type, _scope, _percent, _minGarments, _fixedPrice) = (true, row.Id, row.Name, row.Type, row.Scope, row.Percent, row.MinGarments, row.FixedPrice);
+        (_targetIds, _productSearch, _startsOn, _endsOn, _days, _branchId, _enabled, _combinable, _error) =
+            (row.Targets.Select(t => t.Id).ToHashSet(), "", row.StartsOn, row.EndsOn, row.Days, row.BranchId?.ToString() ?? "", row.Enabled, row.Combinable, null);
+    }
+
+    private void StartDeactivate(PromotionRow row) => (_deactivating, _error) = (row, null);
+    private void Close() => (_editing, _deactivating, _error) = (false, null, null);
+
+    private async Task SaveAsync()
+    {
+        if (Session.CurrentUser is not { } user || _busy) return;
+        _busy = true;
+        try
+        {
+            var form = new PromotionForm(_name, _type, _scope, _percent, _minGarments, _fixedPrice, _targetIds, _startsOn, _endsOn, _days,
+                Guid.TryParse(_branchId, out var branch) ? branch : null, _enabled, _combinable);
+            var result = _editingId is { } id
+                ? await PromotionService.UpdatePromotionAsync(user.Id, id, form)
+                : await PromotionService.CreatePromotionAsync(user.Id, form);
+            if (!result.Succeeded) { _error = PromotionText.Error(result.Error!.Value); return; }
+            _message = _editingId is null ? $"Promoción {_name.Trim()} creada." : $"Promoción {_name.Trim()} guardada.";
+            Close();
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DeactivateAsync()
+    {
+        if (Session.CurrentUser is not { } user || _deactivating is not { } target || _busy) return;
+        _busy = true;
+        try
+        {
+            var result = await PromotionService.DeactivatePromotionAsync(user.Id, target.Id);
+            if (!result.Succeeded) { _error = PromotionText.Error(result.Error!.Value); return; }
+            _message = $"Promoción {target.Name} desactivada.";
+            Close();
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+}

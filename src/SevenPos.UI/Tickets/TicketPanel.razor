@@ -1,5 +1,6 @@
 @* The ticket being captured, always visible at the right of Nueva venta: the customer, the garments, the
-   totals and the main action. Read-only when OnRemove and OnContinue are not set (the Cobrar step). *@
+   coupon, the totals with the promotions it gets, and the main action. The garments are read-only when OnRemove
+   and OnContinue are not set (the Cobrar step). The discounts are a preview; the server recalculates them. *@
 
 <section class="ticket card" aria-label="Ticket">
     <header>
@@ -34,7 +35,33 @@
         <footer>
             @if (Lines.Count > 0)
             {
-                <Totals Total="Lines.Sum(l => l.Total)" Pieces="Lines.Sum(l => l.Quantity)" />
+                @if (OnCouponChanged.HasDelegate)
+                {
+                    <div class="coupon">
+                        @if (Coupon is { } applied)
+                        {
+                            <div class="coupon-applied @(CouponError is null ? "ok" : "bad")">
+                                <Icon Name="ticket" Size="16" />
+                                <span class="mono">@applied</span>
+                                <button type="button" class="link" @onclick="() => OnCouponChanged.InvokeAsync(null)">Quitar</button>
+                            </div>
+                            @if (CouponError is { } error)
+                            {
+                                <p class="error" role="alert"><span>@PromotionText.Error(error)</span></p>
+                            }
+                        }
+                        else
+                        {
+                            <form class="coupon-form" @onsubmit="ApplyAsync">
+                                <input class="input mono" @bind="_code" @bind:event="oninput" placeholder="Cupón o código"
+                                       aria-label="Cupón o código" maxlength="@PromotionAdminService.MaxCodeLength" autocomplete="off" spellcheck="false" />
+                                <button type="submit" class="secondary" disabled="@string.IsNullOrWhiteSpace(_code)">Aplicar</button>
+                            </form>
+                        }
+                    </div>
+                }
+                <Totals Total="Total" Pieces="Lines.Sum(l => l.Quantity)"
+                        Discounts="@Discounts.Select(d => (d.Promotion.Name, d.Amount)).ToList()" />
             }
             @if (OnContinue.HasDelegate)
             {
@@ -52,4 +79,21 @@
     [Parameter] public EventCallback<TicketLine> OnRemove { get; set; }
     [Parameter] public EventCallback OnChangeGuest { get; set; }
     [Parameter] public EventCallback OnContinue { get; set; }
+    /// <summary>The promotions the ticket gets now (PromotionService.PreviewAsync).</summary>
+    [Parameter] public IReadOnlyList<AppliedDiscount> Discounts { get; set; } = [];
+    /// <summary>The coupon typed, upper case, and why it gives nothing (if so).</summary>
+    [Parameter] public string? Coupon { get; set; }
+    [Parameter] public CouponError? CouponError { get; set; }
+    /// <summary>Shows the coupon field. Null removes the coupon.</summary>
+    [Parameter] public EventCallback<string?> OnCouponChanged { get; set; }
+
+    private string _code = "";
+
+    private decimal Total => Lines.Sum(l => l.Total) - Discounts.Sum(d => d.Amount);
+
+    private async Task ApplyAsync()
+    {
+        await OnCouponChanged.InvokeAsync(PromotionAdminService.NormalizeCode(_code));
+        _code = "";
+    }
 }

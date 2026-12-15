@@ -1,0 +1,12 @@
+@* A chip that is ticked or not (a service in Aplica a, a day in Días válidos). Its group has role="group". *@
+
+<button type="button" class="chip" role="checkbox" aria-checked="@(On ? "true" : "false")" @onclick="OnToggle">
+    @if (On) { <Icon Name="check" Size="16" /> }
+    @Label
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public bool On { get; set; }
+    [Parameter] public EventCallback OnToggle { get; set; }
+}

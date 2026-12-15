@@ -21,6 +21,10 @@ public static class Display
     public static string DateTime(DateTime utc) =>
         BusinessTime.ToLocal(utc).ToString("dd/MM/yyyy HH:mm", Culture);
 
+    /// <summary>A discount line of a ticket: the promotion, and the coupon typed if any ("Apertura · APERTURASAT").</summary>
+    public static string Discount(TicketDiscount discount) =>
+        discount.Coupon is { } coupon ? $"{discount.Description} · {coupon.Code}" : discount.Description;
+
     /// <summary>Money in Mexican pesos: $1,234.50.</summary>
     public static string Money(decimal amount) => amount.ToString("C2", Culture);
 

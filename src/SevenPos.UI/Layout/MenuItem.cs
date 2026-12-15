@@ -11,3 +11,6 @@ public record MenuItem(string Label, string Href, string Icon, string[]? Exact =
         || (Prefixes ?? []).Any(p => string.Equals(path, p, StringComparison.OrdinalIgnoreCase)
                                      || path.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase));
 }
+
+/// <summary>A titled part of a menu group, e.g. Catálogo or Comercial inside Admin.</summary>
+public record MenuSection(string Label, IReadOnlyList<MenuItem> Items);

@@ -5,6 +5,7 @@ using SevenPos.Core.Data;
 using SevenPos.Core.Guests;
 using SevenPos.Core.Invoicing;
 using SevenPos.Core.Organization;
+using SevenPos.Core.Promotions;
 using SevenPos.Core.Tickets;
 using SevenPos.Web.Components;
 
@@ -30,6 +31,8 @@ builder.Services.AddScoped<PriceListService>();
 builder.Services.AddScoped<CatalogAdminService>();
 builder.Services.AddScoped<ModifierAdminService>();
 builder.Services.AddScoped<TicketService>();
+builder.Services.AddScoped<PromotionService>();
+builder.Services.AddScoped<PromotionAdminService>();
 builder.Services.AddScoped<GarmentInventoryService>();
 builder.Services.AddScoped<GarmentControlService>();
 builder.Services.AddScoped<DeliveryService>();

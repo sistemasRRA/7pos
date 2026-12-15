@@ -1,4 +1,5 @@
-@* A ticket's totals. Prices already include IVA, so it is broken down, never added (ADR 0010). *@
+@* A ticket's totals. Prices already include IVA, so it is broken down, never added (ADR 0010).
+   With promotions, the garments' amount comes first, then each discount, then the breakdown of what is charged. *@
 
 @{ var tax = TaxCalculator.Breakdown(Total); }
 <dl class="totals">
@@ -6,12 +7,23 @@
     {
         <dt>Prendas</dt><dd>@pieces</dd>
     }
+    @if (Discounts is { Count: > 0 } discounts)
+    {
+        <dt>Importe</dt><dd>@Display.Money(Total + discounts.Sum(d => d.Amount))</dd>
+        @foreach (var (label, amount) in discounts)
+        {
+            <dt class="discount"><Icon Name="percent" Size="14" /> @label</dt><dd class="discount">−@Display.Money(amount)</dd>
+        }
+    }
     <dt>Subtotal</dt><dd>@Display.Money(tax.Subtotal)</dd>
     <dt>IVA (16%)</dt><dd>@Display.Money(tax.Iva)</dd>
     <dt class="total">Total</dt><dd class="total">@Display.Money(tax.Total)</dd>
 </dl>
 
 @code {
+    /// <summary>What the customer pays, after discounts.</summary>
     [Parameter, EditorRequired] public decimal Total { get; set; }
     [Parameter] public int? Pieces { get; set; }
+    /// <summary>The promotions and coupon taken off, each with its name.</summary>
+    [Parameter] public IReadOnlyList<(string Label, decimal Amount)>? Discounts { get; set; }
 }

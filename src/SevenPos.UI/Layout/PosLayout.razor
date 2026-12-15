@@ -66,9 +66,9 @@
                 }
                 <p class="group">Navegación</p>
                 <ul>
-                    @if (AdminItems.Count > 0)
+                    @if (AdminSections.Count > 0)
                     {
-                        <li><MenuGroup Label="Admin" Icon="settings" Items="AdminItems" Path="@_path" /></li>
+                        <li><MenuGroup Label="Admin" Icon="settings" Sections="AdminSections" Path="@_path" /></li>
                     }
                     else
                     {
@@ -112,24 +112,31 @@
     private static readonly MenuItem Products = new("Productos", "admin/products", "shirt", Prefixes: ["admin/products"]);
     private static readonly MenuItem Modifiers = new("Modificadores", "admin/modifiers", "sliders", Prefixes: ["admin/modifiers"]);
     private static readonly MenuItem Prices = new("Precios", "admin/prices", "tag", Prefixes: ["admin/prices", "prices"]);
+    private static readonly MenuItem Promotions = new("Promociones", "admin/promotions", "percent", Prefixes: ["admin/promotions"]);
+    private static readonly MenuItem Coupons = new("Cupones", "admin/coupons", "ticket", Prefixes: ["admin/coupons"]);
     private static readonly MenuItem Users = new("Usuarios", "admin/users", "user", Prefixes: ["admin/users"]);
     private static readonly MenuItem Branches = new("Sucursales", "admin/branches", "store", Prefixes: ["admin/branches"]);
     /// <summary>Branch staff see the catalog read-only, as a single link.</summary>
     private static readonly MenuItem CatalogItem = new("Catálogo", "admin/catalog", "grid", Exact: [""], Prefixes: ["admin/catalog"]);
 
-    /// <summary>The Admin group: the catalog for its editors (Admin and Mercadotecnia, ADR 0017), users and branches for Admin.</summary>
-    private IReadOnlyList<MenuItem> AdminItems => Session.CurrentUser?.Role switch
+    /// <summary>
+    /// The Admin group: the catalog and the promotions for their editors (Admin and Mercadotecnia, ADR 0017 and 0019),
+    /// users and branches for Admin.
+    /// </summary>
+    private IReadOnlyList<MenuSection> AdminSections => Session.CurrentUser?.Role switch
     {
-        UserRole.Admin => [Services, Products, Modifiers, Prices, Users, Branches],
-        UserRole.Marketing => [Services, Products, Modifiers, Prices],
+        UserRole.Admin => [CatalogSection, CommercialSection, new("Operación", [Users, Branches])],
+        UserRole.Marketing => [CatalogSection, CommercialSection],
         _ => [],
     };
+    private static readonly MenuSection CatalogSection = new("Catálogo", [Services, Products, Modifiers, Prices]);
+    private static readonly MenuSection CommercialSection = new("Comercial", [Promotions, Coupons]);
 
     private string Home => Session.CurrentUser?.Role == UserRole.Marketing ? "admin/products" : "tickets/new";
 
     /// <summary>The top bar shows the section's name, like the reference.</summary>
     private string SectionName =>
-        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Concat(AdminItems).Append(CatalogItem)
+        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Concat(AdminSections.SelectMany(s => s.Items)).Append(CatalogItem)
             .FirstOrDefault(i => i.IsActive(_path))?.Label ?? "";
 
     protected override void OnInitialized()
