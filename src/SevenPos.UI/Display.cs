@@ -21,6 +21,18 @@ public static class Display
     public static string DateTime(DateTime utc) =>
         BusinessTime.ToLocal(utc).ToString("dd/MM/yyyy HH:mm", Culture);
 
+    /// <summary>A UTC timestamp as the local time: 15:00.</summary>
+    public static string Time(DateTime utc) => BusinessTime.ToLocal(utc).ToString("HH:mm", Culture);
+
+    /// <summary>A day with its name: "sábado 19/12/2026".</summary>
+    public static string LongDay(DateOnly day) => day.ToString("dddd dd/MM/yyyy", Culture);
+
+    /// <summary>A weight as typed, without trailing zeros: "6.5 kg".</summary>
+    public static string Kilos(decimal kilos) => kilos.ToString("#,0.#######", Culture) + " kg";
+
+    /// <summary>What a load sold by the kilo pays: "Peso 4 kg · se cobran 6 kg".</summary>
+    public static string Kilos(decimal weight, int charged) => $"Peso {Kilos(weight)} · se cobran {Kilos(charged)}";
+
     /// <summary>A discount line of a ticket: the promotion, and the coupon typed if any ("Apertura · APERTURASAT").</summary>
     public static string Discount(TicketDiscount discount) =>
         discount.Coupon is { } coupon ? $"{discount.Description} · {coupon.Code}" : discount.Description;

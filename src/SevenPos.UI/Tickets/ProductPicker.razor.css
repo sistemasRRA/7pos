@@ -24,12 +24,12 @@ h3:first-of-type { margin-top: 0; }
 .product.added { border-color: var(--color-accent); }
 .thumb {
     display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-md);
-    background: var(--color-primary-soft); color: var(--color-primary);
+    background: var(--color-primary-soft); color: var(--color-primary-text);
 }
 .name { font-weight: var(--weight-semibold); line-height: 1.25; overflow-wrap: anywhere; }
 .price { margin-top: auto; font-size: var(--text-lg); font-weight: var(--weight-bold); color: var(--color-primary-strong); font-variant-numeric: tabular-nums; }
 .in-ticket {
     position: absolute; top: var(--space-3); right: var(--space-3);
     min-width: 28px; padding: 2px var(--space-2); border-radius: var(--radius-full);
-    background: var(--color-accent); color: #1c2a06; font-size: var(--text-sm); font-weight: var(--weight-bold); text-align: center;
+    background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-sm); font-weight: var(--weight-bold); text-align: center;
 }

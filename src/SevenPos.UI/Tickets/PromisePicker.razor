@@ -1,0 +1,52 @@
+@* "Entrega": when the ticket is promised to the customer. The day, then one of its times (9, 12, 15 or 18 h), only
+   those the garments allow (DeliveryPromise). It is a controlled component: Nueva venta keeps the value.
+   Rules: docs/features/delivery-promise.md. *@
+
+<section class="promise card" aria-labelledby="promise-title">
+    <h2 id="promise-title"><Icon Name="clock" Size="20" /> Entrega</h2>
+    <div class="row">
+        <label class="field day">Día
+            <select class="input" value="@Day.ToString("yyyy-MM-dd")" @onchange="ChangeDayAsync">
+                @foreach (var day in Days)
+                {
+                    <option value="@day.ToString("yyyy-MM-dd")">@Display.LongDay(day)</option>
+                }
+            </select>
+        </label>
+        <div class="field">
+            <span id="promise-time">Hora</span>
+            <div class="chips" role="radiogroup" aria-labelledby="promise-time">
+                @foreach (var slot in Options.SlotsUtc.Where(s => BusinessTime.LocalDate(s) == Day))
+                {
+                    var on = slot == Value;
+                    <button type="button" class="chip" role="radio" aria-checked="@(on ? "true" : "false")" @onclick="() => ValueChanged.InvokeAsync(slot)">
+                        @if (on) { <Icon Name="check" Size="16" /> }
+                        @Display.Time(slot)
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+    <p class="hint">Se propone <strong>@Display.DateTime(Options.SuggestedUtc)</strong>. Lo más tarde que se puede prometer es @Display.DateTime(Options.SlotsUtc[^1]).</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public PromiseOptions Options { get; set; } = default!;
+    /// <summary>The time chosen, one of the options' slots (UTC).</summary>
+    [Parameter, EditorRequired] public DateTime Value { get; set; }
+    [Parameter] public EventCallback<DateTime> ValueChanged { get; set; }
+
+    private DateOnly Day => BusinessTime.LocalDate(Value);
+    private IEnumerable<DateOnly> Days => Options.SlotsUtc.Select(BusinessTime.LocalDate).Distinct();
+
+    /// <summary>Another day keeps the hour if that day has it; if not, its first one.</summary>
+    private async Task ChangeDayAsync(ChangeEventArgs e)
+    {
+        if (!DateOnly.TryParseExact(e.Value as string, "yyyy-MM-dd", out var day)) return;
+        var slots = Options.SlotsUtc.Where(s => BusinessTime.LocalDate(s) == day).ToList();
+        if (slots.Count == 0) return;
+        var hour = BusinessTime.ToLocal(Value).Hour;
+        var same = slots.FindIndex(s => BusinessTime.ToLocal(s).Hour == hour);
+        await ValueChanged.InvokeAsync(slots[Math.Max(same, 0)]);
+    }
+}

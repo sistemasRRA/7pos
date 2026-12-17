@@ -20,5 +20,7 @@ The original requirement documents from the client. They are **inputs, not the s
 | [2026-12-16-choosing-promotions.md](2026-12-16-choosing-promotions.md) | The cashier selects promotions or types a code in Nueva venta; each promotion once per customer, with questions |
 | [2026-12-17-operations.md](2026-12-17-operations.md) | Operación: Sucursales with a price list per service, Usuarios by branch with search, and Monedas, with questions on paying in other currencies |
 | [2026-12-17-config-caja.md](2026-12-17-config-caja.md) | Config. Caja from reference screens: ticket settings per branch (logo, details, printers, contracts, markers), printing and email notifications later, with questions |
+| [2026-12-17-delivery-promise.md](2026-12-17-delivery-promise.md) | The client's five points: a delivery slot per ticket (9, 12, 15, 18 h), the promise and delivery time per branch, the daily production list, and a notice over 48 hours, with questions |
+| [2026-12-17-promise-laundry-menu.md](2026-12-17-promise-laundry-menu.md) | Promise times (24 h urgent, 48 to 72 h standard, 7PLUS 20 days), Lavandería at $69 per kilo with a minimum of 6 kg, and Operaciones removed from the menu, with questions |
 
 When the client sends a new version, add it here with a date or revision number. Do not overwrite the old one, because decisions refer to specific versions.

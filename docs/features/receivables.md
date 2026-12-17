@@ -12,7 +12,7 @@ Receivables are **not stored separately**. They are read from the tickets and th
 2. A ticket stays receivable **until it is paid or cancelled**. There is no overdue limit (cancelling with double approval is on hold, see the answers).
 
 **Por cobrar page** (`GetForBranchAsync`)
-3. It lists the receivables of the **user's branch**, oldest first, with folio, order number, customer, phone, date, total, paid, balance and the total of all balances.
+3. It lists the receivables of the **user's branch**, oldest first, **10 per page**, with folio, order number, customer, phone, date, total, paid and balance. The cards (the total of all balances, how many tickets, the oldest) count every page.
 4. **Days owed** are calendar days in Mexico City since the ticket was created: a ticket from today is 0, one from 23:00 yesterday is 1.
 5. Only active branch staff (Cashier, Manager, Admin) can see it; Marketing cannot.
 6. Tapping a ticket opens it in **Cobrar** (`/pay?ticket={id}`), only if it belongs to the user's branch.

@@ -49,11 +49,11 @@ else
             <label class="field search">Buscar
                 <span class="input-icon">
                     <Icon Name="search" Size="18" />
-                    <input class="input" type="search" placeholder="Nombre, servicio o producto" @bind="_search" @bind:event="oninput" />
+                    <input class="input" type="search" placeholder="Nombre, servicio o producto" @bind="_search" @bind:after="() => _page = 1" @bind:event="oninput" />
                 </span>
             </label>
             <label class="field">Estado
-                <select class="input" @bind="_statusFilter">
+                <select class="input" @bind="_statusFilter" @bind:after="() => _page = 1">
                     <option value="">Todos los estados</option>
                     @foreach (var status in Enum.GetValues<PromotionStatus>())
                     {
@@ -62,7 +62,7 @@ else
                 </select>
             </label>
             <label class="field">Tipo
-                <select class="input" @bind="_typeFilter">
+                <select class="input" @bind="_typeFilter" @bind:after="() => _page = 1">
                     <option value="">Todos los tipos</option>
                     @foreach (var type in PromotionText.Types)
                     {
@@ -71,7 +71,7 @@ else
                 </select>
             </label>
             <label class="field">Sucursal
-                <select class="input" @bind="_branchFilter">
+                <select class="input" @bind="_branchFilter" @bind:after="() => _page = 1">
                     <option value="">Todas</option>
                     <option value="@WholeNetwork">Toda la red</option>
                     @foreach (var branch in _branches)
@@ -98,7 +98,7 @@ else
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var row in rows)
+                        @foreach (var row in rows.TakePage(_page))
                         {
                             var (status, badge) = PromotionText.Status(row.Status);
                             <tr>
@@ -121,6 +121,7 @@ else
                         }
                     </tbody>
                 </table>
+                <Paginator Page="Paging.Clamp(_page, rows.Count)" PageSize="Paging.PageSize" Total="rows.Count" OnPage="p => _page = p" />
             </div>
         }
     }
@@ -304,6 +305,7 @@ else
 }
 
 @code {
+    private int _page = 1;
     /// <summary>The Sucursal filter's value for the promotions of the whole network (no branch).</summary>
     private const string WholeNetwork = "network";
 
@@ -367,7 +369,7 @@ else
             var branch => row.BranchId?.ToString() == branch,
         });
 
-    private void ClearFilters() => (_search, _statusFilter, _typeFilter, _branchFilter) = ("", "", "", "");
+    private void ClearFilters() => (_search, _statusFilter, _typeFilter, _branchFilter, _page) = ("", "", "", "", 1);
 
     /// <summary>The groups that have products in the chosen service (all groups if none is chosen).</summary>
     private IEnumerable<(Guid Id, string Name)> PickCategories => _products

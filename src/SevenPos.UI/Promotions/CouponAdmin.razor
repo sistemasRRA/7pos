@@ -51,11 +51,11 @@ else
             <label class="field search">Buscar
                 <span class="input-icon">
                     <Icon Name="search" Size="18" />
-                    <input class="input" type="search" placeholder="Código" @bind="_search" @bind:event="oninput" autocomplete="off" spellcheck="false" />
+                    <input class="input" type="search" placeholder="Código" @bind="_search" @bind:after="() => _page = 1" @bind:event="oninput" autocomplete="off" spellcheck="false" />
                 </span>
             </label>
             <label class="field">Estado
-                <select class="input" @bind="_statusFilter">
+                <select class="input" @bind="_statusFilter" @bind:after="() => _page = 1">
                     <option value="">Todos los estados</option>
                     @foreach (var status in Enum.GetValues<CouponStatus>())
                     {
@@ -64,7 +64,7 @@ else
                 </select>
             </label>
             <label class="field">Promoción
-                <select class="input" @bind="_promotionFilter">
+                <select class="input" @bind="_promotionFilter" @bind:after="() => _page = 1">
                     <option value="">Todas las promociones</option>
                     @foreach (var (id, name) in _list.Rows.Select(r => (r.PromotionId, r.Promotion)).Distinct().OrderBy(p => p.Promotion))
                     {
@@ -87,7 +87,7 @@ else
                         <tr><th>Código</th><th>Promoción</th><th>Caducidad</th><th class="num">Usos</th><th>Estado</th><th class="actions-col">Acciones</th></tr>
                     </thead>
                     <tbody>
-                        @foreach (var row in rows)
+                        @foreach (var row in rows.TakePage(_page))
                         {
                             var (status, badge) = PromotionText.Status(row.Status);
                             <tr>
@@ -104,6 +104,7 @@ else
                         }
                     </tbody>
                 </table>
+                <Paginator Page="Paging.Clamp(_page, rows.Count)" PageSize="Paging.PageSize" Total="rows.Count" OnPage="p => _page = p" />
             </div>
         }
     }
@@ -170,6 +171,7 @@ else
 }
 
 @code {
+    private int _page = 1;
     private CouponList? _list;
     /// <summary>The promotions a coupon can link to: those of type Cupón.</summary>
     private List<PromotionRow> _promotions = [];
@@ -202,7 +204,7 @@ else
         && (_statusFilter.Length == 0 || row.Status.ToString() == _statusFilter)
         && (_promotionFilter.Length == 0 || row.PromotionId.ToString() == _promotionFilter));
 
-    private void ClearFilters() => (_search, _statusFilter, _promotionFilter) = ("", "", "");
+    private void ClearFilters() => (_search, _statusFilter, _promotionFilter, _page) = ("", "", "", 1);
 
     private void StartNew()
     {

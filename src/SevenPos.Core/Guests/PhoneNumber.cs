@@ -27,6 +27,20 @@ public static class PhoneNumber
         return normalized.Length == 10;
     }
 
+    public const int Digits = 10;
+
+    /// <summary>
+    /// For a field while it is typed: text that looks like a phone (only digits and separators) becomes its digits,
+    /// at most 10. A number pasted with the country code becomes the real 10 digits. Anything else (a name) is returned unchanged.
+    /// </summary>
+    public static string? LimitDigits(string? input)
+    {
+        if (string.IsNullOrEmpty(input) || input.Any(c => !char.IsAsciiDigit(c) && !Separators.Contains(c))) return input;
+        if (TryNormalize(input, out var normalized)) return normalized;
+        var digits = new string(input.Where(char.IsAsciiDigit).ToArray());
+        return digits.Length > Digits ? digits[..Digits] : digits;
+    }
+
     /// <summary>"5512345678" → "55 1234 5678".</summary>
     public static string Format(string phone) =>
         phone.Length == 10 && phone.All(char.IsAsciiDigit) ? $"{phone[..2]} {phone[2..6]} {phone[6..]}" : phone;

@@ -19,5 +19,9 @@ public static class BusinessTime
 
     /// <summary>The UTC moment a local calendar day starts (00:00 in Mexico City).</summary>
     public static DateTime StartOfDayUtc(DateOnly day) =>
-        TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue), Zone);
+        ToUtc(day, TimeOnly.MinValue);
+
+    /// <summary>A local day and time in Mexico City, as UTC.</summary>
+    public static DateTime ToUtc(DateOnly day, TimeOnly time) =>
+        TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(time), Zone);
 }

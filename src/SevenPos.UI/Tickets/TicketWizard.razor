@@ -5,6 +5,7 @@
 @inject PromotionService PromotionService
 @inject ShiftService ShiftService
 @inject PosSession Session
+@inject TimeProvider Clock
 
 @* Nueva venta: Cliente → Prendas → Cobrar. Prendas is a POS screen: a garment grid at the left, the ticket at the
    right, and the garment's options in a side panel (docs/design.md). A paid ticket offers "Solicitar factura".
@@ -98,7 +99,7 @@ else if (_step == Step.Garments)
             </section>
             <aside class="side">
                 <TicketPanel Guest="_guest!" Lines="_lines" OnRemove="RemoveLine"
-                             OnChangeGuest="() => _step = Step.Guest" OnContinue="() => _step = Step.Confirm"
+                             OnChangeGuest="() => _step = Step.Guest" OnContinue="GoToConfirm"
                              Options="Options" SelectedIds="_selected" OnTogglePromotion="TogglePromotionAsync"
                              Discounts="Discounts" Coupon="@_coupon" CouponIssue="_preview?.CouponIssue" OnCouponChanged="SetCouponAsync" Notice="@_discountNotice" />
             </aside>
@@ -109,7 +110,7 @@ else if (_step == Step.Garments)
         {
             <div class="mobile-bar">
                 <span><strong>@Display.Money(TicketTotal)</strong> · @Pieces @(Pieces == 1 ? "prenda" : "prendas")</span>
-                <button type="button" class="primary" @onclick="() => _step = Step.Confirm">Continuar <Icon Name="arrow-right" Size="18" /></button>
+                <button type="button" class="primary" @onclick="GoToConfirm">Continuar <Icon Name="arrow-right" Size="18" /></button>
             </div>
         }
 
@@ -129,6 +130,10 @@ else
             @if (_error is { } error)
             {
                 <p class="error" role="alert">@ErrorMessage(error, _issue, PromotionName(_refusedPromotion))</p>
+            }
+            @if (_promise is not null)
+            {
+                <PromisePicker Options="_promise" @bind-Value="_promisedAt" />
             }
             <PaymentForm @key="_shiftOpen" Title="Forma de pago" Balance="TicketTotal" AllowNoPayment="true" DefaultType="PaymentType.Advance" ShiftOpen="_shiftOpen"
                          Saving="_saving" SubmitLabel="Crear ticket" OnSubmit="CreateAsync">
@@ -162,6 +167,10 @@ else
 
     /// <summary>The promotions the cashier selected for the customer (spec 2026-12-16).</summary>
     private readonly HashSet<Guid> _selected = [];
+
+    /// <summary>The delivery times these garments allow, and the one promised (docs/features/delivery-promise.md).</summary>
+    private PromiseOptions? _promise;
+    private DateTime _promisedAt;
 
     private TicketError? _error;
     /// <summary>Why the coupon or a selected promotion was refused, and which promotion.</summary>
@@ -200,6 +209,20 @@ else
             _catalog = await PriceListService.GetBranchCatalogAsync(user.BranchId);
         // Another customer may already have used some promotions.
         await RefreshDiscountsAsync();
+    }
+
+    private void GoToConfirm()
+    {
+        RefreshPromise();
+        _step = Step.Confirm;
+    }
+
+    /// <summary>The garments or the time changed: keeps the cashier's choice while it is still possible.</summary>
+    private void RefreshPromise()
+    {
+        var untouched = _promise is null || _promisedAt == _promise.SuggestedUtc;
+        _promise = DeliveryPromise.For(Clock.GetUtcNow().UtcDateTime, _lines.Select(l => PromisedGarment.Of(l.Entry.Product, l.Modifiers)).ToList());
+        if (untouched || !_promise.SlotsUtc.Contains(_promisedAt)) _promisedAt = _promise.SuggestedUtc;
     }
 
     private async Task AddGarment(TicketLine line)
@@ -291,10 +314,10 @@ else
         }
         _saving = true;
         var garments = _lines
-            .SelectMany(l => Enumerable.Repeat(new NewGarment(l.Entry.Product.Id, l.Modifiers.Select(m => m.Id).ToList()), l.Quantity))
+            .SelectMany(l => Enumerable.Repeat(new NewGarment(l.Entry.Product.Id, l.Modifiers.Select(m => m.Id).ToList(), l.WeightKg), l.Quantity))
             .ToList();
 
-        var result = await TicketService.CreateAsync(new NewTicket(Session.CurrentUser!.Id, _guest!.Id, garments, input.Payment, _coupon, _selected.ToList()));
+        var result = await TicketService.CreateAsync(new NewTicket(Session.CurrentUser!.Id, _guest!.Id, garments, input.Payment, _coupon, _selected.ToList(), _promisedAt));
         if (result.Succeeded)
         {
             _created = await TicketService.GetAsync(result.Ticket!.Id);
@@ -303,8 +326,9 @@ else
         else
         {
             (_error, _issue, _refusedPromotion) = (result.Error, result.Issue, result.PromotionId);
+            if (_error is TicketError.InvalidPromise) RefreshPromise();
             // The catalog may have changed (a product or extra was turned off): show the current one.
-            if (_error is TicketError.ProductNotAvailable or TicketError.ModifierNotAllowed)
+            if (_error is TicketError.ProductNotAvailable or TicketError.ModifierNotAllowed or TicketError.InvalidWeight)
                 _catalog = await PriceListService.GetBranchCatalogAsync(Session.CurrentUser!.BranchId);
             if (_error is TicketError.NoOpenShift or TicketError.PaymentExceedsTotal)
                 _shiftOpen = await ShiftService.GetOpenShiftAsync(Session.CurrentUser!.BranchId) is not null;
@@ -332,6 +356,7 @@ else
         (_coupon, _discountNotice) = (null, null);
         _selected.Clear();
         _preview = null;
+        _promise = null;
         ClearError();
         _step = Step.Guest;
     }
@@ -346,6 +371,8 @@ else
         TicketError.ProductNotAvailable => "Una de las prendas ya no está disponible en esta sucursal. Regresa, quítala y vuelve a intentarlo.",
         TicketError.ModifierNotAllowed => "Uno de los servicios adicionales ya no está disponible. Regresa, quita esa prenda y vuelve a capturarla.",
         TicketError.MoreThanOneOptionPerGroup => "Una prenda tiene dos opciones del mismo grupo. Regresa, quítala y vuelve a capturarla.",
+        TicketError.InvalidWeight => "El peso de una prenda no llega al mínimo, o cambió cómo se vende. Regresa, quítala y vuelve a capturarla.",
+        TicketError.InvalidPromise => "Ese horario de entrega ya no se puede prometer. Revisa la entrega y vuelve a crear el ticket.",
         TicketError.InvalidPayment => "Escribe un monto válido para el anticipo.",
         TicketError.PaymentMethodNotAccepted => "Esa forma de pago todavía no se acepta.",
         TicketError.CardDetailsRequired => "Elige el tipo y la marca de la tarjeta.",

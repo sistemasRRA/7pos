@@ -115,7 +115,7 @@ public partial class BranchService(IDbContextFactory<PosDbContext> dbFactory, Ti
         {
             Name = details.Name.Trim(),
             Address = ContactRules.Optional(details.Address),
-            Phone = ContactRules.Optional(details.Phone),
+            Phone = ContactRules.Phone(details.Phone),
             Email = ContactRules.Optional(details.Email)?.ToLowerInvariant(),
         };
         if (!IsValidName(clean.Name)) return BranchError.InvalidName;

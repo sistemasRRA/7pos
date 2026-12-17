@@ -48,7 +48,7 @@ else
     <section class="card follow-up" aria-label="Seguimiento">
         <div class="item">
             <Icon Name="clock" Size="20" />
-            <div><span class="label">Promesa de marca 48 hrs</span><strong>@Display.Percent(p.PromiseRate)</strong><span class="hint">@p.DeliveredOnTime de @Count(p.DeliveredTickets, "ticket entregado", "tickets entregados") a tiempo</span></div>
+            <div><span class="label">Promesa de entrega</span><strong>@Display.Percent(p.PromiseRate)</strong><span class="hint">@p.DeliveredOnTime de @Count(p.DeliveredTickets, "ticket entregado", "tickets entregados") a tiempo</span></div>
         </div>
         <div class="item">
             <Icon Name="package-check" Size="20" />
@@ -56,7 +56,7 @@ else
         </div>
         <div class="item @(p.GarmentsLate > 0 ? "late" : null)">
             <Icon Name="@(p.GarmentsLate > 0 ? "triangle-alert" : "circle-check")" Size="20" />
-            <div><span class="label">Prendas con retraso</span><strong>@Display.Number(p.GarmentsLate) <small>de @Display.Number(p.GarmentsActive)</small></strong><span class="hint">Más de 48 hrs y todavía no están listas</span></div>
+            <div><span class="label">Prendas con retraso</span><strong>@Display.Number(p.GarmentsLate) <small>de @Display.Number(p.GarmentsActive)</small></strong><span class="hint">Pasó su fecha prometida y todavía no están listas</span></div>
         </div>
         <div class="item">
             <Icon Name="wallet" Size="20" />
@@ -126,7 +126,7 @@ else
                     <tr><th>Folio</th><th>Fecha</th><th>Cliente</th><th class="money">Prendas</th><th class="money">Total</th><th>Estatus</th></tr>
                 </thead>
                 <tbody>
-                    @foreach (var t in d.LatestTickets)
+                    @foreach (var t in d.LatestTickets.TakePage(_latestPage))
                     {
                         <tr>
                             <td class="folio">#@t.Folio</td>
@@ -139,11 +139,13 @@ else
                     }
                 </tbody>
             </table>
+            <Paginator Page="Paging.Clamp(_latestPage, d.LatestTickets.Count)" PageSize="Paging.PageSize" Total="d.LatestTickets.Count" OnPage="p => _latestPage = p" />
         }
     </section>
 }
 
 @code {
+    private int _latestPage = 1;
     /// <summary>The services shown one by one; the rest are added up in "Otros".</summary>
     private const int TopServiceCount = 6;
 

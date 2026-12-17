@@ -1,5 +1,5 @@
 .overlay {
-    position: fixed; inset: 0; z-index: var(--z-modal); background: rgb(16 24 40 / .45);
+    position: fixed; inset: 0; z-index: var(--z-modal); background: var(--color-overlay);
     animation: fade-in var(--duration) var(--ease-out);
 }
 .panel {

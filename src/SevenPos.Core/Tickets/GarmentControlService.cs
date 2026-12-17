@@ -19,14 +19,12 @@ public record GarmentChangeResult(GarmentStatus? Status, GarmentControlError? Er
 public record ControlGarment(
     Guid Id, string Code, Guid TicketId, int Folio, string GuestName, string Service, string Product, GarmentStatus Status);
 
-/// <summary>The garments to show (at most <see cref="GarmentControlService.MaxGarments"/>) and the cards, which count the whole branch.</summary>
-public record GarmentControlList(IReadOnlyList<ControlGarment> Garments, bool Truncated, int Received, int Washed, int Assembled);
+/// <summary>One page of the garments to show (Total counts every match) and the cards, which count the whole branch.</summary>
+public record GarmentControlList(IReadOnlyList<ControlGarment> Garments, int Total, int Page, int Received, int Washed, int Assembled);
 
 /// <summary>Control prendas: moving each garment through Recepción → Lavado → Armado. Rules: docs/features/garment-control.md.</summary>
 public class GarmentControlService(IDbContextFactory<PosDbContext> dbFactory, TimeProvider clock)
 {
-    public const int MaxGarments = 1000;
-
     /// <summary>The next status with the forward button, or null when there is none from here.</summary>
     public static GarmentStatus? NextOf(GarmentStatus status) => status switch
     {
@@ -47,7 +45,7 @@ public class GarmentControlService(IDbContextFactory<PosDbContext> dbFactory, Ti
     /// The user's branch garments that are not delivered, from tickets that are not cancelled, newest ticket first.
     /// <paramref name="code"/> filters by label (part of it, any case). Null when the user is not active branch staff.
     /// </summary>
-    public async Task<GarmentControlList?> GetAsync(Guid actorUserId, string? code = null)
+    public async Task<GarmentControlList?> GetAsync(Guid actorUserId, string? code = null, int page = 1)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
@@ -72,16 +70,18 @@ public class GarmentControlService(IDbContextFactory<PosDbContext> dbFactory, Ti
             shown = shown.Where(x => EF.Functions.ILike(x.Garment.Code, pattern));
         }
 
+        var total = await shown.CountAsync();
+        page = Paging.Clamp(page, total);
         var garments = await shown
             .OrderByDescending(x => x.Ticket.CreatedAtUtc).ThenBy(x => x.Garment.Code)
-            .Take(MaxGarments + 1)
+            .TakePage(page)
             .Select(x => new ControlGarment(
                 x.Garment.Id, x.Garment.Code, x.Ticket.Id, x.Ticket.Folio, x.Ticket.Guest!.FullName,
                 x.Garment.Product!.ServiceLine!.Name, x.Garment.Product.Name, x.Garment.Status))
             .ToListAsync();
 
         return new GarmentControlList(
-            garments.Take(MaxGarments).ToList(), garments.Count > MaxGarments,
+            garments, total, page,
             counts.GetValueOrDefault(GarmentStatus.Dirty), counts.GetValueOrDefault(GarmentStatus.Washed),
             counts.GetValueOrDefault(GarmentStatus.Assembled));
     }

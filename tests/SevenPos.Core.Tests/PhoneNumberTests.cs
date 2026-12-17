@@ -32,6 +32,28 @@ public class PhoneNumberTests
         Assert.False(PhoneNumber.TryNormalize(input, out _));
     }
 
+    [Theory]
+    [InlineData("5512", "5512")]                         // typing: nothing to cut yet
+    [InlineData("5512345678", "5512345678")]
+    [InlineData("55123456789", "5512345678")]            // the 11th digit is dropped
+    [InlineData("55 1234 5678", "5512345678")]           // separators go, digits stay
+    [InlineData("+52 1 55 1234 5678", "5512345678")]     // pasted with the country code: the real number, not its first 10 digits
+    [InlineData("+52 55 1234 5678", "5512345678")]
+    public void LimitDigits_KeepsAtMostTenDigits(string input, string expected)
+    {
+        Assert.Equal(expected, PhoneNumber.LimitDigits(input));
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", "")]
+    [InlineData("María López", "María López")]           // a name is left alone, whatever its length
+    [InlineData("Local 12345678901", "Local 12345678901")]
+    public void LimitDigits_LeavesTextThatIsNotAPhoneAlone(string? input, string? expected)
+    {
+        Assert.Equal(expected, PhoneNumber.LimitDigits(input));
+    }
+
     [Fact]
     public void Format_GroupsDigitsForDisplay()
     {

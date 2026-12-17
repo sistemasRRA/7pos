@@ -1,30 +1,16 @@
-.list-picker { display: inline-flex; gap: .6rem; align-items: center; font-weight: 500; margin-right: 1.2rem; }
-.list-picker select { padding: .5rem .7rem; font-size: 1rem; border: 1px solid #ccd; border-radius: 8px; }
-.hint { color: var(--color-text-muted); }
-.layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 1.5rem; align-items: start; }
-@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-table { width: 100%; border-collapse: collapse; }
-th { text-align: left; font-size: .85rem; color: #4a6079; border-bottom: 2px solid #10223a; padding: .5rem; }
-td { padding: .5rem; border-bottom: 1px solid #e3e7ec; }
-.num { text-align: right; font-variant-numeric: tabular-nums; }
-tr.editing { background: #eaf2fb; }
-.editor { padding: 1rem 1.2rem; border: 1px solid #ccd; border-radius: 12px; background: #fff; position: sticky; top: 1rem; }
-.editor h2 { margin-top: 0; font-size: 1.2rem; }
-.editor h3 { font-size: 1rem; margin: 1.2rem 0 .4rem; }
-form { display: grid; gap: .8rem; }
-label { display: grid; gap: .3rem; font-weight: 500; }
-input { padding: .5rem .7rem; font-size: 1rem; border: 1px solid #ccd; border-radius: 8px; }
-.optional { color: #4a6079; font-weight: 400; }
-.error { margin: 0; color: var(--color-danger); }
-.ok { margin: 0; color: #2f5a12; }
-.actions { display: flex; gap: .6rem; justify-content: flex-end; }
-.history { padding-left: 1.1rem; margin: 0; }
-.history li { margin: .25rem 0; }
-.branches { margin-top: 2rem; max-width: 900px; }
-.branches td { padding: .4rem .6rem .4rem 0; vertical-align: top; }
-.none { color: #8a5a00; }
-.modal-actions { display: flex; justify-content: flex-end; gap: .6rem; padding-top: 1rem; margin-top: 1rem; border-top: 1px solid #e3e6ee; }
-.modal-actions .secondary { margin-right: auto; }
-.branches h2 { font-size: 1.2rem; }
-.branches select { padding: .4rem .6rem; font-size: 1rem; border: 1px solid #ccd; border-radius: 8px; }
-.code { color: #4a6079; font-size: .85rem; margin-left: .4rem; }
+/* Filters, tables, badges, fields and messages: components.css and FilterBar. */
+.table-card { margin-top: var(--space-5); }
+.actions-col { width: 1%; white-space: nowrap; }
+.table-card .badge { white-space: nowrap; }
+.row-actions { display: flex; gap: var(--space-2); }
+
+.form { display: grid; gap: var(--space-4); }
+.product { margin: 0; color: var(--color-text-muted); }
+.product strong { color: var(--color-text); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: end; }
+h3 { margin: 0 0 var(--space-2); font-size: var(--text-base); }
+.history { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
+.history li { display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); font-variant-numeric: tabular-nums; }
+.history span { color: var(--color-text-muted); font-size: var(--text-sm); text-align: right; }
+.modal-actions { display: flex; justify-content: flex-end; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+@media (max-width: 600px) { .two { grid-template-columns: 1fr; } }

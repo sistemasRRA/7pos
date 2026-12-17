@@ -22,7 +22,7 @@ Source: the developer's reference screens (2026-12-04; the search box was added 
    - **Venta total:** the sum of their totals
    - **Saldo pendiente:** what they still owe
    - **Prendas:** how many garments
-5. At most 500 rows; the page says so when there are more, and the cards still count them all.
+5. **10 per page** ([paging](../design.md#shared-components)); the cards still count them all. A new search goes back to page 1.
 6. Only active branch staff (Cashier, Manager, Admin); Marketing can't.
 
 **The ticket view** (`TicketDialog`)

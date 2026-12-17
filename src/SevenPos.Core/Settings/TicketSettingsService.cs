@@ -80,7 +80,7 @@ public class TicketSettingsService(IDbContextFactory<PosDbContext> dbFactory, Ti
             Name = details.Name.Trim(),
             Rfc = ContactRules.Optional(details.Rfc) is { } rfc ? InvoiceService.NormalizeRfc(rfc) : null,
             Address = ContactRules.Optional(details.Address),
-            Phone = ContactRules.Optional(details.Phone),
+            Phone = ContactRules.Phone(details.Phone),
             Footer = ContactRules.Optional(details.Footer),
         };
         if (clean.Name.Length is < 2 or > MaxBusinessNameLength) return TicketSettingsError.InvalidBusinessName;

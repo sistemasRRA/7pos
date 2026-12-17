@@ -22,3 +22,5 @@
 @media (max-width: 600px) {
     .two { grid-template-columns: minmax(0, 1fr); }
 }
+.by-kilo { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; font-weight: var(--weight-medium); cursor: pointer; }
+.by-kilo input { width: 20px; height: 20px; }

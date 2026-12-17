@@ -11,7 +11,7 @@
         }
         <p class="center strong">@Or(Business.Name, "Nombre del negocio")</p>
         @if (Business.Address is { Length: > 0 }) { <p class="center small">@Business.Address</p> }
-        @if (Business.Phone is { Length: > 0 }) { <p class="center small">@Business.Phone</p> }
+        @if (Business.Phone is { Length: > 0 }) { <p class="center small">@PhoneNumber.Format(Business.Phone)</p> }
         @if (Business.Rfc is { Length: > 0 }) { <p class="center small">RFC: @Business.Rfc.ToUpperInvariant()</p> }
 
         <hr />

@@ -33,13 +33,24 @@ public class DatabaseTests : IDisposable
         await SeedAsync();
 
         Assert.Equal(1, await _db.Branches.CountAsync());
-        Assert.Equal(136, await _db.Products.CountAsync());
-        Assert.Equal(136, await _db.PriceListItems.CountAsync());
+        Assert.Equal(137, await _db.Products.CountAsync());
+        Assert.Equal(137, await _db.PriceListItems.CountAsync());
         var admin = await _db.Users.SingleAsync(u => u.Role == UserRole.Admin);
         Assert.True(PinHasher.Verify("1234", admin.PinHash));
         Assert.False(PinHasher.Verify("0000", admin.PinHash));
         var marketing = await _db.Users.SingleAsync(u => u.Role == UserRole.Marketing);
         Assert.True(PinHasher.Verify("5678", marketing.PinHash));
+    }
+
+    [Fact]
+    public async Task SeedData_SellsLaundryAt69PerKiloWithAMinimumOf6_And7PlusIsPromisedIn20Days()
+    {
+        await SeedAsync();
+
+        var laundry = await _db.Products.Include(p => p.ServiceLine).SingleAsync(p => p.MinKilos != null);
+        Assert.Equal(("KILO LAVANDERÍA", "Lavandería", 6), (laundry.Name, laundry.ServiceLine!.Name, laundry.MinKilos));
+        Assert.Equal(69, (await _db.PriceListItems.SingleAsync(i => i.ProductId == laundry.Id)).Price);
+        Assert.Equal([("7PLUS", 20)], (await _db.ServiceLines.Where(l => l.MaxPromiseDays != 3).ToListAsync()).Select(l => (l.Name, l.MaxPromiseDays)));
     }
 
     [Fact]
@@ -82,7 +93,7 @@ public class DatabaseTests : IDisposable
         Assert.False((await db.PriceLists.SingleAsync(l => l.Name == "Lista General")).IsActive);
         // Its old service and list are gone; it sells every active service from list A.
         Assert.Equal(await ActiveServicesFromListAAsync(), await DemoBranchServicesAsync(db));
-        Assert.Equal(136, await db.Products.CountAsync(p => p.IsActive));
+        Assert.Equal(137, await db.Products.CountAsync(p => p.IsActive));
     }
 
     [Fact]

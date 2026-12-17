@@ -11,4 +11,6 @@ public class ServiceLine : SyncEntity
     public required string Name { get; set; }
     /// <summary>Order of the lines on the screen.</summary>
     public int SortOrder { get; set; }
+    /// <summary>The latest a ticket with this service can be promised, in days: 3 (72 hours) is the standard, 7PLUS has 20.</summary>
+    public int MaxPromiseDays { get; set; } = DeliveryPromise.StandardMaxDays;
 }

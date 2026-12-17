@@ -20,7 +20,7 @@ Phase 1 as specified is large for one developer, so it is split:
 3. ✅ Catalog with price lists per zone ([feature doc](features/price-lists.md))
 4. ✅ Guests: search by phone and register ([feature doc](features/guests.md))
 5. ✅ Ticket capture wizard, one row per garment ([feature doc](features/ticket-wizard.md))
-   ✅ Real catalog: service lines, modifier groups in step order, the 2026 price lists, a list per branch area ([feature doc](features/real-catalog.md)). Sastrería, 7shoes and Lavandería wait for the client.
+   ✅ Real catalog: service lines, modifier groups in step order, the 2026 price lists, a list per branch area ([feature doc](features/real-catalog.md)). Sastrería and 7shoes wait for the client (Lavandería: step 28).
 6. ✅ Shift open / close (Corte Z), cash withdrawals ([feature doc](features/shifts.md)); the blind count was later replaced (step 16). Built before payments so every payment belongs to a shift. Corte X and the deposit wait for the client.
 7. ✅ Payments: advance when the ticket is created and settlement later, by cash, card (type and brand) or link, with the naturaleza chosen by the cashier, on the open shift ([feature doc](features/payments.md)). The advance is only recommended, and nothing is delivered until paid ([answers](specs/2026-11-28-advance-and-receivables.md)).
 8. ✅ Garment lifecycle: **Control prendas** moves each garment Recepción → Lavado → Armado, and back one step, with a history row per change; the ticket's status follows its garments ([feature doc](features/garment-control.md), [notes](specs/2026-12-11-control-prendas.md)). **Confirmar entrega** hands over a paid ticket once every garment is Armado ([feature doc](features/deliveries.md)). Who may step back, and what comes after Entregado, are ⏸ open questions.
@@ -42,11 +42,13 @@ Phase 1 as specified is large for one developer, so it is split:
    ⏸ **Precios, "personal change":** the developer asked that Precios also mark, with an icon, a list whose price was changed by hand; on hold by the developer's decision (2026-12-15, [spec](specs/2026-12-15-promotions-and-coupons.md)).
 24. ✅ Operación (Admin only): **Sucursales** with address, phone, email and the services each one sells, with a **price list per service** (Tintorería → Lista AA, [ADR 0020](decisions/0020-price-list-per-branch-service.md)); **Usuarios** shown by branch, with phone, email and a search by name, phone or email; **Monedas**, one list of currencies with manual exchange rates, and Cobrar shows the amount converted ([user admin](features/user-admin.md), [currencies](features/currencies.md), [spec](specs/2026-12-17-operations.md)).
    ⏸ **Paying in another currency:** the payment is still recorded in pesos; six client questions are open (change, drawer and Corte, cards, the rate, rounding, invoices).
-25. ✅ Operaciones (same branch as step 24): an **Operaciones** group under Navegación with **Caja / Turnos** (cards Tickets, Venta, Cobrado, Efectivo; the open shift with its breakdown; **Corte X**, a printable partial summary that leaves the shift open; **Corte Z — Cerrar turno**) and **Historial de cortes** (20 per page with page numbers); an Admin chooses the branch on both pages. Ventas › Caja stays as it was (Efectivo and Tarjetas) ([shift closures](features/shift-closures.md), [shifts](features/shifts.md)).
+25. ✅ Operaciones (same branch as step 24): an **Operaciones** group under Navegación with **Caja / Turnos** (cards Tickets, Venta, Cobrado, Efectivo; the open shift with its breakdown; **Corte X**, a printable partial summary that leaves the shift open; **Corte Z — Cerrar turno**) and **Historial de cortes** (20 per page with page numbers); an Admin chooses the branch on both pages. Ventas › Caja stays as it was (Efectivo and Tarjetas) ([shift closures](features/shift-closures.md), [shifts](features/shifts.md)). **Removed on 2026-12-17:** the group and both pages, Corte X included; the rules stay in Core ([spec](specs/2026-12-17-promise-laundry-menu.md)).
 26. ✅ Dashboard: **Navegación › Dashboard** (`/dashboard`) for every role: historical net sales and garments, average ticket, recurrence, the 48-hour promise, garments to deliver and late, receivables, **Hoy**, **Indicadores comerciales**, sales for the last 14 days, payment methods, top services, ticket statuses and the latest tickets. Admin and Mercadotecnia choose the branch ([feature doc](features/dashboard.md), [spec](specs/2026-12-17-dashboard.md)).
    ⏸ Seven client questions: the 48-hour promise and late garments (a promised date per ticket?), Penetración / 10,000, Ticket por cliente, new and recurring customers, and who sees it.
 27. ✅ Config. Caja, part 1 (Configuración Ticket): a **Configuración** heading under Navegación, Admin only, with **Config. Caja** (`/settings/cash-register`): per branch, the ticket's logo, Datos del negocio (name, RFC, footer, and the branch's address and phone), the printers' profiles and names, **contracts** with the services they print for (a service in at most one contract per branch), the switch **Imprimir marcadores por prenda**, and a live preview ([feature doc](features/config-caja.md), [spec](specs/2026-12-17-config-caja.md)). Next: part 2, **printing** with QZ Tray; part 3, **Notificaciones Caja**.
    ⏸ Five client questions: name and RFC per branch, contracts per branch, markers per conjunto, the printer models, and whether managers change anything.
+28. ✅ Delivery promise and Lavandería by the kilo (branch `fix/styles`): each ticket is promised for a day and time (24 h urgent, 48 to 72 h standard, 20 days for 7PLUS; the maximum per service in Servicios) ([feature doc](features/delivery-promise.md)), and Lavandería costs $69 per kilo, minimum 6, rounding up ([pricing](features/pricing.md)).
+   ⏸ Five client questions: Sundays, mixed tickets, urgent 7PLUS, the limit for the notice and the labels ([spec](specs/2026-12-17-promise-laundry-menu.md)). Next: the notice, the delivery times and the daily production list ([spec](specs/2026-12-17-delivery-promise.md)).
 
 ## Menu sections (2026-12-10)
 
@@ -64,7 +66,7 @@ The reference menu is the plan for what is left of Phase 1. One row per item; an
 | Caja | ✅ Built (steps 6, 15, 16, 25) | The deposit formula, Generar último archivo |
 | Admin | ✅ Built (steps 3, 9, 17, 22, 23, 24) | Texturas (next branch); creating price lists; Precios "personal change" ⏸ |
 | Operación | ✅ Built in the Admin group (step 24) | Recording payments in another currency ⏸ |
-| Dashboard | ✅ Built (step 26) | Penetración / 10,000; a promised date per ticket ([questions](specs/2026-12-17-dashboard.md)) |
+| Dashboard | ✅ Built (step 26) | Penetración / 10,000 ([questions](specs/2026-12-17-dashboard.md)) |
 | Config. Caja | ✅ Part 1 built (step 27) | Printing (QZ Tray); Notificaciones Caja ([spec](specs/2026-12-17-config-caja.md)) |
 
 Suggested order: **Tickets** as its answer arrives. While they wait, finish the "What is missing" of the built sections.
@@ -116,7 +118,7 @@ Answers received are recorded in [specs](specs/README.md) with the client's orig
 
 ### Still open
 On hold, needed for the **real catalog** (details in the [third round](specs/2026-11-26-modifier-groups-and-full-list-a.md#questions-found-in-the-full-list-on-hold)):
-1. **Catalog details:** which groups each product gets, the $0 "Política de calidad" and 7shoes items, Lavandería by the kilo, "Dificultad jr 205%", the duplicated SUDADERA, which branches use which list.
+1. **Catalog details:** which groups each product gets, the $0 "Política de calidad" and 7shoes items, "Dificultad jr 205%", the duplicated SUDADERA, which branches use which list.
 
 Not blocking, but needed before going live:
 2. *(Answered: no manual discounts, see above.)*

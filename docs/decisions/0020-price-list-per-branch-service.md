@@ -11,7 +11,7 @@ Until now a branch sold from **one** price list, the list of the area where it i
 - A branch sells a product only if it offers the product's **service**, and that service's list has a price for the product. A branch with no services sells nothing, as a branch without a list did before.
 - `Branch.PriceListId` is removed. The migration gives every branch that had a list one row per active service, with that list, so every branch keeps selling exactly what it sold.
 - Nueva venta and the ticket server read prices the same way (`PriceListService.GetBranchCatalogAsync`), so the price shown is the price charged.
-- Admin and Mercadotecnia (catalog editors, ADR 0017) set a branch's services and lists; every change is audited. Admin does it in the Sucursales pop-up, Mercadotecnia in Precios.
+- Admin and Mercadotecnia (catalog editors, ADR 0017) set a branch's services and lists; every change is audited. Admin does it in the Sucursales pop-up, Mercadotecnia in Precios. (Update, 2026-12-17: the Precios section was removed, so only Admin has a screen for it; the rule is unchanged.)
 - A new service is offered by no branch until someone adds it to the branch.
 
 ## Alternatives considered

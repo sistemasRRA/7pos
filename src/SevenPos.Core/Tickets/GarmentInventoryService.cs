@@ -24,9 +24,9 @@ public record InventoryLine(string Service, string Product, int Received, int In
 public record InventoryGarment(
     string Code, Guid TicketId, int Folio, DateTime CreatedAtUtc, string GuestName, string Service, string Product, GarmentStatus Status);
 
-/// <summary>The garments in the branch with the cards, the summary and the detail (at most <see cref="GarmentInventoryService.MaxGarments"/>).</summary>
+/// <summary>The garments in the branch with the cards, the whole summary, and one page of the detail (Total counts every garment).</summary>
 public record GarmentInventory(
-    IReadOnlyList<InventoryLine> Lines, IReadOnlyList<InventoryGarment> Garments, bool Truncated,
+    IReadOnlyList<InventoryLine> Lines, IReadOnlyList<InventoryGarment> Garments, int Total, int Page,
     int InBranch, int Received, int InProcess, int ReadyForPickup);
 
 /// <summary>What "Prendas entregadas" searches by. Dates are the delivery's; ToUtc is exclusive.</summary>
@@ -37,14 +37,12 @@ public record DeliveredGarment(
     string Code, Guid TicketId, int Folio, string GuestName, string Service, string Product,
     DateTime DeliveredAtUtc, string ReceivedBy, string DeliveredBy);
 
-/// <summary>The delivered garments (at most <see cref="GarmentInventoryService.MaxGarments"/>) with the cards.</summary>
-public record DeliveredGarments(IReadOnlyList<DeliveredGarment> Garments, bool Truncated, int Count, int Tickets);
+/// <summary>One page of the delivered garments, with the cards of all of them (Count is every garment).</summary>
+public record DeliveredGarments(IReadOnlyList<DeliveredGarment> Garments, int Page, int Count, int Tickets);
 
 /// <summary>Inventario de prendas: the garments still in the branch. Rules: docs/features/garment-inventory.md.</summary>
 public class GarmentInventoryService(IDbContextFactory<PosDbContext> dbFactory)
 {
-    public const int MaxGarments = 1000;
-
     private static readonly GarmentStatus[] ReceivedStatuses = [GarmentStatus.Dirty];
     private static readonly GarmentStatus[] InProcessStatuses = [GarmentStatus.InTransit, GarmentStatus.Washed, GarmentStatus.Ironed];
     private static readonly GarmentStatus[] ReadyStatuses = [GarmentStatus.Assembled];
@@ -59,7 +57,7 @@ public class GarmentInventoryService(IDbContextFactory<PosDbContext> dbFactory)
     /// The garments of the user's branch that are not delivered, from tickets that are not cancelled, matching
     /// <paramref name="filter"/>. Null when the user is not active branch staff.
     /// </summary>
-    public async Task<GarmentInventory?> GetAsync(Guid actorUserId, InventoryFilter filter)
+    public async Task<GarmentInventory?> GetAsync(Guid actorUserId, InventoryFilter filter, int page = 1)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
@@ -101,24 +99,26 @@ public class GarmentInventoryService(IDbContextFactory<PosDbContext> dbFactory)
                 g.Count(x => ReadyStatuses.Contains(x.Garment.Status))))
             .ToListAsync();
 
+        var total = lines.Sum(l => l.Total);
+        page = Paging.Clamp(page, total);
         var detail = await garments
             .OrderByDescending(x => x.Ticket.CreatedAtUtc).ThenBy(x => x.Garment.Code)
-            .Take(MaxGarments + 1)
+            .TakePage(page)
             .Select(x => new InventoryGarment(
                 x.Garment.Code, x.Ticket.Id, x.Ticket.Folio, x.Ticket.CreatedAtUtc, x.Ticket.Guest!.FullName,
                 x.Garment.Product!.ServiceLine!.Name, x.Garment.Product.Name, x.Garment.Status))
             .ToListAsync();
 
         return new GarmentInventory(
-            lines, detail.Take(MaxGarments).ToList(), detail.Count > MaxGarments,
-            lines.Sum(l => l.Total), lines.Sum(l => l.Received), lines.Sum(l => l.InProcess), lines.Sum(l => l.ReadyForPickup));
+            lines, detail, total, page,
+            total, lines.Sum(l => l.Received), lines.Sum(l => l.InProcess), lines.Sum(l => l.ReadyForPickup));
     }
 
     /// <summary>
     /// Prendas entregadas: the garments of the user's branch handed over with Confirmar entrega, matching
     /// <paramref name="filter"/>, newest delivery first. Null when the user is not active branch staff.
     /// </summary>
-    public async Task<DeliveredGarments?> GetDeliveredAsync(Guid actorUserId, DeliveredFilter filter)
+    public async Task<DeliveredGarments?> GetDeliveredAsync(Guid actorUserId, DeliveredFilter filter, int page = 1)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
@@ -139,16 +139,17 @@ public class GarmentInventoryService(IDbContextFactory<PosDbContext> dbFactory)
             .GroupBy(_ => 1)
             .Select(g => new { Count = g.Count(), Tickets = g.Select(x => x.Ticket.Id).Distinct().Count() })
             .SingleOrDefaultAsync();
+        page = Paging.Clamp(page, totals?.Count ?? 0);
         var rows = await garments
             .OrderByDescending(x => x.DeliveredAt).ThenByDescending(x => x.Ticket.Folio).ThenBy(x => x.Garment.Code)
-            .Take(MaxGarments + 1)
+            .TakePage(page)
             .Select(x => new DeliveredGarment(
                 x.Garment.Code, x.Ticket.Id, x.Ticket.Folio, x.Ticket.Guest!.FullName,
                 x.Garment.Product!.ServiceLine!.Name, x.Garment.Product.Name,
                 x.DeliveredAt, x.Ticket.ReceivedBy ?? "", x.DeliveredBy))
             .ToListAsync();
 
-        return new DeliveredGarments(rows.Take(MaxGarments).ToList(), rows.Count > MaxGarments, totals?.Count ?? 0, totals?.Tickets ?? 0);
+        return new DeliveredGarments(rows, page, totals?.Count ?? 0, totals?.Tickets ?? 0);
     }
 
     /// <summary>The service lines for the "Servicio" filter, in their order.</summary>

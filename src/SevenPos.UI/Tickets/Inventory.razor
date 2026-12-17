@@ -34,10 +34,10 @@ else
             <span>@RangeText</span>
         </header>
         <div class="fields">
-            <label>Desde <input type="date" @bind="_from" @bind:after="LoadAsync" /></label>
-            <label>Hasta <input type="date" @bind="_to" @bind:after="LoadAsync" /></label>
+            <label>Desde <input type="date" @bind="_from" @bind:after="FilterAsync" /></label>
+            <label>Hasta <input type="date" @bind="_to" @bind:after="FilterAsync" /></label>
             <label>Servicio
-                <select @bind="_serviceLineId" @bind:after="LoadAsync">
+                <select @bind="_serviceLineId" @bind:after="FilterAsync">
                     <option value="">Todos los servicios</option>
                     @foreach (var line in _serviceLines)
                     {
@@ -46,7 +46,7 @@ else
                 </select>
             </label>
             <label>Estatus operativo
-                <select @bind="_stage" @bind:after="LoadAsync">
+                <select @bind="_stage" @bind:after="FilterAsync">
                     <option value="">Todos</option>
                     @foreach (var stage in Enum.GetValues<GarmentStage>())
                     {
@@ -85,7 +85,7 @@ else
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var line in _inventory.Lines)
+                        @foreach (var line in _inventory.Lines.TakePage(_linesPage))
                         {
                             <tr>
                                 <td>@line.Service</td>
@@ -98,6 +98,7 @@ else
                         }
                     </tbody>
                 </table>
+                <Paginator Page="Paging.Clamp(_linesPage, _inventory.Lines.Count)" PageSize="Paging.PageSize" Total="_inventory.Lines.Count" OnPage="p => _linesPage = p" />
             }
         </section>
 
@@ -127,10 +128,7 @@ else
                         }
                     </tbody>
                 </table>
-                @if (_inventory.Truncated)
-                {
-                    <p class="hint">Se muestran las @GarmentInventoryService.MaxGarments prendas más recientes. Acorta las fechas para ver el resto.</p>
-                }
+                <Paginator Page="_inventory.Page" PageSize="Paging.PageSize" Total="_inventory.Total" OnPage="GoToAsync" />
             }
         </section>
     }
@@ -147,6 +145,8 @@ else
     private GarmentStage? _stage;
     private List<ServiceLine> _serviceLines = [];
     private GarmentInventory? _inventory;
+    /// <summary>The detail's page (in the database) and the summary's (on screen).</summary>
+    private int _page = 1, _linesPage = 1;
     private Guid? _open;
 
     private string RangeText => (_from, _to) switch
@@ -171,6 +171,18 @@ else
         _to = today;
         _serviceLineId = null;
         _stage = null;
+        await FilterAsync();
+    }
+
+    private async Task FilterAsync()
+    {
+        (_page, _linesPage) = (1, 1);
+        await LoadAsync();
+    }
+
+    private async Task GoToAsync(int page)
+    {
+        _page = page;
         await LoadAsync();
     }
 
@@ -181,6 +193,7 @@ else
             FromUtc: _from is { } from ? Display.StartOfLocalDayUtc(from) : null,
             ToUtc: _to is { } to ? Display.StartOfLocalDayUtc(to.AddDays(1)) : null,
             ServiceLineId: _serviceLineId,
-            Stage: _stage));
+            Stage: _stage), _page);
+        if (_inventory is not null) _page = _inventory.Page;
     }
 }

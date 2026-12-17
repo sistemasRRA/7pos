@@ -101,7 +101,7 @@ public class BranchServiceTests : IDisposable
 
         Assert.Null(result.Error);
         var saved = await ReloadAsync(result.Branch!.Id);
-        Assert.Equal(("Calz. de los Leones 165, CDMX", "55 5664 5074", "leones@7clean.mx", "gerente@7clean.mx,dueno@7clean.mx"),
+        Assert.Equal(("Calz. de los Leones 165, CDMX", "5556645074", "leones@7clean.mx", "gerente@7clean.mx,dueno@7clean.mx"),
             (saved.Address, saved.Phone, saved.Email, saved.AlertEmails));
     }
 
@@ -182,7 +182,7 @@ public class BranchServiceTests : IDisposable
     {
         Assert.Null(await _branches.UpdateAsync(_admin.Id, _centro.Id, new("Centro", null, "Madero 1", "+52 (55) 1234-5678", "centro@7clean.mx")));
         var saved = await ReloadAsync(_centro.Id);
-        Assert.Equal(("Madero 1", "+52 (55) 1234-5678", "centro@7clean.mx"), (saved.Address, saved.Phone, saved.Email));
+        Assert.Equal(("Madero 1", "5512345678", "centro@7clean.mx"), (saved.Address, saved.Phone, saved.Email));
 
         Assert.Null(await _branches.UpdateAsync(_admin.Id, _centro.Id, new("Centro", null, " ", "", null)));
         saved = await ReloadAsync(_centro.Id);
@@ -192,6 +192,8 @@ public class BranchServiceTests : IDisposable
     [Theory]
     [InlineData("12345", null, BranchError.InvalidPhone)]               // fewer than 10 digits
     [InlineData("55 5664 5074 ext 3", null, BranchError.InvalidPhone)]  // letters
+    [InlineData("55 5664 50741", null, BranchError.InvalidPhone)]       // 11 digits: the phone is exactly 10
+    [InlineData("+1 555 123 4567", null, BranchError.InvalidPhone)]     // not Mexican
     [InlineData(null, "no-es-correo", BranchError.InvalidEmail)]
     public async Task Update_WithAnInvalidPhoneOrEmail_IsRefused(string? phone, string? email, BranchError expected)
     {

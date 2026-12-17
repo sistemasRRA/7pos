@@ -30,7 +30,7 @@ Only an **Admin** sees it, for now. The Admin picks the branch at the top right,
    - **RFC**: optional; when given it must be a valid RFC. It is stored upper case, without spaces or dashes, with the same rule as the invoices.
    - **Pie de ticket**: optional, up to 120 characters.
 
-   **Dirección** and **Teléfono** are the **branch's own**: saving here changes them in Sucursales too, with the same rules (address up to 200 characters, phone 10 to 15 digits). Everything is trimmed, and an empty optional field is stored as nothing.
+   **Dirección** and **Teléfono** are the **branch's own**: saving here changes them in Sucursales too, with the same rules (address up to 200 characters, phone of 10 digits, stored as the digits alone and shown as 81 1234 5678; the field takes no more than 10). Everything is trimmed, and an empty optional field is stored as nothing.
 
 **Logo**
 4. A **PNG or JPEG** of at most **256 KB**. The type is read from the file's content, not its name, so an SVG or a renamed file is refused. Uploading replaces the logo; **Quitar logo** removes it. On the ticket it prints in black and white.

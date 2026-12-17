@@ -2,7 +2,7 @@
 
 ## What it does
 Admin and Mercadotecnia manage the catalog from the **Admin** group of the side menu:
-- **Servicios** (`/admin/services`): the service lines (Tintorería, Planchado, 7PLUS…) with how many products each has. They can create, rename and deactivate them in a pop-up.
+- **Servicios** (`/admin/services`): the service lines (Tintorería, Planchado, 7PLUS…) with how many products each has. They can create, edit and deactivate them in a pop-up.
 - **Productos** (`/admin/products`): every product with its service, group and list A price. They can search by name, filter by service and group, and create, edit or deactivate products in a pop-up. The pop-up also ticks **which modifiers the product offers**.
 - **Modificadores** (`/admin/modifiers`): the extras (Mediano +15%, Lino +15%, Urgente +50%…), **shared by every service** ([ADR 0018](../decisions/0018-shared-modifiers.md)). Each has a category (its step in Nueva venta), a charge and the services it applies to ("Aplica a"). They can create, edit and deactivate them, and create categories.
 
@@ -20,13 +20,14 @@ Source: the developer's reference screens and notes ([spec](../specs/2026-12-11-
 **Servicios** (`CatalogAdminService`)
 4. The list shows the active services in their order, with their count of active products.
 5. A name can't repeat another active service's name. A new service goes at the end of the order.
+   The pop-up also sets the **Entrega máxima**, the latest promise in days: 3 (72 hours) unless it is changed, up to 90 ([delivery promise](delivery-promise.md)).
 6. **Desactivar** works only for a service with no active products.
 
 **Productos** (`CatalogAdminService`)
 7. The list shows the active products by service order and name, with the **list A price** in effect. "n de m" shows how many match out of all active products.
 8. **Buscar** matches part of the name, ignoring case; `%` and `_` match literally. Servicio and Grupo filter the list. Servicios opens Productos already filtered by a service.
 9. The pop-up asks for **Nombre**, **Servicio**, **Grupo** (the product's category: Prendas, Hogar…) and **Precio Lista A**. The name can't repeat an active product **of the same service**; the same garment can be in another service (CAMISA in Tintorería and in Planchado).
-10. The price must be above $0 with at most 2 decimals, and above $20 so that Lista C (−$20) stays positive ([ADR 0016](../decisions/0016-price-lists-follow-list-a.md)). AA, B and C follow it.
+10. The price must be above $0 with at most 2 decimals, and above $20 so that Lista C (−$20) stays positive ([ADR 0016](../decisions/0016-price-lists-follow-list-a.md)). AA, B and C follow it. **Se cobra por kilo** makes it a price per kilo, with a minimum of 1 to 100 kilos ([pricing](pricing.md), rule 8).
 11. **Modificadores** in the pop-up shows the options that apply to the chosen service, by category in step order, with "Todos" / "Ninguno" per category. The product offers exactly the ticked ones; an option of another service is refused.
 12. A **new product** starts with every option of its service ticked, except the bed sizes, which only "Ropa de cama y blancos" gets: the importer's rule ([real catalog](real-catalog.md), rule 9). Changing its service or group ticks that service's and group's defaults again.
 13. **Editing** a product starts with what it offers today. Moving it to **another service** ticks the new service's defaults; options shared by both services stay.

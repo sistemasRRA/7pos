@@ -157,11 +157,45 @@ public class CatalogAdminServiceTests : IDisposable
     [Fact]
     public async Task RenameService_ChangesTheName_AndAudits_ButNotToAnotherServicesName()
     {
-        Assert.True((await _catalog.RenameServiceAsync(_marketing.Id, _ironing.Id, "Planchado exprés")).Succeeded);
-        Assert.Equal(CatalogError.DuplicateName, (await _catalog.RenameServiceAsync(_marketing.Id, _ironing.Id, "TINTORERÍA")).Error);
+        Assert.True((await _catalog.UpdateServiceAsync(_marketing.Id, _ironing.Id, "Planchado exprés")).Succeeded);
+        Assert.Equal(CatalogError.DuplicateName, (await _catalog.UpdateServiceAsync(_marketing.Id, _ironing.Id, "TINTORERÍA")).Error);
 
         Assert.Equal("Planchado exprés", (await _catalog.GetServicesAsync())[1].Name);
         Assert.Equal(["SERVICE_UPDATED"], await AuditAsync());
+    }
+
+    [Fact]
+    public async Task Service_HasAMaximumPromise_Of3DaysUnlessAnEditorChangesIt()
+    {
+        Assert.Equal([3, 3], (await _catalog.GetServicesAsync()).Select(s => s.MaxPromiseDays));
+
+        Assert.True((await _catalog.UpdateServiceAsync(_admin.Id, _ironing.Id, "Planchado", maxPromiseDays: 20)).Succeeded);
+        Assert.True((await _catalog.CreateServiceAsync(_marketing.Id, "Pieles", maxPromiseDays: 15)).Succeeded);
+        Assert.Equal([3, 20, 15], (await _catalog.GetServicesAsync()).Select(s => s.MaxPromiseDays));
+
+        // Renaming keeps it.
+        Assert.True((await _catalog.UpdateServiceAsync(_admin.Id, _ironing.Id, "Planchado fino")).Succeeded);
+        Assert.Equal(20, (await _catalog.GetServicesAsync())[1].MaxPromiseDays);
+
+        Assert.Equal(CatalogError.InvalidPromiseDays, (await _catalog.UpdateServiceAsync(_admin.Id, _ironing.Id, "Planchado", 2)).Error);
+        Assert.Equal(CatalogError.InvalidPromiseDays, (await _catalog.CreateServiceAsync(_admin.Id, "Otro", 91)).Error);
+        Assert.Equal(CatalogError.NotAllowed, (await _catalog.UpdateServiceAsync(_cashier.Id, _ironing.Id, "Planchado", 5)).Error);
+    }
+
+    [Fact]
+    public async Task Product_CanBeSoldByTheKilo_WithAMinimum()
+    {
+        ProductForm Form(int? minKilos) => new("KILO", _ironing.Id, _clothes.Id, 69, MinKilos: minKilos);
+
+        var created = await _catalog.CreateProductAsync(_admin.Id, Form(6));
+        Assert.True(created.Succeeded);
+        async Task<int?> MinKilosAsync() => (await _catalog.GetProductsAsync(new ProductFilter("KILO"))).Rows.Single().MinKilos;
+        Assert.Equal(6, await MinKilosAsync());
+
+        Assert.Equal(CatalogError.InvalidMinKilos, (await _catalog.UpdateProductAsync(_admin.Id, created.Id!.Value, Form(0))).Error);
+        Assert.Equal(CatalogError.InvalidMinKilos, (await _catalog.UpdateProductAsync(_admin.Id, created.Id!.Value, Form(101))).Error);
+        Assert.True((await _catalog.UpdateProductAsync(_admin.Id, created.Id!.Value, Form(null))).Succeeded);
+        Assert.Null(await MinKilosAsync());
     }
 
     [Fact]

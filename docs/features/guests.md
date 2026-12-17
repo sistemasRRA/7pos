@@ -14,6 +14,7 @@ Cashiers find a customer ("invitado") by phone or name, or register a new one in
 
 **Register** (`GuestService.RegisterAsync`)
 6. The phone is normalized to 10 digits (see `PhoneNumber`). Accepted: spaces, dashes, dots, parentheses, `+52`, and the old mobile prefix `+52 1`. Anything else is invalid.
+   **While typing**, the search box and the registration's Celular keep **at most 10 digits**: a number loses its separators and stops at the 10th digit, and a number pasted with `+52` or `+52 1` becomes its 10 digits (`PhoneNumber.LimitDigits`). A name in the search box is not touched.
 7. The name is required. Extra spaces are removed.
 8. Email is optional. If given, it is trimmed, lowercased and must look like `name@domain.tld`.
 9. Birth date is optional. If given, it must be between 1900-01-01 and today.

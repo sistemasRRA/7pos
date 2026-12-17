@@ -74,7 +74,7 @@ else
                     </label>
                     <div class="two">
                         <label class="field">Teléfono
-                            <input class="input" type="tel" @bind="_phone" @bind:event="oninput" maxlength="@BranchService.MaxPhoneLength" placeholder="Ej. 81 1234 5678" />
+                            <input class="input" type="tel" inputmode="numeric" @bind:get="_phone" @bind:set="v => _phone = PhoneNumber.LimitDigits(v) ?? string.Empty" @bind:event="oninput" placeholder="8112345678" />
                         </label>
                         <label class="field">Pie de ticket
                             <input class="input" @bind="_footer" @bind:event="oninput" maxlength="@TicketSettingsService.MaxFooterLength" placeholder="Ej. Gracias por su preferencia" />
@@ -449,7 +449,7 @@ else
         TicketSettingsError.InvalidBusinessName => $"El nombre debe tener entre 2 y {TicketSettingsService.MaxBusinessNameLength} caracteres.",
         TicketSettingsError.InvalidRfc => "El RFC no es válido. Ejemplo: SEC861203AB1 (12 o 13 caracteres).",
         TicketSettingsError.InvalidAddress => $"La dirección puede tener hasta {BranchService.MaxAddressLength} caracteres.",
-        TicketSettingsError.InvalidPhone => "El teléfono debe tener entre 10 y 15 dígitos.",
+        TicketSettingsError.InvalidPhone => "Escribe un teléfono de 10 dígitos.",
         TicketSettingsError.InvalidFooter => $"El pie de ticket puede tener hasta {TicketSettingsService.MaxFooterLength} caracteres.",
         TicketSettingsError.InvalidLogo => "El logo debe ser una imagen PNG o JPG.",
         TicketSettingsError.LogoTooLarge => $"El logo pesa más de {TicketSettingsService.MaxLogoBytes / 1024} KB. Reduce la imagen e inténtalo de nuevo.",

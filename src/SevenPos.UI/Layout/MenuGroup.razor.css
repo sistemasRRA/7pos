@@ -12,7 +12,7 @@
     background: var(--color-primary-soft); color: var(--color-primary-strong); font-weight: var(--weight-semibold);
     box-shadow: inset 3px 0 0 var(--color-accent);
 }
-.menu-group.active ::deep .icon { color: var(--color-primary); }
+.menu-group.active ::deep .icon { color: var(--color-primary-text); }
 .label { flex: 1; }
 .chevron { display: inline-grid; transition: transform var(--duration-fast) var(--ease-out); }
 .chevron.open { transform: rotate(180deg); }

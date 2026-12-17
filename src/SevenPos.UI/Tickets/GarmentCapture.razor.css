@@ -5,17 +5,18 @@ h2 { margin: 0; font-size: var(--text-xl); display: flex; justify-content: space
 .price-card {
     display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-4); align-items: end;
     padding: var(--space-4) var(--space-5); border-radius: var(--radius-lg);
-    background: var(--color-primary-soft); border: 1px solid #cfe3f0;
+    background: var(--color-primary-soft); border: 1px solid var(--color-primary-border);
 }
 .label { display: block; font-size: var(--text-xs); font-weight: var(--weight-semibold); letter-spacing: .06em; text-transform: uppercase; color: var(--color-primary-strong); }
 .now { font-size: var(--text-2xl); color: var(--color-primary-strong); font-variant-numeric: tabular-nums; }
 .base { text-align: right; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
-.charges { grid-column: 1 / -1; list-style: none; margin: 0; padding: var(--space-2) 0 0; border-top: 1px solid #cfe3f0; display: grid; gap: 2px; font-size: var(--text-sm); }
+.charges { grid-column: 1 / -1; list-style: none; margin: 0; padding: var(--space-2) 0 0; border-top: 1px solid var(--color-primary-border); display: grid; gap: 2px; font-size: var(--text-sm); }
 .charges li { display: flex; justify-content: space-between; gap: var(--space-4); color: var(--color-text); font-variant-numeric: tabular-nums; }
 
 .group { margin: 0; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
-legend { padding: 0 var(--space-1); font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-text); }
-.group .chips { margin-top: var(--space-2); }
+/* Floated so the legend sits inside the card, aligned with the chips, instead of on the border. */
+legend { float: left; width: 100%; padding: 0; font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-text); }
+.group .chips { clear: both; padding-top: var(--space-2); }
 .charge { color: var(--color-text-muted); font-weight: var(--weight-regular); font-variant-numeric: tabular-nums; }
 
 .finish {

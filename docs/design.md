@@ -7,12 +7,16 @@ How 7Pos looks, and where each decision lives. The redesign goes by parts, each 
 - **Layout:** the "Vendorin – POS Dashboard UI Kit" from the Figma Community, shared as screenshots: a full-width top bar, a light side menu with icons and section titles, white cards on a light grey page. We follow its layout only; no asset of the kit is copied.
 
 ## Tokens (`src/SevenPos.UI/wwwroot/tokens.css`)
-Every color, size, radius, shadow and duration is a CSS variable. Components use the variables, never raw hex values. Older pages still have some raw values in their layout styles; each moves over in its own screen branch ([audit](design-audit.md)).
+Every color, size, radius, shadow and duration is a CSS variable. Components use the variables, never raw hex values: since dark mode (2026-12-17) no stylesheet has a raw color, except the Corte sheet, which prints the same everywhere.
 
 | Token | Value | Use |
 |---|---|---|
-| `--color-primary` | #1874A7 (7Clean blue) | top bar, links, primary buttons |
+| `--color-primary` | #1874A7 (7Clean blue) | fills: top bar, primary buttons, selected chips (white text on it) |
+| `--color-primary-text` | #1874A7, #7CC0EA in dark mode | blue **text** and links. Use it, not `--color-primary`, for `color:` |
 | `--color-primary-strong` | #135F89 | text on the light-blue highlight |
+| `--color-primary-border`, `--color-success-border`, `--color-warning-border`, `--color-danger-border` | | the border of a `-soft` box (price card, messages) |
+| `--color-on-primary` / `--color-on-accent` | white / dark green | text and knobs on a blue / green fill |
+| `--color-overlay` | | behind a dialog or side panel |
 | `--color-accent` | #98BF2E (7Clean green) | the active item's edge, avatar, accents. **Never text**: 2.1:1 on white |
 | `--color-success / warning / danger` | darker green, orange, red | text and icons that carry a state; each has a `-soft` background |
 | `--color-text` / `--color-text-muted` | #18212C / #586474 | body text / secondary text (6:1 on white) |
@@ -21,6 +25,13 @@ Every color, size, radius, shadow and duration is a CSS variable. Components use
 | `--font-brand` | Bebas Neue | brand touches only: "POS" next to the logo, the section name in the top bar |
 
 Every text color pair was checked to be at least 4.5:1 (WCAG AA).
+
+## Light and dark mode
+- **The button:** a moon (or sun) in the top bar, left of the user menu (`Layout/ThemeToggle`). It switches at once and is saved **in this browser** (`localStorage`, key `7pos-theme`), so each counter's device keeps its own. The first time, the app follows the device's setting.
+- **No flash:** a small script in the `<head>` of `App.razor` sets `data-theme` on `<html>` before the page draws. `wwwroot/theme.js` is what the button calls.
+- **The colors:** `tokens.css` has a second set of values under `:root[data-theme="dark"]`. Only the tokens change, so a component that uses tokens is already dark-ready; **a raw color in a stylesheet breaks dark mode**. Every dark text pair was checked at 4.5:1 too. `color-scheme` follows the theme, so date pickers and scrollbars match.
+- **Blue:** no single blue is both a fill under white text and readable text on a dark surface, so fills use `--color-primary` and text uses `--color-primary-text`.
+- **Paper stays white:** the dark values apply on screen only (`@media screen`), so printing is always black on white. The Corte X / Z sheet stays white on screen too, like the paper it is.
 
 ## Fonts and icons
 - **Inter** (variable) and **Bebas Neue**, both SIL Open Font License, served from `wwwroot/fonts` (no Google Fonts request). Licenses are next to the files.
@@ -37,6 +48,7 @@ The counters have a touchscreen or tablet ([spec 2026-12-17](specs/2026-12-17-de
 - **`Shared/PageHeader`**: the top of every page. It shows the icon (the same as the page's menu item) and the title on the left, and the page's actions on the right (its one main button, a branch chooser, the steps of Nueva venta). Usage: `<PageHeader Title="Usuarios" Icon="user"><button class="primary">…</button></PageHeader>`. A page has **one** primary (blue) button; other actions are `secondary` (white).
 - **`Shared/FilterBar`**: the filters above a list, in one row (the search first and widest, then the selects and checks, then the count "12 de 137"). It wraps on narrow screens. Usage: `<FilterBar Count="…">` with each field in a `<label class="field">`; the search field also gets `search`.
 - **`wwwroot/components.css`** (global, loaded after `base.css`): buttons (`button.primary`, `.secondary`, `.danger`, `.link`, `.icon-only`, sizes `.large` and `.block`), fields (`.field`, `input.input`, `.input-icon` for a search box), chips (`.chips` + `button.chip`, selected with `aria-pressed` or, in a radio group, `aria-checked`), the segmented control (`.segmented`, selected with `aria-selected`), `.card`, `.badge`, and messages (`.hint`, `.notice`, `.success`, `.error`). Like Tailwind's `@layer components`: one class name, the same look everywhere.
+- **Paging (`Shared/Paginator`): every table shows 10 rows per page, long or short** (developer's decision, 2026-12-17). Under the table: "1–10 de 57" and the page numbers. The page size is `Paging.PageSize` in Core. Lists that grow every day (Consulta de tickets, Entregas, Por cobrar, Control prendas, Inventario, Entregadas, Historial de cortes) page **in the database**: the service takes a `page`, returns one page and the total, and clamps a page past the end to the last one. Everything else pages **on screen**: `rows.TakePage(_page)` in the loop and `<Paginator Page="Paging.Clamp(_page, rows.Count)" …>` under the table. A filter or search change goes back to page 1. Only fixed summaries (the two rows of Cerrar caja) have no paginator.
 - **Tables:** `<div class="table-card card"><table class="table">`, with `num` on number cells. A row that opens something has `clickable` and a link or button inside, so the keyboard can reach it. Columns marked `wide-only` (per page) hide below 900px.
 - **Badges:** `.badge` plus `badge-success`, `badge-warning`, `badge-danger` or `badge-neutral`. (Not `.success`: that is the message style.) `Tickets/StatusBadge` picks the color of a ticket's status.
 - **Tabs** (`Shared/TabBar`): underlined, like the kit. **Stat cards** (`Shared/StatCard` in a `StatRow`): label, big number, a tone color.

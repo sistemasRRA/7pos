@@ -39,17 +39,19 @@
             <table class="table compact">
                 <thead><tr><th>Día</th><th class="money">Tickets</th><th class="money">Ventas</th></tr></thead>
                 <tbody>
-                    @foreach (var day in Days)
+                    @foreach (var day in Days.TakePage(_page))
                     {
                         <tr><td>@Display.Date(day.Day)</td><td class="money">@day.Tickets</td><td class="money">@Display.Money(day.Sales)</td></tr>
                     }
                 </tbody>
             </table>
+            <Paginator Page="Paging.Clamp(_page, Days.Count)" PageSize="Paging.PageSize" Total="Days.Count" OnPage="p => _page = p" />
         </details>
     </figcaption>
 </figure>
 
 @code {
+    private int _page = 1;
     /// <summary>The days, oldest first (at least one).</summary>
     [Parameter, EditorRequired] public IReadOnlyList<DaySales> Days { get; set; } = [];
 

@@ -3,7 +3,7 @@ h3 { margin: 0; font-size: var(--text-base); }
 .hint { margin: 0; color: var(--color-text-muted); }
 ul { list-style: none; margin: 0; padding: 0; }
 li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }
-.method-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--radius-md); background: var(--color-primary-soft); color: var(--color-primary); }
+.method-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--radius-md); background: var(--color-primary-soft); color: var(--color-primary-text); }
 .what { display: grid; flex: 1; min-width: 0; }
 .what span { font-size: var(--text-sm); color: var(--color-text-muted); }
 .amount { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }

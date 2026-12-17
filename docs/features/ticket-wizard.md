@@ -33,6 +33,8 @@ At the counter, the cashier creates a ticket for a customer in three steps: **Cl
 - `/tickets/new`, menu item "Nueva venta" (hidden for Marketing).
 - A stepper in the header shows Cliente → Prendas → Cobrar.
 - In Prendas the catalog is on the left and the ticket on the right ([design](../design.md#nueva-venta-ticketsnew)). The cashier picks the service line, filters by category chip or searches, and taps a garment card. A side panel opens with its modifier groups in step order (1 Tamaño, 2 Textil…), one chip per option plus "Ninguno", the price breakdown and the quantity ([real catalog](real-catalog.md)). "Agregar al ticket" adds it. "3 × CAMISA, Almidón Medio" becomes 3 garment rows with 3 labels.
+- A product sold by the kilo (Lavandería) asks for its **weight** instead of the quantity, and shows the kilos charged ([pricing](pricing.md), rule 8).
+- In Cobrar, **Entrega** proposes the promised day and time, and the cashier can change it ([delivery promise](delivery-promise.md)).
 - In Cobrar the payment form is on the left and the ticket, read-only, on the right.
 - The result screen shows the folio, the public order number, each label code, the payments, the balance due and the change for a cash advance.
 
@@ -55,5 +57,4 @@ At the counter, the cashier creates a ticket for a customer in three steps: **Cl
 - Editing branch codes.
 
 ## Open questions
-- Is a promised delivery date captured on the ticket?
 - IVA breakdown per ticket (current) or per garment? They can differ by cents.

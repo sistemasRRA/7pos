@@ -6,7 +6,7 @@
 @inject PosSession Session
 
 @* Admin › Operación › Sucursales: the branches with their contact, services and price lists (ADR 0020), users and
-   status. A two-step pop-up creates and edits them: 1 Datos, 2 Servicios. Rules: docs/features/user-admin.md. *@
+   status. One pop-up creates and edits them: data and services together. Rules: docs/features/user-admin.md. *@
 
 <PageTitle>Sucursales · 7Pos</PageTitle>
 
@@ -40,14 +40,14 @@ else
                 <tr><th>ID</th><th>Nombre</th><th>Dirección</th><th>Servicios</th><th class="num">Usuarios</th><th>Estado</th><th class="actions-col">Acciones</th></tr>
             </thead>
             <tbody>
-                @foreach (var row in _branches)
+                @foreach (var row in _branches.TakePage(_page))
                 {
                     var branch = row.Branch;
                     <tr class="@(branch.IsActive ? "" : "inactive")">
                         <td><span class="mono">@branch.Code</span></td>
                         <td class="name">
                             <strong>@branch.Name</strong>
-                            @if (branch.Phone is not null) { <span class="sub">@branch.Phone</span> }
+                            @if (branch.Phone is not null) { <span class="sub">@PhoneNumber.Format(branch.Phone)</span> }
                             @if (branch.Email is not null) { <span class="sub">@branch.Email</span> }
                         </td>
                         <td class="address">@(branch.Address ?? "—")</td>
@@ -83,65 +83,51 @@ else
                 }
             </tbody>
         </table>
+        <Paginator Page="Paging.Clamp(_page, _branches.Count)" PageSize="Paging.PageSize" Total="_branches.Count" OnPage="p => _page = p" />
     </div>
 }
 
 @if (_editing)
 {
     <Modal Title="@(_editingId is null ? "Nueva sucursal" : $"Editar {_originalName}")" OnClose="Close">
-        <ol class="steps" aria-label="Pasos">
-            <li class="@(_step == 1 ? "current" : "done")"><span>1</span> Datos</li>
-            <li class="@(_step == 2 ? "current" : "")"><span>2</span> Servicios</li>
-        </ol>
-        <form class="form" @onsubmit="NextOrSaveAsync">
-            @if (_step == 1)
+        <form class="form" @onsubmit="SaveAsync">
+            <label class="field">Nombre *
+                <input class="input" @bind="_name" @bind:event="oninput" maxlength="60" placeholder="Ej. Satélite" autofocus />
+            </label>
+            @if (_editingId is null)
             {
-                <label class="field">Nombre *
-                    <input class="input" @bind="_name" @bind:event="oninput" maxlength="60" placeholder="Ej. Satélite" autofocus />
+                <label class="field">Código *
+                    <input class="input mono code" @bind="_code" @bind:event="oninput" maxlength="10" placeholder="Ej. SAT" autocomplete="off" spellcheck="false" />
                 </label>
-                @if (_editingId is null)
-                {
-                    <label class="field">Código *
-                        <input class="input mono code" @bind="_code" @bind:event="oninput" maxlength="10" placeholder="Ej. SAT" autocomplete="off" spellcheck="false" />
-                    </label>
-                    <p class="hint">De 2 a 10 letras o números. Va impreso en las etiquetas de las prendas y no se puede cambiar.</p>
-                }
-                else
-                {
-                    <p class="hint">Código <strong class="mono">@_code</strong>: no se puede cambiar porque va impreso en las etiquetas.</p>
-                }
-                <label class="field">Dirección
-                    <input class="input" @bind="_address" maxlength="@BranchService.MaxAddressLength" placeholder="Calle, colonia, CP, ciudad" />
-                </label>
-                <div class="two">
-                    <label class="field">Teléfono
-                        <input class="input" type="tel" inputmode="tel" @bind="_phone" maxlength="@BranchService.MaxPhoneLength" placeholder="55 1234 5678" />
-                    </label>
-                    <label class="field">Correo de la sucursal
-                        <input class="input" type="email" @bind="_email" maxlength="@BranchService.MaxEmailLength" placeholder="sucursal@7clean.mx" />
-                    </label>
-                </div>
-                <label class="field">Correos de notificaciones <small>(hasta @BranchService.MaxAlertEmails, separados por ; o ,)</small>
-                    <input class="input" @bind="_alertEmails" placeholder="gerente@7clean.mx; dueno@7clean.mx" />
-                </label>
+                <p class="hint">De 2 a 10 letras o números. Va impreso en las etiquetas de las prendas y no se puede cambiar.</p>
             }
             else
             {
-                <BranchServicesEditor Services="_services" Lists="_lists" Chosen="_chosen" />
+                <p class="hint">Código <strong class="mono">@_code</strong>: no se puede cambiar porque va impreso en las etiquetas.</p>
             }
+            <label class="field">Dirección
+                <input class="input" @bind="_address" maxlength="@BranchService.MaxAddressLength" placeholder="Calle, colonia, CP, ciudad" />
+            </label>
+            <div class="two">
+                <label class="field">Teléfono
+                    <input class="input" type="tel" inputmode="numeric" @bind:get="_phone" @bind:set="v => _phone = PhoneNumber.LimitDigits(v)" @bind:event="oninput" placeholder="5512345678" />
+                </label>
+                <label class="field">Correo de la sucursal
+                    <input class="input" type="email" @bind="_email" maxlength="@BranchService.MaxEmailLength" placeholder="sucursal@7clean.mx" />
+                </label>
+            </div>
+            <label class="field">Correos de notificaciones <small>(hasta @BranchService.MaxAlertEmails, separados por ; o ,)</small>
+                <input class="input" @bind="_alertEmails" placeholder="gerente@7clean.mx; dueno@7clean.mx" />
+            </label>
+            <section class="branch-services">
+                <h3>Servicios</h3>
+                <BranchServicesEditor Services="_services" Lists="_lists" Chosen="_chosen" />
+            </section>
 
             @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
             <footer class="modal-actions">
-                @if (_step == 1)
-                {
-                    <button type="button" class="secondary" @onclick="Close">Cancelar</button>
-                    <button type="submit" class="primary" disabled="@(!StepOneFilled)">Siguiente <Icon Name="arrow-right" Size="18" /></button>
-                }
-                else
-                {
-                    <button type="button" class="secondary" @onclick="() => (_step, _error) = (1, null)"><Icon Name="arrow-left" Size="18" /> Atrás</button>
-                    <button type="submit" class="primary" disabled="@_busy">Guardar</button>
-                }
+                <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+                <button type="submit" class="primary" disabled="@(!Filled || _busy)">Guardar</button>
             </footer>
         </form>
     </Modal>
@@ -160,12 +146,12 @@ else
 }
 
 @code {
+    private int _page = 1;
     private List<BranchOverview>? _branches;
     private List<ServiceRow> _services = [];
     private List<PriceList> _lists = [];
 
     private bool _editing;
-    private int _step = 1;
     private Guid? _editingId;
     private string _originalName = "", _name = "", _code = "";
     private string? _address, _phone, _email, _alertEmails;
@@ -178,7 +164,7 @@ else
 
     private bool IsAdmin => Session.CurrentUser?.Role == UserRole.Admin;
     private Guid AdminId => Session.CurrentUser!.Id;
-    private bool StepOneFilled => !string.IsNullOrWhiteSpace(_name) && (_editingId is not null || !string.IsNullOrWhiteSpace(_code));
+    private bool Filled => !string.IsNullOrWhiteSpace(_name) && (_editingId is not null || !string.IsNullOrWhiteSpace(_code));
 
     protected override async Task OnInitializedAsync()
     {
@@ -192,14 +178,14 @@ else
 
     private void StartNew()
     {
-        (_editing, _step, _editingId, _originalName, _name, _code, _error, _message) = (true, 1, null, "", "", "", null, null);
+        (_editing, _editingId, _originalName, _name, _code, _error, _message) = (true, null, "", "", "", null, null);
         (_address, _phone, _email, _alertEmails, _chosen) = (null, null, null, null, []);
     }
 
     private void StartEdit(BranchOverview row)
     {
         var branch = row.Branch;
-        (_editing, _step, _editingId, _originalName, _name, _code, _error, _message) = (true, 1, branch.Id, branch.Name, branch.Name, branch.Code, null, null);
+        (_editing, _editingId, _originalName, _name, _code, _error, _message) = (true, branch.Id, branch.Name, branch.Name, branch.Code, null, null);
         (_address, _phone, _email, _alertEmails) = (branch.Address, branch.Phone, branch.Email, branch.AlertEmails?.Replace(",", "; "));
         _chosen = row.Services.ToDictionary(s => s.ServiceLineId, s => s.PriceListId);
     }
@@ -207,14 +193,9 @@ else
     private void StartDeactivate(Branch branch) => (_deactivating, _error, _message) = (branch, null, null);
     private void Close() => (_editing, _deactivating, _error) = (false, null, null);
 
-    private async Task NextOrSaveAsync()
+    private async Task SaveAsync()
     {
-        if (_step == 1)
-        {
-            if (StepOneFilled) (_step, _error) = (2, null);
-            return;
-        }
-        if (_busy) return;
+        if (!Filled || _busy) return;
         _busy = true;
         try
         {
@@ -223,12 +204,12 @@ else
             if (id is null)
             {
                 var created = await BranchService.CreateAsync(AdminId, _code, details);
-                if (created.Error is { } createError) { ShowStepOneError(createError); return; }
+                if (created.Error is { } createError) { _error = ErrorMessage(createError); return; }
                 id = _editingId = created.Branch!.Id;   // a retry after a services error edits it instead of creating it again
             }
             else if (await BranchService.UpdateAsync(AdminId, id.Value, details) is { } updateError)
             {
-                ShowStepOneError(updateError);
+                _error = ErrorMessage(updateError);
                 return;
             }
 
@@ -245,9 +226,6 @@ else
         }
         finally { _busy = false; }
     }
-
-    /// <summary>The data of step 1 was refused: back to it, with the reason.</summary>
-    private void ShowStepOneError(BranchError error) => (_step, _error) = (1, ErrorMessage(error));
 
     private async Task DeactivateAsync()
     {
@@ -285,7 +263,7 @@ else
         BranchError.DuplicateName => "Ya hay una sucursal con ese nombre.",
         BranchError.DuplicateCode => "Ya hay una sucursal con ese código.",
         BranchError.InvalidAddress => $"La dirección puede tener hasta {BranchService.MaxAddressLength} caracteres.",
-        BranchError.InvalidPhone => "Escribe un teléfono de 10 a 15 dígitos (puede llevar espacios, guiones, paréntesis y +).",
+        BranchError.InvalidPhone => "Escribe un teléfono de 10 dígitos.",
         BranchError.InvalidEmail => "Revisa el correo de la sucursal.",
         BranchError.InvalidAlertEmails => $"Revisa los correos de notificaciones: hasta {BranchService.MaxAlertEmails}, separados por ; o ,.",
         BranchError.HasActiveUsers => "La sucursal tiene usuarios activos. Desactívalos o cámbialos de sucursal primero.",

@@ -1,10 +1,12 @@
 @* The Corte Z report of a closed shift, as the client's "Cierre de caja" sheet. For the open shift it is the
-   Corte X: the same sheet so far, without the counted amounts (AsOfUtc is when it was taken). It is shown in a dialog,
-   printed, and saved as a file, so its styles live in a plain <style> block (not scoped CSS): the saved
-   file must look the same without the app's stylesheets. Every class starts with "corte" to stay contained. *@
+   Corte X: the same sheet so far, without the counted amounts (AsOfUtc is when it was taken). It is shown
+   after Cerrar caja and printed. Its styles live in a plain <style> block (not scoped CSS), so the sheet
+   looks the same without the app's stylesheets. Every class starts with "corte" to stay contained. *@
 
 <style>
-    .corte { font-family: Arial, Helvetica, sans-serif; color: #111; max-width: 760px; margin: 0 auto; }
+    .corte { font-family: Arial, Helvetica, sans-serif; color: #111; background: #fff; max-width: 760px; margin: 0 auto; }
+    /* Dark mode: the sheet stays white, like the paper it prints on. */
+    :root[data-theme="dark"] .corte { padding: 1.25rem; border-radius: 8px; }
     .corte h1 { text-align: center; font-size: 1.6rem; margin: .2rem 0 0; }
     .corte .corte-folio { text-align: center; font-family: ui-monospace, monospace; font-size: .85rem; margin: .2rem 0 1rem; }
     .corte h2 { font-size: 1rem; margin: 1.1rem 0 .3rem; }

@@ -14,15 +14,23 @@
     /* Text on --color-primary-soft (the blue alone is 4.48:1 there). */
     --color-primary-strong: #135f89;
     --color-primary-soft: #e7f1f8;
+    --color-primary-border: #cfe3f0;
+    /* Blue text and links. The same blue as the fill in light mode; lighter in dark mode, where no single blue
+       carries white text (as a fill) and also reads as text on a dark surface. */
+    --color-primary-text: var(--brand-blue);
     --color-on-primary: #ffffff;
     --color-accent: var(--brand-green);
     --color-accent-soft: #f1f7e3;
+    --color-on-accent: #1c2a06;
     --color-success: #3f6d0e;
     --color-success-soft: #eaf4dc;
+    --color-success-border: #cfe5b4;
     --color-warning: #95580a;
     --color-warning-soft: #fef3e2;
+    --color-warning-border: #f8dcae;
     --color-danger: #c11a43;
     --color-danger-soft: #fde8ed;
+    --color-danger-border: #f6c6d2;
 
     /* Charts (Dashboard). Categorical slots in this fixed order, checked for color-vision deficiency with the
        dataviz validator; orange, aqua and yellow are under 3:1 on white, so every chart also shows its numbers as text.
@@ -44,6 +52,10 @@
     --color-text-muted: #586474;
     /* Only for non-text (icons beside a label, placeholders, dividers): 3.7:1 on white. */
     --color-text-subtle: #7a8594;
+    /* Behind a dialog. */
+    --color-overlay: rgb(20 24 33 / .55);
+    /* Native controls (date pickers, scrollbars, checkboxes) follow the theme. */
+    color-scheme: light;
 
     /* Type */
     --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -94,4 +106,47 @@
     /* Layout */
     --topbar-height: 60px;
     --sidebar-width: 248px;
+}
+
+/* Dark mode: the same roles with dark values, chosen with the button in the top bar (Layout/ThemeToggle) and
+   saved per device. Text keeps 4.5:1 on every surface and soft background (checked for each pair).
+   Screen only: printed reports (Corte X, Corte Z) stay black on white. */
+@media screen {
+    :root[data-theme="dark"] {
+        --color-primary: var(--brand-blue);          /* still the fill: white text on it is 5.1:1 */
+        --color-primary-hover: #1f86bf;
+        --color-primary-strong: #7cc0ea;
+        --color-primary-soft: #16334a;
+        --color-primary-border: #24506f;
+        --color-primary-text: #7cc0ea;               /* 8.3:1 on the surface */
+        --color-accent-soft: #26331a;
+        --color-success: #8fcf5a;
+        --color-success-soft: #1e3317;
+        --color-success-border: #2f4f22;
+        --color-warning: #f2b155;
+        --color-warning-soft: #3a2a12;
+        --color-warning-border: #5c4320;
+        --color-danger: #ff8aa3;
+        --color-danger-soft: #3d1822;
+        --color-danger-border: #642535;
+
+        --chart-grid: #2b3642;
+
+        --color-bg: #0f141a;
+        --color-surface: #182029;
+        --color-surface-muted: #1d2631;
+        --color-border: #2b3642;
+        --color-border-strong: #3b4855;
+        --color-text: #e6ebf1;
+        --color-text-muted: #a3afbd;
+        --color-text-subtle: #7f8b99;
+        --color-overlay: rgb(0 0 0 / .6);
+
+        --shadow-sm: 0 1px 2px rgb(0 0 0 / .4);
+        --shadow-md: 0 4px 12px rgb(0 0 0 / .45);
+        --shadow-lg: 0 12px 32px rgb(0 0 0 / .55);
+        --focus-ring: 0 0 0 3px rgb(124 192 234 / .45);
+
+        color-scheme: dark;
+    }
 }

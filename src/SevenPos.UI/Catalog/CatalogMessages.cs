@@ -1,4 +1,5 @@
 using SevenPos.Core.Catalog;
+using SevenPos.Core.Tickets;
 
 namespace SevenPos.UI.Catalog;
 
@@ -30,6 +31,8 @@ public static class CatalogMessages
             $"Escribe un valor mayor a 0, con hasta 2 decimales: hasta 100% o hasta {Display.Money(ModifierAdminService.MaxFixedCharge)}.",
         CatalogError.ServiceRequired => "Elige al menos un servicio en Aplica a.",
         CatalogError.ModifierNotAvailable => "Un modificador marcado ya no aplica a este servicio. Cierra y vuelve a abrir el producto.",
+        CatalogError.InvalidPromiseDays => $"La entrega máxima va de {DeliveryPromise.StandardMaxDays} a {DeliveryPromise.LongestMaxDays} días.",
+        CatalogError.InvalidMinKilos => $"El mínimo va de 1 a {KiloPricing.LargestMinimum} kilos.",
         _ => "No se pudo guardar. Inténtalo de nuevo.",
     };
 }

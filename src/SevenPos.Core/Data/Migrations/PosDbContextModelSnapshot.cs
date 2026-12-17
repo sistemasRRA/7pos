@@ -714,6 +714,10 @@ namespace SevenPos.Core.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_modified_utc");
 
+                    b.Property<int?>("MinKilos")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_kilos");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -797,6 +801,12 @@ namespace SevenPos.Core.Data.Migrations
                     b.Property<DateTime>("LastModifiedUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_modified_utc");
+
+                    b.Property<int>("MaxPromiseDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(3)
+                        .HasColumnName("max_promise_days");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1629,6 +1639,10 @@ namespace SevenPos.Core.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int?>("ChargedKilos")
+                        .HasColumnType("integer")
+                        .HasColumnName("charged_kilos");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1681,6 +1695,11 @@ namespace SevenPos.Core.Data.Migrations
                     b.Property<Guid>("TicketId")
                         .HasColumnType("uuid")
                         .HasColumnName("ticket_id");
+
+                    b.Property<decimal?>("WeightKg")
+                        .HasPrecision(12, 7)
+                        .HasColumnType("numeric(12,7)")
+                        .HasColumnName("weight_kg");
 
                     b.HasKey("Id")
                         .HasName("pk_garments");
@@ -1869,6 +1888,10 @@ namespace SevenPos.Core.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("origin");
+
+                    b.Property<DateTime?>("PromisedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("promised_at_utc");
 
                     b.Property<string>("PublicOrderId")
                         .IsRequired()

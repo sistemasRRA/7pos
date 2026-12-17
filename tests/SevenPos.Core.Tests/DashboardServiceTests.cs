@@ -68,7 +68,7 @@ public class DashboardServiceTests : IDisposable
     /// </summary>
     private Ticket AddTicket(DateTime createdAtUtc, decimal subtotal, decimal discounts = 0, int shirts = 1, int pants = 0,
         Guest? guest = null, TicketStatus status = TicketStatus.Received, Branch? branch = null, DateTime? deliveredAtUtc = null,
-        bool promotion = false)
+        bool promotion = false, DateTime? promisedAtUtc = null)
     {
         using var db = _database.CreateDbContext();
         var folio = db.Tickets.Count() + 1;
@@ -76,7 +76,7 @@ public class DashboardServiceTests : IDisposable
         var ticket = new Ticket
         {
             Folio = folio, PublicOrderId = $"ORD{folio:D5}", BranchId = (branch ?? _branch).Id, GuestId = (guest ?? _ana).Id,
-            CashierId = _cashier.Id, ShiftId = _shift.Id, CreatedAtUtc = createdAtUtc, Status = status,
+            CashierId = _cashier.Id, ShiftId = _shift.Id, CreatedAtUtc = createdAtUtc, PromisedAtUtc = promisedAtUtc, Status = status,
             DeliveredAtUtc = deliveredAtUtc ?? (status == TicketStatus.Delivered ? createdAtUtc.AddHours(24) : null),
             Subtotal = subtotal, Discounts = discounts, Total = subtotal - discounts, BalanceDue = subtotal - discounts,
             Garments = Enumerable.Range(1, shirts).Select(_ => _shirt)
@@ -211,6 +211,21 @@ public class DashboardServiceTests : IDisposable
 
         Assert.Equal(2, pending.GarmentsToDeliver);
         Assert.Equal((4, 10), (pending.GarmentsLate, pending.GarmentsActive));
+    }
+
+    [Fact]
+    public async Task APromisedDate_ReplacesThe48Hours()
+    {
+        var received = Now.AddDays(-10);
+        AddTicket(received, 100, status: TicketStatus.Delivered, promisedAtUtc: received.AddDays(5), deliveredAtUtc: received.AddDays(5));
+        AddTicket(received, 100, status: TicketStatus.Delivered, promisedAtUtc: received.AddHours(24), deliveredAtUtc: received.AddHours(30));
+        AddTicket(received, 100, shirts: 3, promisedAtUtc: Now.AddDays(10));       // 7PLUS: not late yet
+        AddTicket(Now.AddHours(-25), 100, shirts: 2, promisedAtUtc: Now.AddHours(-1));   // urgent and late
+
+        var pending = (await GetAsync()).Pending;
+
+        Assert.Equal((2, 1), (pending.DeliveredTickets, pending.DeliveredOnTime));
+        Assert.Equal((2, 5), (pending.GarmentsLate, pending.GarmentsActive));
     }
 
     [Fact]

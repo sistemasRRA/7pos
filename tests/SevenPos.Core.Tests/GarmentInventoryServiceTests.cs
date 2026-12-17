@@ -206,4 +206,34 @@ public class GarmentInventoryServiceTests : IDisposable
     [InlineData(GarmentStatus.Assembled, GarmentStage.ReadyForPickup)]
     public void Stage_GroupsTheGarmentStatuses(GarmentStatus status, GarmentStage stage) =>
         Assert.Equal(stage, GarmentInventoryService.StageOf(status));
+
+    [Fact]
+    public async Task Detail_ShowsTenGarmentsPerPage_TheSummaryCountsThemAll()
+    {
+        var ticket = AddTicket(garments: Enumerable.Repeat((_tie, GarmentStatus.Dirty), 12).ToArray());
+        var codes = ticket.Garments.Select(g => g.Code).Order().ToList();
+
+        var first = (await _inventory.GetAsync(_cashier.Id, new InventoryFilter()))!;
+        var second = (await _inventory.GetAsync(_cashier.Id, new InventoryFilter(), page: 2))!;
+
+        Assert.Equal(codes.Take(10), first.Garments.Select(g => g.Code));
+        Assert.Equal(codes.Skip(10), second.Garments.Select(g => g.Code));
+        Assert.Equal((12, 1, 2), (first.Total, first.Page, second.Page));
+        Assert.Equal((12, 12), (second.InBranch, second.Lines.Single().Received));
+    }
+
+    [Fact]
+    public async Task Delivered_ShowsTenGarmentsPerPage_TheCardsCountThemAll()
+    {
+        AddDelivered(Now, products: Enumerable.Repeat(_tie, 12).ToArray());
+        var codes = Enumerable.Range(1, 12).Select(i => $"MK{i:D4}").ToList();   // the labels AddTicket gives, in order
+
+        var first = (await _inventory.GetDeliveredAsync(_cashier.Id, new DeliveredFilter()))!;
+        var second = (await _inventory.GetDeliveredAsync(_cashier.Id, new DeliveredFilter(), page: 2))!;
+        var past = (await _inventory.GetDeliveredAsync(_cashier.Id, new DeliveredFilter(), page: 9))!;
+
+        Assert.Equal(codes.Take(10), first.Garments.Select(g => g.Code));
+        Assert.Equal(codes.Skip(10), second.Garments.Select(g => g.Code));
+        Assert.Equal((12, 1, 1, 2, 2), (second.Count, second.Tickets, first.Page, second.Page, past.Page));
+    }
 }

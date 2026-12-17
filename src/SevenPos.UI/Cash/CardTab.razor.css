@@ -1,20 +1,20 @@
 .list { width: 100%; border-collapse: collapse; }
-.list th { text-align: left; padding: .55rem .7rem; background: #eef4f9; color: #1a75a8; font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; }
-.list td { padding: .5rem .7rem; border-top: 1px solid #eef; vertical-align: top; }
+.list th { text-align: left; padding: .55rem .7rem; background: var(--color-primary-soft); color: var(--color-primary-text); font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; }
+.list td { padding: .5rem .7rem; border-top: 1px solid var(--color-primary-soft); vertical-align: top; }
 .money { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .code { font-family: ui-monospace, monospace; }
-.empty { text-align: center; color: #667; padding: 1.4rem 0; margin: 0; }
+.empty { text-align: center; color: var(--color-text-muted); padding: 1.4rem 0; margin: 0; }
 .hint { color: var(--color-text-muted); }
 .totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-top: .8rem; }
-.totals div { display: flex; flex-direction: column; gap: .2rem; padding: .6rem .8rem; border: 1px solid #dde3ee; border-radius: 10px; }
-.totals span { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #445; font-weight: bold; }
+.totals div { display: flex; flex-direction: column; gap: .2rem; padding: .6rem .8rem; border: 1px solid var(--color-border); border-radius: 10px; }
+.totals span { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--color-text); font-weight: bold; }
 .totals strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-.green { color: #4d8a17; }
-.red { color: #8a1c1c; }
-.blue { color: #1a75a8; }
+.green { color: var(--color-success); }
+.red { color: var(--color-danger); }
+.blue { color: var(--color-primary-text); }
 .row-actions { display: flex; justify-content: space-between; gap: .5rem; margin-top: .9rem; }
 @media (max-width: 800px) {
     .list { display: block; overflow-x: auto; }
     .totals { grid-template-columns: minmax(0, 1fr); }
 }
-.list small { display: block; color: #667; }
+.list small { display: block; color: var(--color-text-muted); }

@@ -10,10 +10,13 @@ public class Garment : SyncEntity
     public Guid TicketId { get; set; }
     public Guid ProductId { get; set; }
     public Product? Product { get; set; }
-    /// <summary>Doc: Precio_Lista. The branch's list price at the moment of sale, frozen.</summary>
+    /// <summary>Doc: Precio_Lista. The branch's list price at the moment of sale, frozen. Per kilo if it was sold by the kilo.</summary>
     public decimal ListPrice { get; set; }
     /// <summary>List price + modifiers at the moment of sale, frozen.</summary>
     public decimal PriceCharged { get; set; }
+    /// <summary>Sold by the kilo: the weight, and the whole kilos charged for it (<see cref="KiloPricing"/>). Null by the piece.</summary>
+    public decimal? WeightKg { get; set; }
+    public int? ChargedKilos { get; set; }
     public GarmentStatus Status { get; set; } = GarmentStatus.Dirty;
     public string? DamageEvidenceJson { get; set; }
     public string? PhotoUrl { get; set; }

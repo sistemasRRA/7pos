@@ -12,7 +12,7 @@
 else
 {
     <form class="search" @onsubmit="SearchAsync">
-        <input type="search" @bind="_query" @ref="_searchInput" placeholder="Celular o nombre" autocomplete="off" aria-label="Buscar cliente" />
+        <input type="search" @bind:get="_query" @bind:set="v => _query = PhoneNumber.LimitDigits(v)" @bind:event="oninput" @ref="_searchInput" placeholder="Celular o nombre" autocomplete="off" aria-label="Buscar cliente" />
         <button type="submit" class="primary">Buscar</button>
         <button type="button" class="secondary" @onclick="StartRegistering">Registrar cliente nuevo</button>
     </form>

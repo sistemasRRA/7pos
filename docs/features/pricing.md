@@ -11,16 +11,18 @@ Each garment starts from a **base price** and the cashier adds **modifiers** (pa
 5. Charges are listed in ascending `Modifier.SortOrder`. The order never changes the price.
 6. Each percentage charge is rounded to cents (2 decimals, half away from zero).
 7. When the garment is sold ([ticket wizard](ticket-wizard.md)), the list price, the final price and each charge are copied to `Garment.ListPrice`, `Garment.PriceCharged` and `GarmentModifier.ChargeApplied`, and never recalculated (see [data rules](../data-rules.md#3-freeze-prices-at-the-moment-of-sale)).
+8. **By the kilo** (`Product.MinKilos`, Lavandería): the list price is **per kilo**. **Under the minimum (6 kg) it can't be sold**: the cashier can't add it, and the server refuses the ticket. **Any fraction counts as a whole kilo**: 6.0000111 kg pay 7. The price per kilo follows the price lists (A $69, AA $79, B $59, C $49). The extras are then added to price × kilos. The garment stores the weight, the kilos charged and the price per kilo. A load is at most 200 kg.
 
 **Example (from the client):** Camisa $100 → Almidón 10% = +$10 → Express 50% = +$50 (50% of $100, not of $110) → **$160**.
 
 ## Edge cases
+- A load by the kilo is **one garment** (one bag, one label), also when promotions count garments.
 - No modifiers selected: the total is the list price.
 - Two percentage modifiers never compound: 10% + 50% is 60% of the list price.
 
 ## Code
-- Rule: [`PriceCalculator`](../../src/SevenPos.Core/Catalog/PriceCalculator.cs)
-- Tests: [`PriceCalculatorTests`](../../tests/SevenPos.Core.Tests/PriceCalculatorTests.cs)
+- Rules: [`PriceCalculator`](../../src/SevenPos.Core/Catalog/PriceCalculator.cs), [`KiloPricing`](../../src/SevenPos.Core/Catalog/KiloPricing.cs)
+- Tests: [`PriceCalculatorTests`](../../tests/SevenPos.Core.Tests/PriceCalculatorTests.cs), [`KiloPricingTests`](../../tests/SevenPos.Core.Tests/KiloPricingTests.cs)
 - Demo screen: [`BranchCatalog.razor`](../../src/SevenPos.UI/Catalog/BranchCatalog.razor)
 
 ## Coming next (ER revision 2)

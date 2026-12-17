@@ -35,4 +35,22 @@ public class MigrationTests
         // The inactive line is not added; a branch without a list gets no services, so it still sells nothing.
         Assert.Equal(["Norte: Planchado → Lista A", "Norte: Tintorería → Lista A", "Sur: Planchado → Lista B", "Sur: Tintorería → Lista B"], services);
     }
+
+    [Fact]
+    public async Task PromiseAndKilos_GivesThe72HourStandardToEveryService_And20DaysTo7Plus()
+    {
+        using var database = new TestDatabase("20261217131535_ConfigCajaTicket");
+        await using (var db = database.CreateDbContext())
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO service_lines (id, name, sort_order, last_modified_utc, sync_status, is_active) VALUES
+                    ({Guid.NewGuid()}, 'Tintorería', 1, now(), 'Pending', true), ({Guid.NewGuid()}, '7Plus', 2, now(), 'Pending', true);
+                """);
+        }
+
+        database.MigrateToLatest();
+
+        await using var after = database.CreateDbContext();
+        Assert.Equal([3, 20], await after.ServiceLines.OrderBy(l => l.SortOrder).Select(l => l.MaxPromiseDays).ToListAsync());
+    }
 }

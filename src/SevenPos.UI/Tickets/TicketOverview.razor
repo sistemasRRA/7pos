@@ -45,7 +45,7 @@ else
             <table class="list">
                 <thead>
                     <tr>
-                        <th>Folio</th><th>Orden</th><th>Fecha</th><th>Cliente</th><th class="money">Prendas</th>
+                        <th>Folio</th><th>Orden</th><th>Fecha</th><th>Entrega prometida</th><th>Cliente</th><th class="money">Prendas</th>
                         <th class="money">Total</th><th class="money">Pendiente</th><th>Estatus</th><th></th>
                     </tr>
                 </thead>
@@ -56,6 +56,7 @@ else
                             <td>@row.Folio.ToString("D6")</td>
                             <td class="code">@row.PublicOrderId</td>
                             <td>@Display.DateTime(row.CreatedAtUtc)</td>
+                            <td>@(row.PromisedAtUtc is { } promised ? Display.DateTime(promised) : "—")</td>
                             <td>@row.GuestName</td>
                             <td class="money">@row.Garments</td>
                             <td class="money total">@Display.Money(row.Total)</td>
@@ -66,10 +67,7 @@ else
                     }
                 </tbody>
             </table>
-            @if (_list.Truncated)
-            {
-                <p class="hint">Se muestran los @TicketService.MaxListRows más recientes. Acorta las fechas para ver el resto.</p>
-            }
+            <Paginator Page="_list.Page" PageSize="Paging.PageSize" Total="_list.Total" OnPage="GoToAsync" />
         }
     }
 
@@ -85,6 +83,7 @@ else
     /// <summary>The search behind the list on screen; it changes only on "Buscar" or "Limpiar".</summary>
     private TicketSearchFields _applied = new();
     private TicketList? _list;
+    private int _page = 1;
     /// <summary>The ticket shown in the dialog.</summary>
     private Guid? _open;
 
@@ -93,6 +92,7 @@ else
     private async Task SearchAsync()
     {
         _applied = _fields.Copy();
+        _page = 1;
         await LoadAsync();
     }
 
@@ -106,7 +106,14 @@ else
     private async Task LoadAsync()
     {
         if (Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
-        _list = await TicketService.ListAsync(user.Id, _applied.ToFilter());
+        _list = await TicketService.ListAsync(user.Id, _applied.ToFilter(), _page);
+        if (_list is not null) _page = _list.Page;
+    }
+
+    private async Task GoToAsync(int page)
+    {
+        _page = page;
+        await LoadAsync();
     }
 
     /// <summary>Reload on close: the dialog may have added an invoice request.</summary>

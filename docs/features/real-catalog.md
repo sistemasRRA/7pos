@@ -25,7 +25,7 @@ Source: [client answers, third round](../specs/2026-11-26-modifier-groups-and-fu
 11. `Import2026Async` loads the lines whose data is ready: **Tintorería, Planchado and 7PLUS** (136 products, 8 groups, 21 options, 136 prices). It skips 3 rows: the two "Política de calidad" items ($0) and the second Planchado SUDADERA ($79).
 
 **Areas** (`PriceListService.AssignBranchListAsync`)
-12. Only Admin and Mercadotecnia set a branch's services and lists ([ADR 0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)), in **Operación › Sucursales** or **Precios › Sucursales**. Changes are audited as `BRANCH_SERVICES_CHANGED` with the old and new services (before ADR 0020: `BRANCH_PRICE_LIST_CHANGED`).
+12. Only Admin and Mercadotecnia set a branch's services and lists ([ADR 0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)), and the only screen for it is **Operación › Sucursales**, which is Admin only (the Precios section was removed on 2026-12-17). Changes are audited as `BRANCH_SERVICES_CHANGED` with the old and new services (before ADR 0020: `BRANCH_PRICE_LIST_CHANGED`).
 
 ## Edge cases
 - **Branches on lists AA, B or C** sell every line: Planchado and 7PLUS, which the PDFs price only in list A, follow the rule too (client, 2026-12-10).
@@ -40,7 +40,7 @@ Source: [client answers, third round](../specs/2026-11-26-modifier-groups-and-fu
 - Screens: [`ProductPicker`](../../src/SevenPos.UI/Tickets/ProductPicker.razor), [`GarmentCapture`](../../src/SevenPos.UI/Tickets/GarmentCapture.razor), [`TicketWizard.razor`](../../src/SevenPos.UI/Tickets/TicketWizard.razor), [`BranchCatalog.razor`](../../src/SevenPos.UI/Catalog/BranchCatalog.razor), [`Prices.razor`](../../src/SevenPos.UI/Catalog/Prices.razor)
 
 ## Not built yet
-- **Sastrería, 7shoes and Lavandería** (waiting for the client, see below).
+- **Sastrería and 7shoes** (waiting for the client, see below). **Lavandería** is sold by the kilo since 2026-12-17 ([pricing](pricing.md), rule 8). Its price and minimum changed after the PDF, so the importer doesn't read it: the sample data creates it, and a real database gets it from Admin › Servicios and Productos.
 - Services, products, modifiers and which options each product offers are edited in [catalog admin](catalog-admin.md).
 - Importing a new price list file from the app (today the 2026 lists load as sample data in Development only).
 - Real branches in production: they need their services and lists (Operación › Sucursales) and their code set.

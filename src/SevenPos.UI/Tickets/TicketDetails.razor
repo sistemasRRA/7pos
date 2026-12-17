@@ -23,6 +23,13 @@
             <dt><Icon Name="clock" Size="16" /> Fecha</dt>
             <dd>@Display.DateTime(Ticket.CreatedAtUtc)</dd>
         </div>
+        @if (Ticket.PromisedAtUtc is { } promised)
+        {
+            <div>
+                <dt><Icon Name="package-check" Size="16" /> Entrega prometida</dt>
+                <dd>@Display.DateTime(promised)</dd>
+            </div>
+        }
     </dl>
 
     <h3>Prendas</h3>
@@ -32,6 +39,10 @@
             <li>
                 <div class="what">
                     <strong>@garment.Product!.Name</strong>
+                    @if (garment is { WeightKg: { } weight, ChargedKilos: { } kilos })
+                    {
+                        <span class="extras">@Display.Kilos(weight, kilos)</span>
+                    }
                     <span class="extras">@(garment.Modifiers.Count == 0 ? "Sin servicios adicionales" : string.Join(" · ", garment.Modifiers.Select(m => Display.Option(m.Modifier!))))</span>
                     <span class="code mono" title="Etiqueta">@garment.Code</span>
                 </div>

@@ -32,11 +32,11 @@ else
         <label class="field search">Buscar
             <span class="input-icon">
                 <Icon Name="search" Size="18" />
-                <input class="input" type="search" placeholder="Nombre del modificador" @bind="_search" @bind:event="oninput" @bind:after="LoadAsync" />
+                <input class="input" type="search" placeholder="Nombre del modificador" @bind="_search" @bind:event="oninput" @bind:after="FilterAsync" />
             </span>
         </label>
         <label class="field">Categoría
-            <select class="input" @bind="_categoryFilter" @bind:after="LoadAsync">
+            <select class="input" @bind="_categoryFilter" @bind:after="FilterAsync">
                 <option value="">Todas las categorías</option>
                 @foreach (var category in _categories)
                 {
@@ -45,7 +45,7 @@ else
             </select>
         </label>
         <label class="field">Servicio
-            <select class="input" @bind="_serviceFilter" @bind:after="LoadAsync">
+            <select class="input" @bind="_serviceFilter" @bind:after="FilterAsync">
                 <option value="">Todos los servicios</option>
                 @foreach (var service in _services)
                 {
@@ -75,7 +75,7 @@ else
             <table class="table">
                 <thead><tr><th>Modificador</th><th>Categoría</th><th>Tipo</th><th class="num">Valor</th><th>Aplica a</th><th class="num">Productos</th><th class="actions-col">Acciones</th></tr></thead>
                 <tbody>
-                    @foreach (var modifier in _list.Rows)
+                    @foreach (var modifier in _list.Rows.TakePage(_page))
                     {
                         <tr>
                             <td><strong>@modifier.Name</strong></td>
@@ -97,6 +97,7 @@ else
                     }
                 </tbody>
             </table>
+            <Paginator Page="Paging.Clamp(_page, _list.Rows.Count)" PageSize="Paging.PageSize" Total="_list.Rows.Count" OnPage="p => _page = p" />
         </div>
     }
 }
@@ -212,6 +213,7 @@ else
 }
 
 @code {
+    private int _page = 1;
     private List<ServiceRow> _services = [];
     private List<ModifierCategoryRow> _categories = [];
     private ModifierList? _list;
@@ -314,5 +316,12 @@ else
             await LoadAsync();
         }
         finally { _busy = false; }
+    }
+
+    /// <summary>A filter changed: back to the first page.</summary>
+    private async Task FilterAsync()
+    {
+        _page = 1;
+        await LoadAsync();
     }
 }

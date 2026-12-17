@@ -39,11 +39,11 @@ else
         <label class="field search">Buscar
             <span class="input-icon">
                 <Icon Name="search" Size="18" />
-                <input class="input" type="search" placeholder="Nombre, teléfono o correo" @bind="_search" @bind:event="oninput" autocomplete="off" />
+                <input class="input" type="search" placeholder="Nombre, teléfono o correo" @bind="_search" @bind:event="oninput" @bind:after="_pages.Clear" autocomplete="off" />
             </span>
         </label>
         <label class="field">Sucursal
-            <select class="input" @bind="_branchFilter">
+            <select class="input" @bind="_branchFilter" @bind:after="_pages.Clear">
                 <option value="">Todas</option>
                 @foreach (var branch in _branches)
                 {
@@ -51,7 +51,7 @@ else
                 }
             </select>
         </label>
-        <label class="check"><input type="checkbox" @bind="_showInactive" /> Mostrar inactivos</label>
+        <label class="check"><input type="checkbox" @bind="_showInactive" @bind:after="_pages.Clear" /> Mostrar inactivos</label>
         
     </FilterBar>
 
@@ -85,14 +85,14 @@ else
                     <table class="table">
                         <thead><tr><th>Nombre</th><th>Contacto</th><th>Rol</th><th>Estado</th><th class="actions-col">Acciones</th></tr></thead>
                         <tbody>
-                            @foreach (var user in users)
+                            @foreach (var user in users.TakePage(PageOf(branch.Id)))
                             {
                                 var (status, badge) = Status(user);
                                 <tr class="@(user.IsActive ? "" : "inactive")">
                                     <td class="name"><strong>@user.Name</strong> @if (user.Id == Session.CurrentUser!.Id) { <span class="you">(tú)</span> }</td>
                                     <td class="contact">
                                         @if (user.Phone is null && user.Email is null) { <span class="muted">—</span> }
-                                        @if (user.Phone is not null) { <span>@user.Phone</span> }
+                                        @if (user.Phone is not null) { <span>@PhoneNumber.Format(user.Phone)</span> }
                                         @if (user.Email is not null) { <span class="muted">@user.Email</span> }
                                     </td>
                                     <td><span class="badge badge-neutral">@Display.Role(user.Role)</span></td>
@@ -120,6 +120,7 @@ else
                             }
                         </tbody>
                     </table>
+                    <Paginator Page="Paging.Clamp(PageOf(branch.Id), users.Count)" PageSize="Paging.PageSize" Total="users.Count" OnPage="p => _pages[branch.Id] = p" />
                 }
             }
         </section>
@@ -137,7 +138,7 @@ else
             <p class="hint">Así aparece en la pantalla de entrada.</p>
             <div class="two">
                 <label class="field">Teléfono
-                    <input class="input" type="tel" inputmode="tel" @bind="_phone" maxlength="@ContactRules.MaxPhoneLength" placeholder="55 1234 5678" />
+                    <input class="input" type="tel" inputmode="numeric" @bind:get="_phone" @bind:set="v => _phone = PhoneNumber.LimitDigits(v)" @bind:event="oninput" placeholder="5512345678" />
                 </label>
                 <label class="field">Correo
                     <input class="input" type="email" @bind="_email" maxlength="@ContactRules.MaxEmailLength" placeholder="nombre@7clean.mx" />
@@ -258,7 +259,15 @@ else
         if (!_open.Remove(branchId)) _open.Add(branchId);
     }
 
-    private void ClearFilters() => (_search, _branchFilter) = ("", "");
+    private void ClearFilters()
+    {
+        (_search, _branchFilter) = ("", "");
+        _pages.Clear();
+    }
+
+    /// <summary>Each branch's table has its own page; a filter change sends them all back to the first.</summary>
+    private readonly Dictionary<Guid, int> _pages = [];
+    private int PageOf(Guid branchId) => _pages.GetValueOrDefault(branchId, 1);
 
     private bool IsLocked(User user) => user.LockedUntilUtc > Clock.GetUtcNow().UtcDateTime;
 
@@ -361,7 +370,7 @@ else
         UserError.DuplicateName => "Ya hay un usuario activo con ese nombre en esa sucursal. Usa también el apellido.",
         UserError.CannotChangeOwnRole => "No puedes cambiar tu propio rol.",
         UserError.CannotDeactivateSelf => "No puedes desactivarte a ti mismo.",
-        UserError.InvalidPhone => "Escribe un teléfono de 10 a 15 dígitos (puede llevar espacios, guiones, paréntesis y +).",
+        UserError.InvalidPhone => "Escribe un teléfono de 10 dígitos.",
         UserError.InvalidEmail => "Revisa el correo.",
         _ => "No se pudo guardar.",
     };
