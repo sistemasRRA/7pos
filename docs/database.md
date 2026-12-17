@@ -79,6 +79,17 @@ erDiagram
         text sync_status
         bool is_active
     }
+    currencies {
+        uuid id PK
+        varchar code UK
+        varchar name
+        varchar symbol
+        numeric rate
+        timestamptz rate_updated_at_utc
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
+    }
     deposits {
         uuid id PK
         uuid shift_id FK

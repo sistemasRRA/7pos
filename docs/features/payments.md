@@ -33,6 +33,9 @@ The customer can pay **part or all** of a ticket when it is created (an **advanc
 14. Two terminals paying the same ticket run one after the other (the ticket row is locked `FOR UPDATE`), so together they can never pay more than the balance.
 15. A payment holds the shift row `FOR SHARE`; the close (`FOR UPDATE`) waits for it, and a payment that waited for a close finds no open shift. No payment can land on a closed shift.
 
+**Other currencies**
+- With active currencies (Admin › Monedas), the form shows a **Moneda** choice and the amount converted, for reference. The payment is still recorded in pesos ([currencies](currencies.md)).
+
 ## Edge cases
 - **Drawer closed in the wizard:** the payment section says so and starts on "Sin pago ahora"; the ticket can still be created without a payment.
 - **Prices changed between the preview and saving** so the advance is now above the total: "El anticipo es mayor que el total del ticket."

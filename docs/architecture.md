@@ -92,7 +92,7 @@ SevenPos.Core/
 ├── Guests/        Guest, GuestAddress, PhoneNumber, GuestService
 ├── Tickets/       Ticket, Garment, GarmentModifier, TicketDiscount, TicketService, GarmentInventoryService
 ├── Promotions/    Promotion, PromotionTarget, Coupon, PromotionCalculator, PromotionService, PromotionAdminService
-├── Cash/          Shift, Payment, CashWithdrawal, Deposit, BillCount, CardCount, ShiftService, ShiftReportService, PaymentService, ReceivablesService
+├── Cash/          Shift, Payment, CashWithdrawal, Deposit, BillCount, CardCount, Currency, ShiftService, ShiftReportService, PaymentService, ReceivablesService, CurrencyService
 ├── Invoicing/     InvoiceRequest, CfdiCatalog, InvoiceService
 ├── Data/          PosDbContext, PosDatabase, SeedData, Migrations
 └── GlobalUsings.cs  imports every area's namespace once for the whole project
@@ -111,7 +111,7 @@ SevenPos.UI/
 ├── Tickets/   TicketOverview (page /tickets), TicketSearchForm, Deliveries (page /deliveries), DeliveryDialog, Inventory (page /inventory), TicketDialog, StatusBadge, TicketWizard (page /tickets/new), TicketDetails, GarmentCapture, ProductPicker, TicketPanel, LineList, Totals, TicketLine, CategoryIcons
 ├── Guests/    GuestSearch (page /guests), GuestPicker, GuestForm, GuestCard
 ├── Catalog/   BranchCatalog (pages / and /admin/catalog), Prices (pages /admin/prices and /prices), ServiceAdmin (page /admin/services), ProductAdmin (page /admin/products), ModifierAdmin (page /admin/modifiers), CatalogMessages
-├── Cash/      CashDrawer (pages /cash and /cash/cards: CashTab, CardTab, DepositDialog, CloseShiftDialog, BillCounter, CardCounter), CashClosures (page /cash/closures), CorteReport, CashTabs, PaymentTabs, CollectPayment (page /pay), Receivables (page /receivables), PaymentForm, PaymentList, Withdrawals
+├── Cash/      CashDrawer (pages /cash and /cash/cards: CashTab, CardTab, DepositDialog, CloseShiftDialog, BillCounter, CardCounter), CashClosures (page /cash/closures), CorteReport, CashTabs, PaymentTabs, CollectPayment (page /pay), Receivables (page /receivables), CurrencyAdmin (page /admin/currencies), PaymentForm, PaymentList, Withdrawals
 ├── Promotions/  PromotionAdmin (page /admin/promotions), CouponAdmin (page /admin/coupons), PromotionText
 ├── Login/     PinLogin (page /login), PinPad, TerminalBranchStore
 ├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), PinFields
