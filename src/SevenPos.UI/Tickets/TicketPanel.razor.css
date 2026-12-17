@@ -21,3 +21,25 @@ footer ::deep .totals { max-width: none; border-top: none; }
 .coupon-applied.bad { background: var(--color-danger-soft); color: var(--color-danger); }
 .coupon-applied .link { margin-left: auto; }
 .coupon .error { margin: 0; }
+
+/* Today's promotions, selected by the cashier (spec 2026-12-16). */
+.promotions { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding: 0; border: none; min-width: 0; }
+.promotions legend { padding: 0; margin-bottom: var(--space-1); font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-text); }
+.promotion {
+    display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 44px; padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text);
+    font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+.promotion:hover:not(:disabled) { border-color: var(--color-border-strong); }
+.promotion:disabled { cursor: not-allowed; color: var(--color-text-muted); background: var(--color-surface-muted); }
+.promotion.on { border-color: var(--color-success); background: var(--color-success-soft); }
+.promotion.bad { border-color: var(--color-danger); background: var(--color-danger-soft); }
+.promotion .box { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid var(--color-border-strong); border-radius: 5px; background: var(--color-surface); }
+.promotion.on .box { border-color: var(--color-success); background: var(--color-success); color: #fff; }
+.promotion .name { flex: 1; min-width: 0; font-weight: var(--weight-medium); }
+.promotion .name small { display: block; color: var(--color-text-muted); font-size: var(--text-xs); font-weight: var(--weight-regular); }
+.promotion .amount { flex: none; font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); color: var(--color-success); }
+.promotion:disabled .amount { color: var(--color-text-muted); font-weight: var(--weight-regular); font-size: var(--text-xs); }
+.promotion.bad .amount { color: var(--color-danger); }
+.empty .small { font-size: var(--text-xs); }

@@ -10,13 +10,14 @@ namespace SevenPos.Core.Tickets;
 public record NewGarment(Guid ProductId, IReadOnlyCollection<Guid> ModifierIds);
 
 /// <summary>A ticket to create. Without an advance the customer pays everything later.</summary>
-public record NewTicket(Guid CashierId, Guid GuestId, IReadOnlyList<NewGarment> Garments, NewPayment? Advance = null, string? CouponCode = null);
+public record NewTicket(Guid CashierId, Guid GuestId, IReadOnlyList<NewGarment> Garments, NewPayment? Advance = null, string? CouponCode = null,
+    IReadOnlyList<Guid>? PromotionIds = null);
 
 public enum TicketError
 {
     NotAllowed, GuestNotFound, NoGarments, ProductNotAvailable, ModifierNotAllowed, MoreThanOneOptionPerGroup,
     InvalidPayment, PaymentMethodNotAccepted, CardDetailsRequired, InvalidCashReceived, PaymentExceedsTotal, NoOpenShift,
-    CouponNotValid,
+    CouponNotValid, PromotionNotValid,
 }
 
 /// <summary>One row of the Tickets list.</summary>
@@ -47,7 +48,8 @@ public record TicketList(IReadOnlyList<TicketRow> Rows, bool Truncated, int Tick
 /// </summary>
 public record DeliveryList(IReadOnlyList<TicketRow> Rows, bool Truncated, int ToDeliver, int WithBalance, int Paid, int Garments);
 
-public record TicketCreation(Ticket? Ticket, TicketError? Error, CouponError? CouponError = null)
+/// <summary>The new ticket, or why not; for a refused coupon or selected promotion, the issue (and which promotion).</summary>
+public record TicketCreation(Ticket? Ticket, TicketError? Error, DiscountIssue? Issue = null, Guid? PromotionId = null)
 {
     public bool Succeeded => Ticket is not null;
 }
@@ -130,16 +132,20 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
         }
 
         // One transaction: the ticket, its advance, the shift lock (see PaymentService.LockOpenShiftAsync)
-        // and the coupon lock, so two terminals can't both take a coupon's last use.
+        // and the customer and coupon locks (see PromotionService.EvaluateAsync).
         await using var transaction = await db.Database.BeginTransactionAsync();
         var now = clock.GetUtcNow().UtcDateTime;
 
-        // Discounts are recalculated here from the promotions valid now, never taken from the screen (ADR 0019).
+        // Discounts are evaluated again here, from the promotions the cashier selected and the coupon,
+        // never taken from the screen (ADR 0019).
         var subtotal = priced.Sum(g => g.Price.Total);
-        var (discounts, coupon, couponError) = await PromotionService.EvaluateAsync(db, cashier.BranchId,
+        var evaluation = await PromotionService.EvaluateAsync(db, cashier.BranchId, guest.Id,
             priced.Select((g, index) => new PricedGarment(index, g.ProductId, catalog[g.ProductId].Product.ServiceLineId, g.Price.Total)).ToList(),
-            request.CouponCode, now, lockCoupon: true);
-        if (couponError is not null) return new(null, TicketError.CouponNotValid, couponError);
+            request.PromotionIds ?? [], request.CouponCode, now, lockRows: true);
+        if (evaluation.PromotionIssue is { } promotionIssue)
+            return new(null, TicketError.PromotionNotValid, promotionIssue, evaluation.PromotionId);
+        if (evaluation.CouponIssue is { } couponIssue) return new(null, TicketError.CouponNotValid, couponIssue);
+        var (discounts, coupon) = (evaluation.Discounts, evaluation.Coupon);
         var discount = discounts.Sum(d => d.Amount);
 
         if (request.Advance is { Amount: var amount } && amount > subtotal - discount) return new(null, TicketError.PaymentExceedsTotal);

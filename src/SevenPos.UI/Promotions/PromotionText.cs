@@ -105,13 +105,22 @@ public static class PromotionText
     };
 
     /// <summary>Why the coupon typed in Nueva venta gives nothing.</summary>
-    public static string Error(CouponError error) => error switch
+    public static string CouponIssue(DiscountIssue issue) => issue switch
     {
-        CouponError.NotFound => "No existe un cupón con ese código.",
-        CouponError.Expired => "Este cupón ya venció.",
-        CouponError.Inactive => "Este cupón está desactivado.",
-        CouponError.UsedUp => "Este cupón ya no tiene usos disponibles.",
-        CouponError.NotValidNow => "Este cupón no es válido hoy o en esta sucursal.",
-        _ => "Este ticket ya tiene un mejor descuento que no se combina con el cupón.",
+        DiscountIssue.NotFound => "No existe un cupón con ese código.",
+        DiscountIssue.Expired => "Este cupón ya venció.",
+        DiscountIssue.Inactive => "Este cupón está desactivado.",
+        DiscountIssue.UsedUp => "Este cupón ya no tiene usos disponibles.",
+        DiscountIssue.NotValidNow => "Este cupón no es válido hoy o en esta sucursal.",
+        DiscountIssue.AlreadyUsed => "Este cliente ya usó la promoción de este cupón.",
+        _ => "Este cupón no aplica a estas prendas o no se combina con la promoción elegida.",
+    };
+
+    /// <summary>Why a promotion can't be selected in Nueva venta (short, next to its name).</summary>
+    public static string PromotionIssue(DiscountIssue issue) => issue switch
+    {
+        DiscountIssue.AlreadyUsed => "Ya la usó este cliente",
+        DiscountIssue.NotApplied => "No aplica a estas prendas",
+        _ => "Ya no está vigente",
     };
 }

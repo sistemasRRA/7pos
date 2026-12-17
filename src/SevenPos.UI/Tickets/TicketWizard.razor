@@ -100,7 +100,8 @@ else if (_step == Step.Garments)
             <aside class="side">
                 <TicketPanel Guest="_guest!" Lines="_lines" OnRemove="RemoveLine"
                              OnChangeGuest="() => _step = Step.Guest" OnContinue="() => _step = Step.Confirm"
-                             Discounts="Discounts" Coupon="@_coupon" CouponError="_preview?.CouponError" OnCouponChanged="SetCouponAsync" />
+                             Options="Options" SelectedIds="_selected" OnTogglePromotion="TogglePromotionAsync"
+                             Discounts="Discounts" Coupon="@_coupon" CouponIssue="_preview?.CouponIssue" OnCouponChanged="SetCouponAsync" />
             </aside>
         </div>
 
@@ -128,7 +129,7 @@ else
         <section class="pay">
             @if (_error is { } error)
             {
-                <p class="error" role="alert">@ErrorMessage(error, _couponError)</p>
+                <p class="error" role="alert">@ErrorMessage(error, _issue, PromotionName(_refusedPromotion))</p>
             }
             <PaymentForm @key="_shiftOpen" Title="Forma de pago" Balance="TicketTotal" AllowNoPayment="true" DefaultType="PaymentType.Advance" ShiftOpen="_shiftOpen"
                          Saving="_saving" SubmitLabel="Crear ticket" OnSubmit="CreateAsync">
@@ -137,7 +138,8 @@ else
         </section>
         <aside class="side">
             <TicketPanel Guest="_guest!" Lines="_lines"
-                         Discounts="Discounts" Coupon="@_coupon" CouponError="_preview?.CouponError" OnCouponChanged="SetCouponAsync" />
+                         Options="Options" SelectedIds="_selected" OnTogglePromotion="TogglePromotionAsync"
+                             Discounts="Discounts" Coupon="@_coupon" CouponIssue="_preview?.CouponIssue" OnCouponChanged="SetCouponAsync" />
         </aside>
     </div>
 }
@@ -157,8 +159,13 @@ else
     private string? _coupon;
     private PromotionPreview? _preview;
 
+    /// <summary>The promotions the cashier selected for the customer (spec 2026-12-16).</summary>
+    private readonly HashSet<Guid> _selected = [];
+
     private TicketError? _error;
-    private CouponError? _couponError;
+    /// <summary>Why the coupon or a selected promotion was refused, and which promotion.</summary>
+    private DiscountIssue? _issue;
+    private Guid? _refusedPromotion;
     private bool _saving;
     private Ticket? _created;
     /// <summary>Change to hand back for a cash advance.</summary>
@@ -176,6 +183,8 @@ else
 
     private decimal LinesTotal => _lines.Sum(l => l.Total);
     private IReadOnlyList<AppliedDiscount> Discounts => _preview?.Discounts ?? [];
+    private IReadOnlyList<PromotionOption> Options => _preview?.Options ?? [];
+    private string? PromotionName(Guid? id) => Options.FirstOrDefault(o => o.Promotion.Id == id)?.Promotion.Name;
     /// <summary>What the customer pays: the garments minus the promotions.</summary>
     private decimal TicketTotal => LinesTotal - Discounts.Sum(d => d.Amount);
     private int Pieces => _lines.Sum(l => l.Quantity);
@@ -187,6 +196,8 @@ else
         _shiftOpen = await ShiftService.GetOpenShiftAsync(Session.CurrentUser!.BranchId) is not null;
         if (_catalog is null && Session.CurrentUser is { } user)
             _catalog = await PriceListService.GetBranchCatalogAsync(user.BranchId);
+        // Another customer may already have used some promotions.
+        await RefreshDiscountsAsync();
     }
 
     private async Task AddGarment(TicketLine line)
@@ -205,9 +216,26 @@ else
     private async Task SetCouponAsync(string? code)
     {
         _coupon = string.IsNullOrEmpty(code) ? null : code;
-        if (_error == TicketError.CouponNotValid) (_error, _couponError) = (null, null);
+        if (_error == TicketError.CouponNotValid) ClearError();
         await RefreshDiscountsAsync();
     }
+
+    /// <summary>
+    /// A combinable promotion adds to the other combinable ones; a non-combinable one replaces every other selection.
+    /// </summary>
+    private async Task TogglePromotionAsync(Promotion promotion)
+    {
+        if (!_selected.Remove(promotion.Id))
+        {
+            if (!promotion.Combinable) _selected.Clear();
+            else _selected.RemoveWhere(id => Options.Any(o => o.Promotion.Id == id && !o.Promotion.Combinable));
+            _selected.Add(promotion.Id);
+        }
+        if (_error == TicketError.PromotionNotValid) ClearError();
+        await RefreshDiscountsAsync();
+    }
+
+    private void ClearError() => (_error, _issue, _refusedPromotion) = (null, null, null);
 
     /// <summary>Asks which promotions the ticket gets with its garments and coupon, one piece per garment as saved.</summary>
     private async Task RefreshDiscountsAsync()
@@ -217,17 +245,23 @@ else
             .SelectMany(l => Enumerable.Repeat(l, l.Quantity))
             .Select((l, index) => new PricedGarment(index, l.Entry.Product.Id, l.Entry.Product.ServiceLineId, l.UnitPrice.Total))
             .ToList();
-        _preview = await PromotionService.PreviewAsync(user.BranchId, garments, _coupon);
+        _preview = await PromotionService.PreviewAsync(user.BranchId, _guest!.Id, garments, _selected, _coupon);
+        // A selected promotion that is no longer offered (it ended or was switched off) is dropped.
+        _selected.RemoveWhere(id => Options.All(o => o.Promotion.Id != id));
     }
 
     private async Task CreateAsync(PaymentInput input)
     {
-        _error = null;
-        _couponError = null;
-        // A coupon that gives nothing is not dropped quietly: the cashier removes or changes it.
-        if (_coupon is not null && _preview?.CouponError is { } couponError)
+        ClearError();
+        // A coupon or a selected promotion that gives nothing is not dropped quietly: the cashier removes or changes it.
+        if (_coupon is not null && _preview?.CouponIssue is { } couponIssue)
         {
-            (_error, _couponError) = (TicketError.CouponNotValid, couponError);
+            (_error, _issue) = (TicketError.CouponNotValid, couponIssue);
+            return;
+        }
+        if (Options.FirstOrDefault(o => _selected.Contains(o.Promotion.Id) && o.Issue is not null) is { } refused)
+        {
+            (_error, _issue, _refusedPromotion) = (TicketError.PromotionNotValid, refused.Issue, refused.Promotion.Id);
             return;
         }
         _saving = true;
@@ -235,7 +269,7 @@ else
             .SelectMany(l => Enumerable.Repeat(new NewGarment(l.Entry.Product.Id, l.Modifiers.Select(m => m.Id).ToList()), l.Quantity))
             .ToList();
 
-        var result = await TicketService.CreateAsync(new NewTicket(Session.CurrentUser!.Id, _guest!.Id, garments, input.Payment, _coupon));
+        var result = await TicketService.CreateAsync(new NewTicket(Session.CurrentUser!.Id, _guest!.Id, garments, input.Payment, _coupon, _selected.ToList()));
         if (result.Succeeded)
         {
             _created = await TicketService.GetAsync(result.Ticket!.Id);
@@ -243,14 +277,14 @@ else
         }
         else
         {
-            (_error, _couponError) = (result.Error, result.CouponError);
+            (_error, _issue, _refusedPromotion) = (result.Error, result.Issue, result.PromotionId);
             // The catalog may have changed (a product or extra was turned off): show the current one.
             if (_error is TicketError.ProductNotAvailable or TicketError.ModifierNotAllowed)
                 _catalog = await PriceListService.GetBranchCatalogAsync(Session.CurrentUser!.BranchId);
             if (_error is TicketError.NoOpenShift or TicketError.PaymentExceedsTotal)
                 _shiftOpen = await ShiftService.GetOpenShiftAsync(Session.CurrentUser!.BranchId) is not null;
             // Promotions or the coupon changed since the preview (e.g. its last use was taken): show the current ones.
-            if (_error is TicketError.CouponNotValid or TicketError.PaymentExceedsTotal) await RefreshDiscountsAsync();
+            if (_error is TicketError.CouponNotValid or TicketError.PromotionNotValid or TicketError.PaymentExceedsTotal) await RefreshDiscountsAsync();
         }
         _saving = false;
     }
@@ -271,15 +305,15 @@ else
         _lines.Clear();
         _current = null;
         _coupon = null;
+        _selected.Clear();
         _preview = null;
-        _error = null;
-        _couponError = null;
+        ClearError();
         _step = Step.Guest;
     }
 
     private string StepClass(Step step) => step == _step ? "current" : step < _step ? "done" : "";
 
-    private static string ErrorMessage(TicketError error, CouponError? couponError) => error switch
+    private static string ErrorMessage(TicketError error, DiscountIssue? issue, string? promotion) => error switch
     {
         TicketError.NotAllowed => "Tu usuario no puede capturar tickets.",
         TicketError.GuestNotFound => "Este cliente ya no está activo. Regresa y elige otro cliente.",
@@ -293,7 +327,9 @@ else
         TicketError.InvalidCashReceived => "Revisa lo recibido en efectivo: no puede ser menos que el monto, y los billetes deben sumar lo recibido.",
         TicketError.PaymentExceedsTotal => "El anticipo es mayor que el total del ticket. Revisa el monto.",
         TicketError.NoOpenShift => "La caja está cerrada. Abre la caja para cobrar, o crea el ticket sin pago.",
-        TicketError.CouponNotValid => $"{PromotionText.Error(couponError ?? CouponError.NotFound)} Quita el cupón o cámbialo para crear el ticket.",
+        TicketError.CouponNotValid => $"{PromotionText.CouponIssue(issue ?? DiscountIssue.NotFound)} Quita el cupón o cámbialo para crear el ticket.",
+        TicketError.PromotionNotValid =>
+            $"La promoción {promotion ?? "elegida"} no se puede usar: {PromotionText.PromotionIssue(issue ?? DiscountIssue.NotValidNow).ToLowerInvariant()}. Quítala para crear el ticket.",
         _ => "No se pudo crear el ticket.",
     };
 }
