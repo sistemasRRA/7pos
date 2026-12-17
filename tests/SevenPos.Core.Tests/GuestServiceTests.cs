@@ -157,6 +157,18 @@ public class GuestServiceTests : IDisposable
         Assert.Empty(await _guests.SearchAsync(query));
     }
 
+    [Theory]
+    [InlineData("567", false)]           // a phone needs 4 digits
+    [InlineData("5678", true)]
+    [InlineData("55 1", false)]          // separators are not digits
+    [InlineData("a", false)]             // a name needs 2 characters
+    [InlineData(" a ", false)]
+    [InlineData("an", true)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void CanSearch_NeedsFourDigitsOrTwoLetters(string? query, bool expected) =>
+        Assert.Equal(expected, GuestService.CanSearch(query));
+
     [Fact]
     public async Task Search_ReturnsAtMostTwenty_SortedByName()
     {

@@ -1,4 +1,5 @@
-@* Find a guest by phone or name, or register a new one. Used by Clientes and by the ticket wizard. *@
+@* Find a guest by phone or name (the list appears while typing), or register a new one. Used by Clientes and by the
+   ticket wizard. Rules: docs/features/guests.md. *@
 @inject GuestService GuestService
 
 @if (_registering)
@@ -12,20 +13,20 @@
 else
 {
     <form class="search" @onsubmit="SearchAsync">
-        <input type="search" @bind:get="_query" @bind:set="v => _query = PhoneNumber.LimitDigits(v)" @bind:event="oninput" @ref="_searchInput" placeholder="Celular o nombre" autocomplete="off" aria-label="Buscar cliente" />
+        <input type="search" @bind:get="_query" @bind:set="TypedAsync" @bind:event="oninput" @ref="_searchInput" placeholder="Celular o nombre" autocomplete="off" aria-label="Buscar cliente" />
         <button type="submit" class="primary">Buscar</button>
         <button type="button" class="secondary" @onclick="StartRegistering">Registrar cliente nuevo</button>
     </form>
-    <p class="hint">Escribe el celular completo, sus últimos 4 dígitos o parte del nombre, y presiona Enter.</p>
+    <p class="hint">Escribe el celular, sus últimos 4 dígitos o parte del nombre: los clientes aparecen mientras escribes.</p>
 
     @if (_results is { Count: 0 })
     {
-        <p>No encontramos clientes con «@_searched».</p>
+        <p role="status">No encontramos clientes con «@_searched».</p>
         <button type="button" class="primary" @onclick="StartRegistering">Registrar cliente nuevo</button>
     }
     else if (_results is not null)
     {
-        <ul class="results">
+        <ul class="results" aria-label="Clientes encontrados">
             @foreach (var guest in _results)
             {
                 <li>
@@ -50,6 +51,7 @@ else
     /// <summary>A new guest was registered. Without a handler, OnSelected is used.</summary>
     [Parameter] public EventCallback<Guest> OnRegistered { get; set; }
 
+    private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(250);
     private string? _query, _searched, _registerPhone;
     private List<Guest>? _results;
     private bool _registering, _focusSearch = true;
@@ -64,10 +66,25 @@ else
         }
     }
 
+    /// <summary>Searches when the cashier stops typing for a moment, not on every key.</summary>
+    private async Task TypedAsync(string? value)
+    {
+        var typed = _query = PhoneNumber.LimitDigits(value);
+        if (GuestService.CanSearch(typed)) await Task.Delay(TypingPause);
+        if (typed == _query) await SearchAsync();
+    }
+
     private async Task SearchAsync()
     {
-        _searched = _query?.Trim();
-        _results = await GuestService.SearchAsync(_query);
+        var query = _query;
+        if (!GuestService.CanSearch(query))
+        {
+            _results = null;
+            return;
+        }
+        var found = await GuestService.SearchAsync(query);
+        if (query != _query) return;   // more was typed meanwhile: that search shows its own results
+        (_searched, _results) = (query?.Trim(), found);
     }
 
     private void StartRegistering()

@@ -25,6 +25,13 @@ public class GuestService(IDbContextFactory<PosDbContext> dbFactory, TimeProvide
     private static readonly DateOnly OldestBirthDate = new(1900, 1, 1);
     private static readonly Regex EmailPattern = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$");
 
+    /// <summary>True when there is enough text to search: 4 digits of a phone or 2 characters of a name.</summary>
+    public static bool CanSearch(string? query)
+    {
+        var text = query?.Trim() ?? "";
+        return LooksLikePhone(text, out var digits) ? digits.Length >= MinPhoneDigits : text.Length >= MinNameLength;
+    }
+
     /// <summary>
     /// Digits (4 or more) search by phone: a full number in any format finds that guest,
     /// fewer digits match anywhere in the phone (e.g. the last 4). Text (2 or more
@@ -32,7 +39,8 @@ public class GuestService(IDbContextFactory<PosDbContext> dbFactory, TimeProvide
     /// </summary>
     public async Task<List<Guest>> SearchAsync(string? query)
     {
-        var text = query?.Trim() ?? "";
+        if (!CanSearch(query)) return [];
+        var text = query!.Trim();
         await using var db = await dbFactory.CreateDbContextAsync();
         var active = db.Guests.Where(g => g.IsActive);
 
@@ -43,12 +51,10 @@ public class GuestService(IDbContextFactory<PosDbContext> dbFactory, TimeProvide
         }
         else if (LooksLikePhone(text, out var digits))
         {
-            if (digits.Length < MinPhoneDigits) return [];
             matches = active.Where(g => g.Phone.Contains(digits));
         }
         else
         {
-            if (text.Length < MinNameLength) return [];
             var pattern = LikePattern.Contains(text);
             matches = active.Where(g => EF.Functions.ILike(g.FullName, pattern, @"\"));
         }

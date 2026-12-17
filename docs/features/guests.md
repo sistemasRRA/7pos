@@ -11,6 +11,7 @@ Cashiers find a customer ("invitado") by phone or name, or register a new one in
 3. **Text of 2 or more characters** matches part of the name, ignoring upper/lower case.
 4. `%` and `_` typed by the user are matched literally, not as wildcards.
 5. Only active guests. At most 20 results, sorted by name.
+   **The list appears while typing** (developer's decision, 2026-12-17): name and phone of each guest, a quarter of a second after the last key, from 4 digits or 2 letters (`GuestService.CanSearch`). With less text there is no list. **Buscar** or Enter searches at once.
 
 **Register** (`GuestService.RegisterAsync`)
 6. The phone is normalized to 10 digits (see `PhoneNumber`). Accepted: spaces, dashes, dots, parentheses, `+52`, and the old mobile prefix `+52 1`. Anything else is invalid.
