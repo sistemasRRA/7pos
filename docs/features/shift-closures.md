@@ -1,12 +1,14 @@
 # Historial de cortes, Corte Z report and Corte X
 
 ## What it does
-The side menu has a **Caja** group with two pages: **Caja / Turnos** (the open shift, [shifts](shifts.md)) and **Historial de cortes**, the log (bitácora) of the branch's closed shifts, 20 per page. Each row has three buttons:
+Under **Navegación**, the **Operaciones** group has two pages (developer's decision, 2026-12-17):
+- **Caja / Turnos** (`/shifts`): the open shift like the reference: the cards Tickets, Venta, Cobrado and Efectivo, the **Turno abierto** card (cajero, apertura, fondo inicial, sucursal) with the **Desglose del turno** down to the efectivo esperado, and the buttons **Corte X** and **Corte Z — Cerrar turno**. The Corte Z uses the last count saved in Ventas › Caja, where the shift is also opened ([shifts](shifts.md)).
+- **Historial de cortes** (`/shifts/history`): the log (bitácora) of the branch's closed shifts, 20 per page. Each row has three buttons:
 - **Ver** (eye): the Corte Z report in a dialog
 - **Imprimir** (printer): the same report, with the browser's print window (or "Guardar como PDF")
 - **Archivo**: saves the report as an HTML file that opens without 7Pos
 
-**Corte X**, on Caja / Turnos, is a partial summary of the open shift: the shift **stays open**. It can be printed.
+**Corte X** is a partial summary of the open shift: the shift **stays open**. It can be printed.
 
 An **Admin** chooses the branch at the top right of both pages; everyone else sees their own branch.
 
@@ -53,7 +55,7 @@ Sources: the developer's reference screens and the client's sample "Cierre de Ca
 ## Code
 - Rules: [`ShiftReportService`](../../src/SevenPos.Core/Cash/ShiftReportService.cs)
 - Tests: [`ShiftReportServiceTests`](../../tests/SevenPos.Core.Tests/ShiftReportServiceTests.cs)
-- Screens: [`CashClosures.razor`](../../src/SevenPos.UI/Cash/CashClosures.razor) (`/cash/closures`, Historial de cortes), [`CorteReport`](../../src/SevenPos.UI/Cash/CorteReport.razor) (Corte Z, or Corte X for an open shift), [`CorteXDialog`](../../src/SevenPos.UI/Cash/CorteXDialog.razor), [`CashBranchSelect`](../../src/SevenPos.UI/Cash/CashBranchSelect.razor), [`Paginator`](../../src/SevenPos.UI/Shared/Paginator.razor); the file is saved by [`download.js`](../../src/SevenPos.UI/wwwroot/download.js)
+- Screens: [`CashShifts.razor`](../../src/SevenPos.UI/Cash/CashShifts.razor) (`/shifts`, Caja / Turnos), [`CashClosures.razor`](../../src/SevenPos.UI/Cash/CashClosures.razor) (`/shifts/history`, Historial de cortes), [`CorteReport`](../../src/SevenPos.UI/Cash/CorteReport.razor) (Corte Z, or Corte X for an open shift), [`CorteXDialog`](../../src/SevenPos.UI/Cash/CorteXDialog.razor), [`CashBranchSelect`](../../src/SevenPos.UI/Cash/CashBranchSelect.razor), [`Paginator`](../../src/SevenPos.UI/Shared/Paginator.razor); the file is saved by [`download.js`](../../src/SevenPos.UI/wwwroot/download.js)
 - How the file is made: the server renders `CorteReport` to HTML with .NET's `HtmlRenderer` (like React's `renderToString`), and the browser saves it. That's why `CorteReport` keeps its styles in a `<style>` block instead of scoped CSS.
 
 ## Not built yet (from the Caja reference screens)
