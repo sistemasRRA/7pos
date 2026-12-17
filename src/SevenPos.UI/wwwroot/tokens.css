@@ -24,6 +24,16 @@
     --color-danger: #c11a43;
     --color-danger-soft: #fde8ed;
 
+    /* Charts (Dashboard). Categorical slots in this fixed order, checked for color-vision deficiency with the
+       dataviz validator; orange, aqua and yellow are under 3:1 on white, so every chart also shows its numbers as text.
+       --chart-bar is the one hue for single-series bars. */
+    --chart-1: #257de0;
+    --chart-2: #f47230;
+    --chart-3: #00b894;
+    --chart-4: #f2a600;
+    --chart-bar: var(--brand-blue);
+    --chart-grid: #e8ecf1;
+
     /* Neutrals */
     --color-bg: #f3f5f8;
     --color-surface: #ffffff;

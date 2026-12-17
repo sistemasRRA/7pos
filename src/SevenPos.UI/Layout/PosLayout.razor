@@ -66,6 +66,7 @@
                 }
                 <p class="group">Navegación</p>
                 <ul>
+                    <li><MenuLink Item="DashboardItem" Active="DashboardItem.IsActive(_path)" /></li>
                     @if (user.Role != UserRole.Marketing)
                     {
                         <li><MenuGroup Label="Operaciones" Icon="clock" Items="OperationsItems" Path="@_path" /></li>
@@ -121,6 +122,9 @@
         new("Historial de cortes", "shifts/history", "rotate-ccw", Prefixes: ["shifts/history"]),
     ];
 
+    /// <summary>The branch's figures, for everyone (docs/features/dashboard.md).</summary>
+    private static readonly MenuItem DashboardItem = new("Dashboard", "dashboard", "layout-dashboard", Exact: ["dashboard"]);
+
     private static readonly MenuItem Services = new("Servicios", "admin/services", "layers", Prefixes: ["admin/services"]);
     private static readonly MenuItem Products = new("Productos", "admin/products", "shirt", Prefixes: ["admin/products"]);
     private static readonly MenuItem Modifiers = new("Modificadores", "admin/modifiers", "sliders", Prefixes: ["admin/modifiers"]);
@@ -150,7 +154,7 @@
 
     /// <summary>The top bar shows the section's name, like the reference.</summary>
     private string SectionName =>
-        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Concat(OperationsItems).Concat(AdminSections.SelectMany(s => s.Items)).Append(CatalogItem)
+        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Append(DashboardItem).Concat(OperationsItems).Concat(AdminSections.SelectMany(s => s.Items)).Append(CatalogItem)
             .FirstOrDefault(i => i.IsActive(_path))?.Label ?? "";
 
     protected override void OnInitialized()
