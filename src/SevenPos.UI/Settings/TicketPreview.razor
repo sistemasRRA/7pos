@@ -1,0 +1,75 @@
+@* The printed ticket and a marker as they will look on paper (80 mm ticket, 100 × 25 mm label), with example data.
+   It follows the form as the Admin types, before saving, like a React preview fed by the form's state. *@
+
+<div class="preview" aria-label="Vista previa del ticket">
+    <p class="caption">Vista previa · datos de ejemplo</p>
+
+    <div class="paper ticket">
+        @if (LogoDataUrl is not null)
+        {
+            <img class="logo" src="@LogoDataUrl" alt="Logo del ticket" />
+        }
+        <p class="center strong">@Or(Business.Name, "Nombre del negocio")</p>
+        @if (Business.Address is { Length: > 0 }) { <p class="center small">@Business.Address</p> }
+        @if (Business.Phone is { Length: > 0 }) { <p class="center small">@Business.Phone</p> }
+        @if (Business.Rfc is { Length: > 0 }) { <p class="center small">RFC: @Business.Rfc.ToUpperInvariant()</p> }
+
+        <hr />
+        <p class="row"><span>Folio:</span><span>000001</span></p>
+        <p class="row"><span>Fecha:</span><span>@Display.DateTime(NowUtc)</span></p>
+        <p class="row"><span>Cajero:</span><span>@CashierName</span></p>
+        <p class="row"><span>Sucursal:</span><span>@BranchName</span></p>
+        <p class="row"><span>Cliente:</span><span>Juan Pérez</span></p>
+        <hr />
+        <p class="row head"><span>Prenda</span><span>@Service</span></p>
+        <p class="row"><span>Traje 2 piezas</span><span>$185.00</span></p>
+        <p class="row"><span>Camisa</span><span>$85.00</span></p>
+        <hr />
+        <p class="row strong"><span>Total:</span><span>$270.00</span></p>
+        <p class="row"><span>Anticipo:</span><span>$200.00</span></p>
+        <p class="row"><span>Saldo:</span><span>$70.00</span></p>
+
+        @foreach (var contract in Contracts)
+        {
+            <hr />
+            <p class="contract">@contract</p>
+        }
+        @if (Business.Footer is { Length: > 0 })
+        {
+            <hr />
+            <p class="center">@Business.Footer</p>
+        }
+        @if (TicketPrinterName is { Length: > 0 })
+        {
+            <p class="center small muted">Impresora: @TicketPrinterName</p>
+        }
+    </div>
+
+    <div class="paper label @(PrintGarmentLabels ? null : "off")">
+        <p class="center strong">— MARCADOR —</p>
+        <p class="row"><span>Cliente:</span><span>Juan Pérez</span></p>
+        <p class="row"><span>Ticket:</span><span>000001</span></p>
+        <p class="row"><span>Servicio:</span><span>@Service</span></p>
+        <p class="row"><span>Prenda:</span><span>Traje 2 piezas (1/2)</span></p>
+    </div>
+    @if (!PrintGarmentLabels)
+    {
+        <p class="caption">Los marcadores están apagados en esta sucursal.</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BusinessDetails Business { get; set; } = default!;
+    [Parameter] public string? LogoDataUrl { get; set; }
+    [Parameter] public string BranchName { get; set; } = "";
+    [Parameter] public string CashierName { get; set; } = "";
+    [Parameter] public string? TicketPrinterName { get; set; }
+    [Parameter] public bool PrintGarmentLabels { get; set; }
+    /// <summary>The example garments' service, e.g. Tintorería.</summary>
+    [Parameter] public string Service { get; set; } = "Tintorería";
+    /// <summary>The texts of the contracts this example ticket prints (those of <see cref="Service"/>).</summary>
+    [Parameter] public IReadOnlyList<string> Contracts { get; set; } = [];
+    [Parameter] public DateTime NowUtc { get; set; }
+
+    private static string Or(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
+}

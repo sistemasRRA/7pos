@@ -1,0 +1,57 @@
+/* Configuración › Config. Caja. Buttons, fields, chips, cards, the switch and messages: components.css. */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-5); align-items: start; }
+.sections { display: grid; gap: var(--space-5); }
+.preview-col { position: sticky; top: var(--space-5); }
+
+.section { padding: var(--space-5); display: grid; gap: var(--space-4); }
+.section h2 { margin: 0; display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-lg); }
+.section h2 ::deep .icon { color: var(--color-primary); }
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.section > .hint, .form > .hint { margin: 0; font-size: var(--text-sm); }
+.section ::deep .success, .section ::deep .error { margin: 0; }
+
+.form { display: grid; gap: var(--space-4); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+.field .hint { font-weight: var(--weight-regular); font-size: var(--text-xs); }
+.actions { display: flex; justify-content: flex-end; gap: var(--space-3); flex-wrap: wrap; }
+
+.logo-box {
+    display: grid; place-items: center; min-height: 120px; padding: var(--space-4);
+    border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-muted);
+}
+.logo-box img { max-width: 240px; max-height: 96px; object-fit: contain; }
+.logo-box .hint { font-size: var(--text-sm); text-align: center; }
+/* The file input is hidden inside a label that looks like a white button: tapping the label opens the file picker. */
+.upload {
+    display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-5);
+    border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface);
+    font-weight: var(--weight-semibold); cursor: pointer; position: relative;
+}
+.upload:hover { background: var(--color-surface-muted); }
+.upload:focus-within { box-shadow: var(--focus-ring); }
+.upload.disabled { opacity: .45; pointer-events: none; }
+.upload ::deep input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.section > .actions { justify-content: flex-start; }
+
+.contract { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.contract.new { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.contract textarea { resize: vertical; font-size: var(--text-sm); line-height: 1.5; }
+.contract .actions .danger { margin-right: auto; }
+.empty { margin: 0; padding: var(--space-4); color: var(--color-text-muted); text-align: center; }
+
+.switch-row { display: flex; align-items: flex-start; gap: var(--space-3); min-height: 44px; cursor: pointer; }
+.switch-row > span { display: grid; gap: var(--space-1); }
+.switch-row .hint { font-size: var(--text-sm); }
+
+.modal-actions { display: flex; justify-content: flex-end; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.modal-actions .secondary { margin-right: auto; }
+
+/* Narrower screens: the preview goes under the sections. */
+@media (max-width: 1100px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .preview-col { position: static; }
+}
+@media (max-width: 600px) {
+    .two { grid-template-columns: minmax(0, 1fr); }
+    .section { padding: var(--space-4); }
+}

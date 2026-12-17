@@ -1,0 +1,23 @@
+/* Paper is white with black text on purpose: it shows what the thermal printer prints, not the app's colors. */
+.preview { display: grid; gap: var(--space-3); justify-items: center; }
+.caption { margin: 0; font-size: var(--text-xs); color: var(--color-text-muted); text-align: center; }
+
+.paper {
+    width: 100%; max-width: 320px; padding: var(--space-4);
+    background: #fff; color: #111; border: 1px solid var(--color-border); border-radius: var(--radius-sm); box-shadow: var(--shadow-md);
+    font-family: var(--font-mono); font-size: 12px; line-height: 1.45;
+}
+.paper p { margin: 0; }
+.paper hr { border: none; border-top: 1px dashed #999; margin: var(--space-2) 0; }
+.paper .center { text-align: center; }
+.paper .strong { font-weight: 700; }
+.paper .small { font-size: 11px; }
+.paper .muted { color: #666; margin-top: var(--space-2); }
+.paper .row { display: flex; justify-content: space-between; gap: var(--space-3); }
+.paper .row span:last-child { text-align: right; }
+.paper .row.head { font-weight: 700; text-transform: uppercase; font-size: 11px; }
+.paper .contract { white-space: pre-line; font-size: 10px; line-height: 1.35; }
+.logo { display: block; max-width: 60%; max-height: 80px; margin: 0 auto var(--space-2); object-fit: contain; filter: grayscale(1); }
+
+.label { font-size: 11px; }
+.label.off { opacity: .45; }
