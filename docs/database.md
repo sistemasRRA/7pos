@@ -354,6 +354,8 @@ erDiagram
         bool is_active
         int4 failed_pin_attempts
         timestamptz locked_until_utc "nullable"
+        varchar email "nullable"
+        varchar phone "nullable"
     }
 
     branches ||--o{ attendances : "branch_id"
