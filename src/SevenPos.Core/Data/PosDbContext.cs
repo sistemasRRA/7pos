@@ -34,6 +34,9 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Currency> Currencies => Set<Currency>();
     public DbSet<InvoiceRequest> InvoiceRequests => Set<InvoiceRequest>();
+    public DbSet<TicketSettings> TicketSettings => Set<TicketSettings>();
+    public DbSet<Contract> Contracts => Set<Contract>();
+    public DbSet<ContractServiceLine> ContractServiceLines => Set<ContractServiceLine>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -49,6 +52,18 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         b.Entity<Currency>().Property(x => x.Name).HasMaxLength(CurrencyService.MaxNameLength);
         b.Entity<Currency>().Property(x => x.Symbol).HasMaxLength(CurrencyService.MaxSymbolLength);
         b.Entity<Currency>().Property(x => x.Rate).HasPrecision(12, 4);
+
+        // Config. Caja: one settings row per branch; a contract lists each service once.
+        b.Entity<TicketSettings>().HasIndex(x => x.BranchId).IsUnique();
+        b.Entity<TicketSettings>().Property(x => x.BusinessName).HasMaxLength(TicketSettingsService.MaxBusinessNameLength);
+        b.Entity<TicketSettings>().Property(x => x.Rfc).HasMaxLength(TicketSettingsService.MaxRfcLength);
+        b.Entity<TicketSettings>().Property(x => x.Footer).HasMaxLength(TicketSettingsService.MaxFooterLength);
+        b.Entity<TicketSettings>().Property(x => x.LogoContentType).HasMaxLength(20);
+        b.Entity<TicketSettings>().Property(x => x.TicketPrinterName).HasMaxLength(TicketSettingsService.MaxPrinterNameLength);
+        b.Entity<TicketSettings>().Property(x => x.LabelPrinterName).HasMaxLength(TicketSettingsService.MaxPrinterNameLength);
+        b.Entity<Contract>().Property(x => x.Title).HasMaxLength(TicketSettingsService.MaxContractTitleLength);
+        b.Entity<Contract>().Property(x => x.Body).HasMaxLength(TicketSettingsService.MaxContractBodyLength);
+        b.Entity<ContractServiceLine>().HasIndex(x => new { x.ContractId, x.ServiceLineId }).IsUnique();
 
         b.Entity<Branch>().HasIndex(x => x.Code).IsUnique();
         b.Entity<Branch>().Property(x => x.Code).HasMaxLength(10);
