@@ -2,8 +2,13 @@
 
 ## What it does
 Admin and Mercadotecnia set up discounts from the **Comercial** section of the Admin menu. In Nueva venta the cashier **selects** the promotions the customer asks for, or **types a coupon code**; branch staff never type an amount ([ADR 0013](../decisions/0013-no-manual-discounts.md)). Each customer gets each promotion once.
-- **Promociones** (`/admin/promotions`): cards Total, Vigentes and Usos totales; a table with Nombre, Tipo, Descripción, Vigencia, Días, Sucursal, Usos and Estado; a pop-up to create and edit; Desactivar.
-- **Cupones y Códigos** (`/admin/coupons`): cards Total and Activos; a table with Código, Promoción, Caducidad, Usos and Estado; a pop-up to create and edit; Desactivar.
+- **Promociones y cupones**: one page title with two tabs, **Promociones** and **Cupones**, so the two are never mixed up. Each tab has its own address, and its main button sits at the right of the tabs.
+- **Promociones** tab (`/admin/promotions`): cards Total, Vigentes and Usos totales; filters **Buscar** (name, or a service or product in the description), **Estado**, **Tipo** and **Sucursal** (Todas, Toda la red or one branch), with "7 de 10"; a table with Nombre, Tipo, Descripción, Vigencia, Días, Sucursal, Usos and Estado; a pop-up to create and edit; Desactivar.
+- **Cupones** tab (`/admin/coupons`): cards Total and Activos; filters **Buscar** (part of the code, any case), **Estado** and **Promoción**, with the count; a table with Código, Promoción, Caducidad, Usos and Estado; a pop-up to create and edit; Desactivar.
+- **Aplica a** in the promotion pop-up. *Servicios*: chips with **Elegir todos** / **Quitar todos**. *Productos*: narrow by **Servicio** (Tintorería, Lavandería…), then **Grupo** (only the groups of that service), then **Buscar**. Then:
+  - **Solo elegidos** shows only the products already chosen. Editing a promotion by product opens with it on.
+  - **Elegir los N mostrados** ticks everything the filters show; **Quitar todos** clears the choice.
+  - With a service chosen, the chips show only the product name; with all services, "CAMISA · Tintorería".
 - **Nueva venta**: the ticket on the right lists **Promociones** (today's, with what each takes off) to select, has a **Cupón o código** field, shows each discount under Importe, and Cobrar charges the total after discounts. The created ticket, Consulta de tickets and the Corte show the discounts.
 
 Source: the developer's reference screens and notes ([spec](../specs/2026-12-15-promotions-and-coupons.md), [choosing and once per customer](../specs/2026-12-16-choosing-promotions.md)); design: [ADR 0019](../decisions/0019-promotions-and-coupons.md).
