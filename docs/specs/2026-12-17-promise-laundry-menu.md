@@ -34,12 +34,17 @@ Then, with a screenshot of the Editar Sucursal Demo pop-up:
 >
 > it is unncesary to siguiente so we can select or remove the services that it have, we can leave it in 1
 
+Then, with a screenshot of the **Entrega** box (day and time) in Cobrar:
+
+> this is unncesesary is something hat they have as rule/promise
+
 ## Our interpretation
 1. **Operaciones is removed** (built): the menu group and its two pages, Caja / Turnos (with Corte X) and Historial de cortes. The shift is opened, counted and closed in Ventas › Caja, which shows the Corte Z and prints it. Nothing is deleted from the database, and the rules stay in `ShiftReportService` ([shift closures](../features/shift-closures.md)).
 2. **"Link the pago"** is no longer needed.
 3. **Promise times** (built, [delivery promise](../features/delivery-promise.md)): an urgent ticket is promised in **24 hours**. **48 to 72 hours is the standard for every service**, and 7PLUS takes **20 days at most**. The maximum is per service and can be changed in Admin › Servicios. This answers questions 1 and 4 of the [delivery promise](2026-12-17-delivery-promise.md) and changes its point 5: a standard promise can now be over 48 hours, so the notice needs a new limit.
 4. **Lavandería by the kilo** (built, [pricing](../features/pricing.md)): **$69 per kilo, minimum 6 kilos**. We read "you can go to pay page" as "you **can't**": with less than 6 kg the sale can't continue. Any fraction pays a whole kilo more: 6.0000111 kg pays 7 ($483). The price follows the lists like any product: A $69, AA $79, B $59, C $49. It replaces the $59 and 3 kilos of the [2026 list](2026-11-26-modifier-groups-and-full-list-a.md).
 5. **Precios has no Sucursales section, and the branch pop-up is one step** (built): the data and the services are on the same form, saved with one Guardar. Mercadotecnia used that section to change a branch's services and lists; now only Admin can, in Sucursales.
+6. **The promise is a rule, not a choice** (built): the Entrega box is removed from Cobrar, and the system sets the promised time when the ticket is created: the first time from 48 hours, the last one within 24 hours if it is urgent, and the last one within the maximum for 7PLUS. This replaces the client's point "Programar entrega al recibir el pedido por horas" as a choice of the cashier; the four times (9, 12, 15 and 18 h) stay.
 
 **Our assumptions, until the client answers:** a ticket has one date, the one of its slowest garment; an urgent 7PLUS is also 24 hours; every day of the week counts; and one load is one bag with one label.
 

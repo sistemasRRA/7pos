@@ -100,7 +100,7 @@ public class TicketServiceTests : IDisposable
         TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 11, day, hour, 0, 0), SevenPos.Core.Common.BusinessTime.Zone);
 
     [Fact]
-    public async Task Create_WithoutAChosenTime_PromisesTheSuggestedOne()
+    public async Task Create_PromisesTheTimeOfTheRule()
     {
         Assert.Equal(LocalSlot(29, 9), (await CreateAsync(Garment(_shirt))).Ticket!.PromisedAtUtc);
         // Every garment urgent: within 24 hours.
@@ -109,22 +109,16 @@ public class TicketServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Create_StoresTheTimeTheCashierChose_AndRefusesOneOutsideTheStandard()
+    public async Task ThePromise_IsSavedOnTheTicket_AndShownInTheList()
     {
-        Task<TicketCreation> Promise(DateTime at) =>
-            _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt)], PromisedAtUtc: at));
+        var ticket = (await CreateAsync(Garment(_shirt))).Ticket!;
 
-        var ticket = (await Promise(LocalSlot(29, 18))).Ticket!;
-        Assert.Equal(LocalSlot(29, 18), (await _tickets.GetAsync(ticket.Id))!.PromisedAtUtc);
-        Assert.Equal(LocalSlot(29, 18), Assert.Single((await _tickets.ListAsync(_cashier.Id, new TicketFilter()))!.Rows).PromisedAtUtc);
-
-        Assert.Equal(TicketError.InvalidPromise, (await Promise(LocalSlot(28, 18))).Error);             // under 48 hours
-        Assert.Equal(TicketError.InvalidPromise, (await Promise(LocalSlot(30, 9))).Error);              // over 72
-        Assert.Equal(TicketError.InvalidPromise, (await Promise(LocalSlot(29, 12).AddMinutes(5))).Error); // not a slot
+        Assert.Equal(LocalSlot(29, 9), (await _tickets.GetAsync(ticket.Id))!.PromisedAtUtc);
+        Assert.Equal(LocalSlot(29, 9), Assert.Single((await _tickets.ListAsync(_cashier.Id, new TicketFilter()))!.Rows).PromisedAtUtc);
     }
 
     [Fact]
-    public async Task Create_AServiceWithALongerMaximum_CanBePromisedLater()
+    public async Task Create_AServiceWithALongerMaximum_IsPromisedLater()
     {
         await using (var db = _database.CreateDbContext())
         {

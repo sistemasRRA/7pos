@@ -21,12 +21,6 @@ public static class Display
     public static string DateTime(DateTime utc) =>
         BusinessTime.ToLocal(utc).ToString("dd/MM/yyyy HH:mm", Culture);
 
-    /// <summary>A UTC timestamp as the local time: 15:00.</summary>
-    public static string Time(DateTime utc) => BusinessTime.ToLocal(utc).ToString("HH:mm", Culture);
-
-    /// <summary>A day with its name: "sábado 19/12/2026".</summary>
-    public static string LongDay(DateOnly day) => day.ToString("dddd dd/MM/yyyy", Culture);
-
     /// <summary>A weight as typed, without trailing zeros: "6.5 kg".</summary>
     public static string Kilos(decimal kilos) => kilos.ToString("#,0.#######", Culture) + " kg";
 

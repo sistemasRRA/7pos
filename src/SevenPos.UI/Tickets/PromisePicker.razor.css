@@ -1,6 +1,0 @@
-/* Fields, chips and cards: components.css. */
-.promise { padding: var(--space-5); margin-bottom: var(--space-5); }
-h2 { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); font-size: var(--text-lg); }
-.row { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); }
-.day { min-width: 240px; }
-.hint { margin: var(--space-4) 0 0; }

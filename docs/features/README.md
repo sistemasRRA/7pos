@@ -9,7 +9,7 @@ One file per business area, written **when the feature is built** (not before). 
 | [Guests](guests.md) (search and register) | Built |
 | [Price lists](price-lists.md) (per zone, IVA breakdown) | Built |
 | [Ticket capture wizard](ticket-wizard.md) | Built (no discounts yet) |
-| [Delivery promise](delivery-promise.md) (24 h urgent, 48 to 72 h, 7PLUS 20 days; chosen in Cobrar) | Built (the notice and the production list not yet) |
+| [Delivery promise](delivery-promise.md) (24 h urgent, 48 to 72 h, 7PLUS 20 days; set by the system) | Built (the notice and the production list not yet) |
 | [Real catalog](real-catalog.md) (service lines, groups in step order, 2026 lists, branch areas) | Built for Tintorería, Planchado, 7PLUS, and Lavandería by the kilo |
 | [Shifts / Caja](shifts.md) (Efectivo and Tarjetas tabs, counts, deposits, withdrawals, Corte Z) | Built (the deposit formula waits for the client) |
 | [Payments](payments.md) (advance, settlement, Cobrar page) | Built for cash and card |

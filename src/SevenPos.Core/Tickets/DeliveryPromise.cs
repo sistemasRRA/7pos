@@ -8,13 +8,10 @@ public record PromisedGarment(int MaxDays, bool Urgent)
         modifiers.Any(m => string.Equals(m.Group?.Name, DeliveryPromise.UrgentGroup, StringComparison.OrdinalIgnoreCase)));
 }
 
-/// <summary>The delivery times a ticket can be promised for, soonest first, and the one proposed.</summary>
-public record PromiseOptions(IReadOnlyList<DateTime> SlotsUtc, DateTime SuggestedUtc);
-
 /// <summary>
-/// When a ticket can be promised (docs/features/delivery-promise.md). Urgent: within 24 hours. The standard: 48 to 72
-/// hours. A service with a longer maximum (7PLUS, 20 days): up to it. A ticket has one date, so it waits for its
-/// slowest garment.
+/// When a ticket is promised (docs/features/delivery-promise.md). It is a rule: nobody chooses it. Urgent: within 24
+/// hours. The standard: the first time from 48 hours. A service with a longer maximum (7PLUS, 20 days): that maximum.
+/// A ticket has one date, so it waits for its slowest garment.
 /// </summary>
 public static class DeliveryPromise
 {
@@ -28,19 +25,17 @@ public static class DeliveryPromise
     /// <summary>The hours of the day a ticket can be promised for (client, 2026-12-17).</summary>
     public static readonly IReadOnlyList<int> SlotHours = [9, 12, 15, 18];
 
-    public static PromiseOptions For(DateTime nowUtc, IReadOnlyCollection<PromisedGarment> garments)
+    /// <summary>The promised time of a ticket received now, in UTC.</summary>
+    public static DateTime For(DateTime nowUtc, IReadOnlyCollection<PromisedGarment> garments)
     {
         var normal = garments.Where(g => !g.Urgent).ToList();
         if (garments.Count > 0 && normal.Count == 0)
-        {
-            var urgent = Slots(nowUtc, nowUtc, nowUtc.AddHours(UrgentHours));
-            return new(urgent, urgent[^1]);
-        }
+            return Slots(nowUtc, nowUtc, nowUtc.AddHours(UrgentHours))[^1];
 
         // Never under the standard: from 48 to 72 hours there is always a slot.
         var maxDays = normal.Select(g => g.MaxDays).Append(StandardMaxDays).Max();
         var slots = Slots(nowUtc, nowUtc.AddHours(StandardHours), nowUtc.AddDays(maxDays));
-        return new(slots, maxDays > StandardMaxDays ? slots[^1] : slots[0]);
+        return maxDays > StandardMaxDays ? slots[^1] : slots[0];
     }
 
     /// <summary>The slots from one moment to another, both included, that are still ahead.</summary>

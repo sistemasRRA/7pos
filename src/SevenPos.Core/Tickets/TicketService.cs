@@ -9,15 +9,15 @@ namespace SevenPos.Core.Tickets;
 /// <summary>One physical garment the cashier received, with the extras the customer chose; one load with its weight if it is sold by the kilo.</summary>
 public record NewGarment(Guid ProductId, IReadOnlyCollection<Guid> ModifierIds, decimal? WeightKg = null);
 
-/// <summary>A ticket to create. Without an advance the customer pays everything later; without a promised time it gets the suggested one.</summary>
+/// <summary>A ticket to create. Without an advance the customer pays everything later.</summary>
 public record NewTicket(Guid CashierId, Guid GuestId, IReadOnlyList<NewGarment> Garments, NewPayment? Advance = null, string? CouponCode = null,
-    IReadOnlyList<Guid>? PromotionIds = null, DateTime? PromisedAtUtc = null);
+    IReadOnlyList<Guid>? PromotionIds = null);
 
 public enum TicketError
 {
     NotAllowed, GuestNotFound, NoGarments, ProductNotAvailable, ModifierNotAllowed, MoreThanOneOptionPerGroup,
     InvalidPayment, PaymentMethodNotAccepted, CardDetailsRequired, InvalidCashReceived, PaymentExceedsTotal, NoOpenShift,
-    CouponNotValid, PromotionNotValid, InvalidWeight, InvalidPromise,
+    CouponNotValid, PromotionNotValid, InvalidWeight,
 }
 
 /// <summary>One row of the Tickets list.</summary>
@@ -125,9 +125,7 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var promise = DeliveryPromise.For(now, promised);
-        var promisedAt = request.PromisedAtUtc ?? promise.SuggestedUtc;
-        if (!promise.SlotsUtc.Contains(promisedAt)) return new(null, TicketError.InvalidPromise);
+        var promisedAt = DeliveryPromise.For(now, promised);
 
         if (request.Advance is { } advance)
         {
