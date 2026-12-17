@@ -94,6 +94,7 @@ SevenPos.Core/
 ├── Promotions/    Promotion, PromotionTarget, Coupon, PromotionCalculator, PromotionService, PromotionAdminService
 ├── Cash/          Shift, Payment, CashWithdrawal, Deposit, BillCount, CardCount, Currency, ShiftService, ShiftReportService, PaymentService, ReceivablesService, CurrencyService
 ├── Invoicing/     InvoiceRequest, CfdiCatalog, InvoiceService
+├── Reports/       DashboardService (figures read from tickets, garments and payments; nothing stored)
 ├── Data/          PosDbContext, PosDatabase, SeedData, Migrations
 └── GlobalUsings.cs  imports every area's namespace once for the whole project
 ```
@@ -116,6 +117,7 @@ SevenPos.UI/
 ├── Login/     PinLogin (page /login), PinPad, TerminalBranchStore
 ├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), PinFields
 ├── Invoicing/ InvoiceRequestForm, InvoiceRequestSummary
+├── Reports/   Dashboard (page /dashboard), DailySalesChart, DonutChart, RankedBars
 ├── Shared/    Modal, Panel, SidePanel, StatRow, StatCard, TabBar, Paginator, Icon (+ Icons): generic components that belong to no area
 ├── Layout/    PosLayout (top bar and side menu), MenuItem, MenuLink, MenuGroup, BlankLayout
 ├── Display.cs how values are shown (money, dates, extras)
