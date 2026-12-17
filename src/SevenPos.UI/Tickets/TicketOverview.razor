@@ -1,0 +1,118 @@
+@page "/tickets"
+@layout PosLayout
+@inject TicketService TicketService
+@inject PosSession Session
+@inject TimeProvider Clock
+
+@* Consultar tickets: the branch's tickets, searched by number, customer, dates, status and balance, with their totals; "Ver" opens a ticket in a dialog. Rules: docs/features/tickets.md. *@
+
+<PageTitle>Consulta de tickets · 7Pos</PageTitle>
+
+<h1>Consulta de tickets</h1>
+
+@if (Session.CurrentUser?.Role == UserRole.Marketing)
+{
+    <p class="notice">Mercadotecnia no ve los tickets. Entra con un usuario de sucursal.</p>
+}
+else
+{
+    @if (_list is null)
+    {
+        <p>Cargando…</p>
+    }
+    else
+    {
+        <div class="cards">
+            <div><span>Tickets</span><strong class="blue">@_list.Tickets</strong></div>
+            <div><span>Venta total</span><strong class="green">@Display.Money(_list.Sales)</strong></div>
+            <div><span>Saldo pendiente</span><strong class="@(_list.Pending > 0 ? "red" : "grey")">@Display.Money(_list.Pending)</strong></div>
+            <div><span>Prendas</span><strong class="grey">@_list.Garments</strong></div>
+        </div>
+        <p class="hint">Los totales cuentan los tickets de la búsqueda, sin los cancelados.</p>
+    }
+
+    <TicketSearchForm Title="Histórico de la sucursal" Fields="_fields" Applied="@_applied.RangeText()"
+                      ShowStatusAndBalance="true" OnSearch="SearchAsync" OnClear="ClearAsync" />
+
+    @if (_list is not null)
+    {
+        @if (_list.Rows.Count == 0)
+        {
+            <p class="hint">No hay tickets con esta búsqueda.</p>
+        }
+        else
+        {
+            <table class="list">
+                <thead>
+                    <tr>
+                        <th>Folio</th><th>Orden</th><th>Fecha</th><th>Cliente</th><th class="money">Prendas</th>
+                        <th class="money">Total</th><th class="money">Pendiente</th><th>Estatus</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _list.Rows)
+                    {
+                        <tr class="clickable" @onclick="() => _open = row.Id">
+                            <td>@row.Folio.ToString("D6")</td>
+                            <td class="code">@row.PublicOrderId</td>
+                            <td>@Display.DateTime(row.CreatedAtUtc)</td>
+                            <td>@row.GuestName</td>
+                            <td class="money">@row.Garments</td>
+                            <td class="money total">@Display.Money(row.Total)</td>
+                            <td class="money @(row.BalanceDue > 0 && row.Status != TicketStatus.Cancelled ? "owed" : "")">@Display.Money(row.BalanceDue)</td>
+                            <td><StatusBadge Status="row.Status" /></td>
+                            <td><button type="button" class="view" @onclick:stopPropagation="true" @onclick="() => _open = row.Id">Ver</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (_list.Truncated)
+            {
+                <p class="hint">Se muestran los @TicketService.MaxListRows más recientes. Acorta las fechas para ver el resto.</p>
+            }
+        }
+    }
+
+    @if (_open is { } ticketId)
+    {
+        <TicketDialog TicketId="ticketId" OnClose="CloseAsync" />
+    }
+}
+
+@code {
+    /// <summary>What the form shows; it changes as the cashier types.</summary>
+    private TicketSearchFields _fields = new();
+    /// <summary>The search behind the list on screen; it changes only on "Buscar" or "Limpiar".</summary>
+    private TicketSearchFields _applied = new();
+    private TicketList? _list;
+    /// <summary>The ticket shown in the dialog.</summary>
+    private Guid? _open;
+
+    protected override async Task OnInitializedAsync() => await ClearAsync();
+
+    private async Task SearchAsync()
+    {
+        _applied = _fields.Copy();
+        await LoadAsync();
+    }
+
+    /// <summary>Back to the default search: from the 1st of the month to today.</summary>
+    private async Task ClearAsync()
+    {
+        _fields = TicketSearchFields.MonthToDate(Display.LocalToday(Clock));
+        await SearchAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
+        _list = await TicketService.ListAsync(user.Id, _applied.ToFilter());
+    }
+
+    /// <summary>Reload on close: the dialog may have added an invoice request.</summary>
+    private async Task CloseAsync()
+    {
+        _open = null;
+        await LoadAsync();
+    }
+}

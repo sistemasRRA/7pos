@@ -1,0 +1,137 @@
+@page "/admin/services"
+@layout PosLayout
+@inject CatalogAdminService CatalogService
+@inject PosSession Session
+
+@* Admin › Servicios: the service lines (Tintorería, Planchado, 7PLUS…) with their product count. Admin and
+   Mercadotecnia create, rename and deactivate them in a pop-up. Rules: docs/features/catalog-admin.md. *@
+
+<PageTitle>Servicios · 7Pos</PageTitle>
+
+<header class="page-head">
+    <h1><Icon Name="layers" Size="26" /> Servicios</h1>
+    @if (Session.IsCatalogEditor)
+    {
+        <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nuevo servicio</button>
+    }
+</header>
+
+@if (!Session.IsCatalogEditor)
+{
+    <p class="notice">Solo el Administrador y Mercadotecnia administran el catálogo.</p>
+}
+else if (_services is null)
+{
+    <p>Cargando…</p>
+}
+else
+{
+    <StatRow>
+        <StatCard Label="Total servicios" Value="@_services.Count.ToString()" />
+        <StatCard Label="Productos" Value="@_services.Sum(s => s.Products).ToString()" Tone="green" />
+    </StatRow>
+
+    @if (_message is not null) { <p class="success" role="status"><span>@_message</span></p> }
+
+    <div class="table-card card">
+        <table class="table">
+            <thead><tr><th>Servicio</th><th class="num">Productos</th><th class="actions-col">Acciones</th></tr></thead>
+            <tbody>
+                @foreach (var service in _services)
+                {
+                    <tr>
+                        <td><strong>@service.Name</strong></td>
+                        <td class="num">@service.Products</td>
+                        <td class="actions-col"><div class="row-actions">
+                            <a class="icon-link" href="admin/products?service=@service.Id" title="Ver productos" aria-label="Ver productos de @service.Name"><Icon Name="shirt" Size="18" /></a>
+                            <button type="button" class="icon-only" title="Editar" aria-label="Editar @service.Name" @onclick="() => StartEdit(service)"><Icon Name="pencil" Size="18" /></button>
+                            <button type="button" class="icon-only danger-hover" title="Desactivar" aria-label="Desactivar @service.Name" @onclick="() => StartDeactivate(service)"><Icon Name="trash" Size="18" /></button>
+                        </div></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (_editing)
+{
+    <Modal Title="@(_editingId is null ? "Nuevo servicio" : "Editar servicio")" OnClose="Close">
+        <form @onsubmit="SaveAsync">
+            <label class="field">Nombre
+                <input class="input" @bind="_name" @bind:event="oninput" maxlength="@CatalogAdminService.MaxNameLength" placeholder="Ej. Sastrería" autofocus />
+            </label>
+            @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+            <footer class="modal-actions">
+                <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+                <button type="submit" class="primary" disabled="@(string.IsNullOrWhiteSpace(_name) || _busy)">Guardar</button>
+            </footer>
+        </form>
+    </Modal>
+}
+
+@if (_deactivating is { } target)
+{
+    <Modal Title="Desactivar servicio" OnClose="Close">
+        <p>¿Desactivar <strong>@target.Name</strong>? Deja de aparecer en el catálogo. Los tickets anteriores no cambian.</p>
+        @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+        <footer class="modal-actions">
+            <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+            <button type="button" class="danger" disabled="@_busy" @onclick="DeactivateAsync">Desactivar</button>
+        </footer>
+    </Modal>
+}
+
+@code {
+    private List<ServiceRow>? _services;
+    private bool _editing;
+    private Guid? _editingId;
+    private string _name = "";
+    private ServiceRow? _deactivating;
+    private string? _error, _message;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (Session.IsCatalogEditor) _services = await CatalogService.GetServicesAsync();
+    }
+
+    private void StartNew() => (_editing, _editingId, _name, _error) = (true, null, "", null);
+    private void StartEdit(ServiceRow service) => (_editing, _editingId, _name, _error) = (true, service.Id, service.Name, null);
+    private void StartDeactivate(ServiceRow service) => (_deactivating, _error) = (service, null);
+    private void Close() => (_editing, _deactivating, _error) = (false, null, null);
+
+    private async Task SaveAsync()
+    {
+        if (Session.CurrentUser is not { } user || _busy) return;
+        _busy = true;
+        try
+        {
+            var result = _editingId is { } id
+                ? await CatalogService.RenameServiceAsync(user.Id, id, _name)
+                : await CatalogService.CreateServiceAsync(user.Id, _name);
+            if (!result.Succeeded) { _error = CatalogMessages.Error(result.Error!.Value, "servicio"); return; }
+            _message = _editingId is null ? $"Servicio {_name.Trim()} creado." : $"Servicio guardado como {_name.Trim()}.";
+            Close();
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DeactivateAsync()
+    {
+        if (Session.CurrentUser is not { } user || _deactivating is not { } target || _busy) return;
+        _busy = true;
+        try
+        {
+            var result = await CatalogService.DeactivateServiceAsync(user.Id, target.Id);
+            if (!result.Succeeded) { _error = CatalogMessages.Error(result.Error!.Value, "servicio"); return; }
+            _message = $"Servicio {target.Name} desactivado.";
+            Close();
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+}

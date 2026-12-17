@@ -1,0 +1,15 @@
+.search { background: #fff; border: 1px solid #dde3ee; border-radius: 12px; padding: 1rem 1.2rem; margin: 1rem 0; }
+.search header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+                 border-bottom: 1px solid #dde3ee; padding-bottom: .6rem; margin-bottom: .8rem; }
+.search h2 { margin: 0; font-size: 1.05rem; }
+.search header span { color: #667; font-size: .85rem; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem .9rem; }
+.fields label { display: flex; flex-direction: column; gap: .3rem; font-size: .85rem; color: #445; }
+.fields input, .fields select { padding: .6rem .8rem; border: 1px solid #cfdbe6; border-radius: 8px; font-size: .95rem; background: #fff; }
+.actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .9rem; }
+.primary { background: #1a75a8; color: #fff; border: 0; border-radius: 8px; padding: .55rem 1.2rem; font-weight: bold; cursor: pointer; }
+.secondary { background: #a9adb3; color: #fff; border: 0; border-radius: 8px; padding: .55rem 1.2rem; font-weight: bold; cursor: pointer; }
+
+@media (max-width: 700px) {
+    .fields { grid-template-columns: minmax(0, 1fr); }
+}

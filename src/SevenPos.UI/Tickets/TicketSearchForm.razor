@@ -1,0 +1,56 @@
+@* The search box of the ticket pages: folio or order, customer, dates and (optionally) status and balance.
+   The page owns the fields (Fields) and runs the search when OnSearch fires, like a controlled form in React. *@
+
+<form class="search" @onsubmit="() => OnSearch.InvokeAsync()">
+    <header>
+        <h2>@Title</h2>
+        <span>@Applied</span>
+    </header>
+    <div class="fields">
+        <label>Folio / Ticket
+            <input type="search" placeholder="Folio u orden" @bind="Fields.Number" />
+        </label>
+        <label>Cliente
+            <input type="search" placeholder="Nombre o teléfono" @bind="Fields.Guest" />
+        </label>
+        <label>Desde
+            <input type="date" @bind="Fields.From" />
+        </label>
+        <label>Hasta
+            <input type="date" @bind="Fields.To" />
+        </label>
+        @if (ShowStatusAndBalance)
+        {
+            <label>Estatus
+                <select @bind="Fields.Status">
+                    <option value="">Todos</option>
+                    @foreach (var status in Enum.GetValues<TicketStatus>())
+                    {
+                        <option value="@status">@Display.Status(status)</option>
+                    }
+                </select>
+            </label>
+            <label>Saldo
+                <select @bind="Fields.Balance">
+                    <option value="@BalanceFilter.All">Todos</option>
+                    <option value="@BalanceFilter.Owing">Con saldo pendiente</option>
+                    <option value="@BalanceFilter.Paid">Liquidados</option>
+                </select>
+            </label>
+        }
+    </div>
+    <div class="actions">
+        <button type="button" class="secondary" @onclick="() => OnClear.InvokeAsync()">Limpiar</button>
+        <button type="submit" class="primary">Buscar</button>
+    </div>
+</form>
+
+@code {
+    [Parameter, EditorRequired] public TicketSearchFields Fields { get; set; } = new();
+    [Parameter] public string Title { get; set; } = "Buscar";
+    /// <summary>The range of the search on screen, shown at the right of the title.</summary>
+    [Parameter] public string Applied { get; set; } = "";
+    [Parameter] public bool ShowStatusAndBalance { get; set; }
+    [Parameter] public EventCallback OnSearch { get; set; }
+    [Parameter] public EventCallback OnClear { get; set; }
+}

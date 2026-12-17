@@ -1,0 +1,38 @@
+@* A ticket's payments, oldest first, and what is still owed. *@
+
+<section class="payments">
+    <h3>Pagos</h3>
+    @if (Payments.Count == 0)
+    {
+        <p class="hint">Sin pagos todavía.</p>
+    }
+    else
+    {
+        <ul>
+            @foreach (var payment in Payments)
+            {
+                <li>
+                    <span class="method-icon"><Icon Name="@Display.MethodIcon(payment.Method)" Size="18" /></span>
+                    <div class="what">
+                        <strong>@Display.MethodDetail(payment)</strong>
+                        <span>@Display.PaymentType(payment.Type) · @Display.DateTime(payment.PaidAtUtc)</span>
+                    </div>
+                    <span class="amount">@Display.Money(payment.Amount)</span>
+                </li>
+            }
+        </ul>
+    }
+    @if (BalanceDue == 0)
+    {
+        <p class="balance paid"><Icon Name="circle-check" Size="18" /> Pagado por completo</p>
+    }
+    else
+    {
+        <p class="balance owed"><span>Saldo pendiente</span> <strong>@Display.Money(BalanceDue)</strong></p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Payment> Payments { get; set; } = [];
+    [Parameter, EditorRequired] public decimal BalanceDue { get; set; }
+}

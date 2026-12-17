@@ -1,0 +1,37 @@
+/* Control prendas: stat cards, the marcador search, then the garments with one button per step.
+   Buttons, fields, badges and tables: components.css. */
+.notice, .hint { margin: 0; }
+.error, .success { margin: 0 0 var(--space-4); }
+
+.finder { display: grid; gap: var(--space-2); margin: var(--space-4) 0; padding: var(--space-5) var(--space-6); }
+.finder .row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-3); align-items: center; }
+.finder .row button { min-height: 48px; }
+.finder input.input { min-height: 48px; }
+
+.table-title { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-border); }
+.table-title h2 { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-lg); }
+.table-title h2 ::deep .icon { color: var(--color-primary); }
+.empty { margin: 0; padding: var(--space-6); text-align: center; color: var(--color-text-muted); }
+.more { padding: var(--space-3) var(--space-5); }
+.strong { font-weight: var(--weight-semibold); }
+
+.actions { display: flex; align-items: center; gap: var(--space-2); }
+.actions .badge { white-space: nowrap; }
+/* Forward: green, like the reference. Back (↻): the primary blue. */
+button.icon-only.step { background: var(--color-success-soft); border-color: var(--color-success-soft); color: var(--color-success); }
+button.icon-only.step:hover:not(:disabled) { background: var(--color-success); border-color: var(--color-success); color: #fff; }
+button.icon-only.back { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
+button.icon-only.back:hover:not(:disabled) { background: var(--color-primary-hover); color: var(--color-on-primary); }
+
+/* The dialogs (inside Modal, so ::deep is not needed: this page passes the content). */
+.check { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); font-weight: var(--weight-medium); cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--color-primary); }
+.modal-actions { display: flex; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-5); }
+
+@media (max-width: 900px) {
+    .wide-only { display: none; }
+}
+@media (max-width: 640px) {
+    .finder { padding: var(--space-4); }
+    .finder .row { grid-template-columns: 1fr; }
+}

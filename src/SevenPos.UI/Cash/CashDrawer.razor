@@ -1,0 +1,168 @@
+@page "/cash"
+@page "/cash/{Tab}"
+@layout PosLayout
+@inject ShiftService ShiftService
+@inject ShiftReportService ReportService
+@inject PosSession Session
+
+@* The branch's cash drawer. Closed: open it with the opening cash. Open: the Efectivo and Tarjetas tabs
+   (expected amounts, counts, deposits, payments), "Realizar depósito" and "Cerrar caja". The expected
+   amounts are shown while the shift is open (ADR 0015). Rules: docs/features/shifts.md. *@
+
+<PageTitle>Caja · 7Pos</PageTitle>
+
+<h1>Caja</h1>
+
+@if (Session.CurrentUser?.Role == UserRole.Marketing)
+{
+    <p class="notice">Mercadotecnia no maneja la caja. Entra con un usuario de sucursal.</p>
+}
+else if (_report is not null)
+{
+    <p class="success" role="status">Caja cerrada (Corte Z).</p>
+    <div class="report"><CorteReport Report="_report" /></div>
+    <p><button type="button" class="primary" @onclick="DoneAsync">Listo</button></p>
+}
+else if (_loading)
+{
+    <CashTabs />
+    <p>Cargando…</p>
+}
+else if (_open is null)
+{
+    <CashTabs />
+    <Panel Title="Caja cerrada">
+        <p class="hint">Para cobrar, registrar depósitos y retiros, abre la caja con el efectivo que tiene el cajón.</p>
+        <form class="open" @onsubmit="OpenAsync">
+            <label>Fondo inicial
+                <input type="number" step="0.01" min="0" @bind="_openingCash" required />
+            </label>
+            <button type="submit" class="primary" disabled="@_saving">Abrir caja</button>
+        </form>
+        @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+    </Panel>
+}
+else
+{
+    <CashTabs>
+        <button type="button" class="primary" @onclick="() => _depositing = true">Realizar depósito</button>
+    </CashTabs>
+
+    <Panel Title="Caja abierta">
+        <Actions>
+            <button type="button" class="primary" @onclick="() => _closing = true">Cerrar caja</button>
+        </Actions>
+        <ChildContent>
+            <StatRow>
+                <StatCard Label="Sucursal" Value="@_open.BranchName" />
+                <StatCard Label="Abrió" Value="@_open.OpenedBy" Tone="green" />
+                <StatCard Label="Inicio de turno" Value="@Display.DateTime(_open.Shift.OpenedAtUtc)" Tone="grey" />
+                <StatCard Label="Fondo inicial" Value="@Display.Money(_open.Shift.OpeningCash)" />
+            </StatRow>
+            <p class="hint">
+                @if (CardsTab)
+                {
+                    <text>La tarjeta esperada son los pagos con tarjeta menos los depósitos (cierres de lote) registrados.</text>
+                }
+                else
+                {
+                    <text>El efectivo esperado es el fondo inicial + los pagos en efectivo − los retiros − los depósitos.</text>
+                }
+            </p>
+        </ChildContent>
+    </Panel>
+
+    @if (CardsTab)
+    {
+        <CardTab Summary="_open" Amounts="_cardCount" OnSaved="LoadAsync" />
+    }
+    else
+    {
+        <CashTab Summary="_open" Counts="_cashCount" OnSaved="LoadAsync" />
+    }
+
+    @if (_depositing)
+    {
+        <DepositDialog Kind="@(CardsTab ? DepositKind.Card : DepositKind.Cash)" ExpectedCash="_open.ExpectedCash"
+                       OnClose="() => _depositing = false" OnSaved="DepositedAsync" />
+    }
+    @if (_closing)
+    {
+        <CloseShiftDialog Summary="_open" CashCount="_cashCount" CardCount="_cardCount"
+                          OnClose="() => _closing = false" OnClosed="ClosedAsync" />
+    }
+}
+
+@code {
+    /// <summary>
+    /// "cards" for Tarjetas; empty for Efectivo. A route parameter, so Blazor updates the page when the
+    /// cashier switches tabs (the same page serves both addresses).
+    /// </summary>
+    [Parameter] public string? Tab { get; set; }
+
+    private bool _loading = true;
+    private bool _saving;
+    private string? _error;
+    private decimal? _openingCash;
+
+    private ShiftSummary? _open;
+    /// <summary>The counts on screen. They start from the last saved ones and are shared by the tabs and the close.</summary>
+    private Dictionary<decimal, int> _cashCount = [];
+    private Dictionary<(CardType Type, CardBrand Brand), decimal> _cardCount = [];
+    private Guid? _countsOf;
+
+    private bool _depositing;
+    private bool _closing;
+    /// <summary>The Corte Z of the shift just closed.</summary>
+    private ShiftReport? _report;
+
+    private bool CardsTab => string.Equals(Tab, "cards", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Runs on the first visit and on every tab switch: reload, so each tab shows the latest numbers.</summary>
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
+        var shift = await ShiftService.GetOpenShiftAsync(user.BranchId);
+        _open = shift is null ? null : await ShiftService.GetSummaryAsync(shift.Id);
+        // Take the saved counts only when the shift changes: a reload must not erase what the cashier is typing.
+        if (_open is not null && _countsOf != _open.Shift.Id)
+        {
+            _cashCount = BillCounter.FromBills(_open.Shift.CashCount);
+            _cardCount = CardCounter.FromLines(_open.Shift.CardCount);
+            _countsOf = _open.Shift.Id;
+        }
+        _loading = false;
+    }
+
+    private async Task OpenAsync()
+    {
+        _saving = true;
+        _error = null;
+        var result = await ShiftService.OpenAsync(Session.CurrentUser!.Id, _openingCash ?? -1);
+        if (result.Error is { } error) _error = CashMessages.Error(error);
+        else _openingCash = null;
+        await LoadAsync();
+        _saving = false;
+    }
+
+    private async Task DepositedAsync()
+    {
+        _depositing = false;
+        await LoadAsync();
+    }
+
+    private async Task ClosedAsync(Guid shiftId)
+    {
+        _closing = false;
+        _report = await ReportService.GetReportAsync(Session.CurrentUser!.Id, shiftId);
+        await LoadAsync();
+    }
+
+    private async Task DoneAsync()
+    {
+        _report = null;
+        await LoadAsync();
+    }
+}

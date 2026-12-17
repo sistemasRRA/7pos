@@ -1,0 +1,13 @@
+@* The garment a Control prendas dialog is about: its marcador, product, ticket and customer. *@
+
+<dl class="facts">
+    <div><dt>Marcador</dt><dd class="mono">@Garment.Code</dd></div>
+    <div><dt>Prenda</dt><dd>@Garment.Product</dd></div>
+    <div><dt>Ticket</dt><dd>@Garment.Folio.ToString("D6")</dd></div>
+    <div><dt>Cliente</dt><dd>@Garment.GuestName</dd></div>
+    <div><dt>Estatus</dt><dd>@Display.GarmentStatus(Garment.Status)</dd></div>
+</dl>
+
+@code {
+    [Parameter, EditorRequired] public ControlGarment Garment { get; set; } = default!;
+}

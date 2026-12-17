@@ -1,0 +1,39 @@
+@* A panel that slides in from the right over the page, with a title, a scrolling body and a fixed footer
+   (for the main action). Escape, the X or a click outside closes it. Like a "sheet" or "drawer" in React UI kits. *@
+
+<div class="overlay" @onclick="CloseAsync"></div>
+<aside class="panel" role="dialog" aria-modal="true" aria-labelledby="@_titleId" tabindex="-1" @ref="_panel" @onkeydown="OnKeyDown">
+    <header>
+        <div class="titles">
+            <h2 id="@_titleId">@Title</h2>
+            @if (Subtitle is not null) { <p class="subtitle">@Subtitle</p> }
+        </div>
+        <button type="button" class="icon-only" @onclick="CloseAsync" aria-label="Cerrar"><Icon Name="x" /></button>
+    </header>
+    <div class="body">@ChildContent</div>
+    @if (Footer is not null)
+    {
+        <footer>@Footer</footer>
+    }
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private readonly string _titleId = $"panel-{Guid.NewGuid():N}";
+    private ElementReference _panel;
+
+    /// <summary>Move the keyboard focus into the panel when it opens, so Escape and Tab work at once.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await _panel.FocusAsync();
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+}

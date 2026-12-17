@@ -1,0 +1,13 @@
+/* Por cobrar: totals as stat cards, then the tickets that owe money. Tables, badges and messages: components.css. */
+.notice, .hint { margin: 0; }
+.hint { color: var(--color-text-muted); margin-bottom: var(--space-3); }
+.owed { color: var(--color-danger); font-weight: var(--weight-semibold); }
+
+.all-paid { display: flex; align-items: center; gap: var(--space-4); max-width: 640px; padding: var(--space-5) var(--space-6); }
+.all-paid h2 { margin: 0 0 var(--space-1); }
+.all-paid .hint { margin: 0; }
+.ok-icon { display: grid; place-items: center; width: 56px; height: 56px; flex: none; border-radius: var(--radius-full); background: var(--color-success-soft); color: var(--color-success); }
+
+@media (max-width: 900px) {
+    .wide-only { display: none; }
+}

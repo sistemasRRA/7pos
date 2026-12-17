@@ -1,0 +1,188 @@
+@* Layout for every screen that needs a logged-in user. Without a session it sends the user to /login.
+   Top bar (7Clean logo, the section's name, the user menu) and a side menu with the sections Ventas and
+   Navegación. In Navegación, the group Admin opens to show the pages of the user's role (branch staff get a
+   Catálogo link instead). In Ventas, the group Prendas opens to show Control prendas, Entregas and Inventario prendas, In Navegación, the group Operaciones (branch staff) shows Caja / Turnos and Historial de cortes. On small screens the menu is a drawer opened from the top bar. Items without a page yet
+   (Tickets, Operación, Config. Caja) stay hidden until they are built (docs/roadmap.md).
+   Design: docs/design.md. *@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject PosSession Session
+@inject NavigationManager Navigation
+
+@if (Session.IsSignedIn)
+{
+    var user = Session.CurrentUser!;
+    <a class="skip" href="#main">Saltar al contenido</a>
+    <div class="shell @(_menuOpen ? "menu-open" : "")">
+        <header class="topbar">
+            <button type="button" class="icon-button menu-toggle" aria-controls="side-menu" aria-expanded="@(_menuOpen ? "true" : "false")"
+                    @onclick="() => _menuOpen = !_menuOpen">
+                <Icon Name="@(_menuOpen ? "x" : "menu")" Label="@(_menuOpen ? "Cerrar menú" : "Abrir menú")" Size="22" />
+            </button>
+            <a class="brand" href="@Home">
+                <img src="_content/SevenPos.UI/brand/7clean-white.png" alt="7Clean" width="73" height="30" />
+                <span class="product">POS</span>
+            </a>
+            <span class="page-name">@SectionName</span>
+
+            <div class="user">
+                <button type="button" class="user-button" aria-haspopup="menu" aria-expanded="@(_userMenuOpen ? "true" : "false")"
+                        @onclick="() => _userMenuOpen = !_userMenuOpen">
+                    <span class="avatar" aria-hidden="true">@Initials(user.Name)</span>
+                    <span class="who">
+                        <span class="name">@user.Name</span>
+                        <span class="role">@Display.Role(user.Role)</span>
+                    </span>
+                    <Icon Name="chevron-down" Size="18" />
+                </button>
+                @if (_userMenuOpen)
+                {
+                    <div class="dropdown-backdrop" @onclick="() => _userMenuOpen = false"></div>
+                    <div class="dropdown" role="menu">
+                        <button type="button" role="menuitem" class="danger" @onclick="SignOut">
+                            <Icon Name="log-out" Size="18" /> Cerrar sesión
+                        </button>
+                    </div>
+                }
+            </div>
+        </header>
+
+        <aside id="side-menu" class="sidebar">
+            <nav aria-label="Menú principal">
+                @if (user.Role != UserRole.Marketing)
+                {
+                    <p class="group">Ventas</p>
+                    <ul>
+                        @foreach (var item in SalesTop)
+                        {
+                            <li><MenuLink Item="item" Active="item.IsActive(_path)" /></li>
+                        }
+                        <li><MenuGroup Label="Prendas" Icon="shirt" Items="GarmentItems" Path="@_path" /></li>
+                        @foreach (var item in SalesBottom)
+                        {
+                            <li><MenuLink Item="item" Active="item.IsActive(_path)" /></li>
+                        }
+                    </ul>
+                }
+                <p class="group">Navegación</p>
+                <ul>
+                    <li><MenuLink Item="DashboardItem" Active="DashboardItem.IsActive(_path)" /></li>
+                    @if (user.Role != UserRole.Marketing)
+                    {
+                        <li><MenuGroup Label="Operaciones" Icon="clock" Items="OperationsItems" Path="@_path" /></li>
+                    }
+                    @if (AdminSections.Count > 0)
+                    {
+                        <li><MenuGroup Label="Admin" Icon="settings" Sections="AdminSections" Path="@_path" /></li>
+                    }
+                    else
+                    {
+                        <li><MenuLink Item="CatalogItem" Active="CatalogItem.IsActive(_path)" /></li>
+                    }
+                </ul>
+            </nav>
+        </aside>
+        <div class="scrim" @onclick="() => _menuOpen = false" aria-hidden="true"></div>
+
+        <main id="main" class="content" tabindex="-1">@Body</main>
+    </div>
+}
+
+@code {
+    /// <summary>The address without the base, query or trailing slash, e.g. "cash/cards".</summary>
+    private string _path = "";
+    /// <summary>The drawer on small screens; on large screens the menu is always shown.</summary>
+    private bool _menuOpen;
+    private bool _userMenuOpen;
+
+    private static readonly MenuItem[] SalesTop =
+    [
+        new("Nueva venta", "tickets/new", "cart", Exact: ["tickets/new"]),
+        new("Consulta de tickets", "tickets", "receipt", Exact: ["tickets"]),
+    ];
+    /// <summary>The group "Prendas", in the order of the garment's life: worked, handed over, and the inventory.</summary>
+    private static readonly MenuItem[] GarmentItems =
+    [
+        new("Control prendas", "garments", "package", Prefixes: ["garments"]),
+        new("Entregas", "deliveries", "package-check", Prefixes: ["deliveries"]),
+        new("Inventario prendas", "inventory", "grid", Prefixes: ["inventory"]),
+    ];
+    private static readonly MenuItem[] SalesBottom =
+    [
+        new("Pagos", "pay", "card", Prefixes: ["pay", "receivables"]),
+        new("Caja", "cash", "wallet", Prefixes: ["cash"]),
+    ];
+    /// <summary>
+    /// The group "Operaciones" (branch staff): the open shift with Corte X and Corte Z, and the closed shifts.
+    /// Counting, deposits and withdrawals stay in Ventas › Caja.
+    /// </summary>
+    private static readonly MenuItem[] OperationsItems =
+    [
+        new("Caja / Turnos", "shifts", "clock", Exact: ["shifts"]),
+        new("Historial de cortes", "shifts/history", "rotate-ccw", Prefixes: ["shifts/history"]),
+    ];
+
+    /// <summary>The branch's figures, for everyone (docs/features/dashboard.md).</summary>
+    private static readonly MenuItem DashboardItem = new("Dashboard", "dashboard", "layout-dashboard", Exact: ["dashboard"]);
+
+    private static readonly MenuItem Services = new("Servicios", "admin/services", "layers", Prefixes: ["admin/services"]);
+    private static readonly MenuItem Products = new("Productos", "admin/products", "shirt", Prefixes: ["admin/products"]);
+    private static readonly MenuItem Modifiers = new("Modificadores", "admin/modifiers", "sliders", Prefixes: ["admin/modifiers"]);
+    private static readonly MenuItem Prices = new("Precios", "admin/prices", "tag", Prefixes: ["admin/prices", "prices"]);
+    private static readonly MenuItem Promotions = new("Promociones", "admin/promotions", "percent", Prefixes: ["admin/promotions"]);
+    private static readonly MenuItem Coupons = new("Cupones", "admin/coupons", "ticket", Prefixes: ["admin/coupons"]);
+    private static readonly MenuItem Users = new("Usuarios", "admin/users", "user", Prefixes: ["admin/users"]);
+    private static readonly MenuItem Branches = new("Sucursales", "admin/branches", "store", Prefixes: ["admin/branches"]);
+    private static readonly MenuItem Currencies = new("Monedas", "admin/currencies", "coins", Prefixes: ["admin/currencies"]);
+    /// <summary>Branch staff see the catalog read-only, as a single link.</summary>
+    private static readonly MenuItem CatalogItem = new("Catálogo", "admin/catalog", "grid", Exact: [""], Prefixes: ["admin/catalog"]);
+
+    /// <summary>
+    /// The Admin group: the catalog and the promotions for their editors (Admin and Mercadotecnia, ADR 0017 and 0019),
+    /// users, branches and currencies for Admin.
+    /// </summary>
+    private IReadOnlyList<MenuSection> AdminSections => Session.CurrentUser?.Role switch
+    {
+        UserRole.Admin => [CatalogSection, CommercialSection, new("Operación", [Users, Branches, Currencies])],
+        UserRole.Marketing => [CatalogSection, CommercialSection],
+        _ => [],
+    };
+    private static readonly MenuSection CatalogSection = new("Catálogo", [Services, Products, Modifiers, Prices]);
+    private static readonly MenuSection CommercialSection = new("Comercial", [Promotions, Coupons]);
+
+    private string Home => Session.CurrentUser?.Role == UserRole.Marketing ? "admin/products" : "tickets/new";
+
+    /// <summary>The top bar shows the section's name, like the reference.</summary>
+    private string SectionName =>
+        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Append(DashboardItem).Concat(OperationsItems).Concat(AdminSections.SelectMany(s => s.Items)).Append(CatalogItem)
+            .FirstOrDefault(i => i.IsActive(_path))?.Label ?? "";
+
+    protected override void OnInitialized()
+    {
+        if (!Session.IsSignedIn) Navigation.NavigateTo("/login");
+        _path = PathOf(Navigation.Uri);
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        _path = PathOf(e.Location);
+        // After choosing a page, the drawer and the user menu close.
+        _menuOpen = false;
+        _userMenuOpen = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private string PathOf(string uri) => Navigation.ToBaseRelativePath(uri).Split('?', '#')[0].TrimEnd('/');
+
+    private static string Initials(string name) =>
+        string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+
+    private void SignOut()
+    {
+        Session.SignOut();
+        Navigation.NavigateTo("/login");
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

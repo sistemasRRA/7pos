@@ -1,0 +1,12 @@
+/* Underlined tabs, like the kit's section tabs. The page's own button (e.g. "Realizar depósito") sits at the right. */
+.bar { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-3); flex-wrap: wrap;
+       margin: 0 0 var(--space-6); border-bottom: 1px solid var(--color-border); }
+.tabs { display: flex; gap: var(--space-6); flex-wrap: wrap; }
+.tabs ::deep a {
+    display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -1px; padding: 0 var(--space-1);
+    border-bottom: 2px solid transparent; color: var(--color-text-muted); font-weight: var(--weight-semibold); text-decoration: none;
+    transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+.tabs ::deep a:hover { color: var(--color-text); border-color: var(--color-border-strong); }
+.tabs ::deep a.active { color: var(--color-primary-strong); border-color: var(--color-primary); }
+.bar > ::deep :not(.tabs) { margin-bottom: var(--space-2); }

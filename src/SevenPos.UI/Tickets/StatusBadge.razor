@@ -1,0 +1,17 @@
+@* A ticket's status as a small colored label (the badge styles are in components.css). *@
+
+<span class="badge @Tone">@Display.Status(Status)</span>
+
+@code {
+    [Parameter, EditorRequired] public TicketStatus Status { get; set; }
+
+    private string Tone => Status switch
+    {
+        TicketStatus.Ready => "badge-success",
+        TicketStatus.InProcess => "badge-neutral",
+        TicketStatus.Delivered => "badge-neutral",
+        TicketStatus.Cancelled => "badge-danger",
+        TicketStatus.OutForDelivery => "badge-warning",
+        _ => "",
+    };
+}

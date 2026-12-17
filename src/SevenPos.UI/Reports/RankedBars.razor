@@ -1,0 +1,35 @@
+@* A list of names with a thin bar and the number: Top servicios and Estatus de tickets. One color, since the bars only
+   compare sizes; the bar is as long as the item's share of the largest one. *@
+
+@if (Items.Count == 0)
+{
+    <p class="empty">@Empty</p>
+}
+else
+{
+    <ul class="ranked">
+        @foreach (var item in Items)
+        {
+            <li>
+                <span class="name">@item.Label</span>
+                <span class="value">@Display.Number(item.Value)</span>
+                <span class="track" aria-hidden="true"><span class="fill" style="width: @Width(item.Value)%"></span></span>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    public record Item(string Label, decimal Value);
+
+    /// <summary>In the order to show: largest first for a ranking, the workflow order for statuses.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
+    [Parameter] public string Empty { get; set; } = "Sin datos todavía.";
+
+    private string Width(decimal value)
+    {
+        var max = Items.Max(i => i.Value);
+        var width = max <= 0 || value <= 0 ? 0 : Math.Max(1, value / max * 100);
+        return width.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    }
+}

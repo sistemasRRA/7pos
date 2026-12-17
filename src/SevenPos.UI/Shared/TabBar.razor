@@ -1,0 +1,19 @@
+@* Tabs that are links (each tab is its own address), with room at the right for the page's main button. *@
+
+<div class="bar">
+    <nav class="tabs">
+        @foreach (var tab in Tabs)
+        {
+            <NavLink href="@tab.Href" Match="@(tab.Exact ? NavLinkMatch.All : NavLinkMatch.Prefix)">@tab.Label</NavLink>
+        }
+    </nav>
+    @ChildContent
+</div>
+
+@code {
+    public record Tab(string Href, string Label, bool Exact = false);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Tab> Tabs { get; set; } = [];
+    /// <summary>E.g. "Realizar depósito".</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

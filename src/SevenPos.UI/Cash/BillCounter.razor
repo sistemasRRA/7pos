@@ -1,0 +1,41 @@
+@using System.Globalization
+
+@* A box per Mexican bill and coin; the cashier types how many of each. The page owns the numbers (Counts)
+   and hears about every change (OnChange), like a controlled input in React. Used by the cash count,
+   cash deposits and the cash received in a payment. *@
+
+<div class="bills">
+    @foreach (var value in Denominations.All)
+    {
+        var isBill = Denominations.Bills.Contains(value);
+        <label class="bill">
+            <span><strong>@Display.Money(value)</strong><small>@(isBill ? "Billete" : "Moneda")</small></span>
+            <input type="number" min="0" step="1" inputmode="numeric" disabled="@Disabled"
+                   value="@(Counts.TryGetValue(value, out var count) && count > 0 ? count.ToString(CultureInfo.InvariantCulture) : "")"
+                   @onchange="e => ChangeAsync(value, e.Value as string)" />
+        </label>
+    }
+</div>
+
+@code {
+    /// <summary>How many of each value. Missing = none.</summary>
+    [Parameter, EditorRequired] public Dictionary<decimal, int> Counts { get; set; } = [];
+    [Parameter] public EventCallback OnChange { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>The counts as the lines the services take.</summary>
+    public static List<BillCount> ToBills(Dictionary<decimal, int> counts) =>
+        counts.Where(c => c.Value > 0).Select(c => new BillCount { Value = c.Key, Count = c.Value }).ToList();
+
+    public static Dictionary<decimal, int> FromBills(IEnumerable<BillCount> bills) => bills.ToDictionary(b => b.Value, b => b.Count);
+
+    public static decimal Total(Dictionary<decimal, int> counts) => counts.Sum(c => c.Key * c.Value);
+
+    /// <summary>Empty, negative or non-whole numbers count as none.</summary>
+    private async Task ChangeAsync(decimal value, string? text)
+    {
+        if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var count) && count > 0) Counts[value] = count;
+        else Counts.Remove(value);
+        await OnChange.InvokeAsync();
+    }
+}

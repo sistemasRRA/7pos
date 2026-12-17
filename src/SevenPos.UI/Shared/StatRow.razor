@@ -1,0 +1,7 @@
+@* A row of StatCards that wraps to the width of the page. *@
+
+<div class="stats">@ChildContent</div>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

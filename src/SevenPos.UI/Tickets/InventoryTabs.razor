@@ -1,0 +1,8 @@
+@* The tabs of Inventario prendas: the garments still in the branch, and the ones already handed over. *@
+
+<TabBar Tabs="Tabs" />
+
+@code {
+    private static readonly TabBar.Tab[] Tabs =
+        [new("inventory", "En sucursal", Exact: true), new("inventory/delivered", "Entregadas")];
+}

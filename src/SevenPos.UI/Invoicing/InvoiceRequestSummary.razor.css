@@ -1,0 +1,5 @@
+.summary { margin: 1rem 0; padding: .8rem 1rem; border: 1px solid #cfe3cc; border-radius: 10px; background: #f5fbf3; max-width: 560px; }
+h3 { margin: 0 0 .5rem; font-size: 1rem; color: #2f5a12; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; }
+dd { margin: 0; }
+.code { font-family: ui-monospace, monospace; }

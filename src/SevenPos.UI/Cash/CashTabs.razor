@@ -1,0 +1,11 @@
+@* The tabs of Ventas › Caja (Efectivo, Tarjetas), with room at the right for the page's main button.
+   The closed shifts are in Operaciones › Historial de cortes. *@
+
+<TabBar Tabs="Tabs">@ChildContent</TabBar>
+
+@code {
+    private static readonly TabBar.Tab[] Tabs = [new("cash", "Efectivo", Exact: true), new("cash/cards", "Tarjetas")];
+
+    /// <summary>E.g. "Realizar depósito".</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

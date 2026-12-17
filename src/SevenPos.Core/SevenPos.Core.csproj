@@ -1,0 +1,27 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Same id as SevenPos.Web: "dotnet ef" commands that connect use the developer's local connection string. -->
+    <UserSecretsId>cf71c958-3881-4798-8393-456f40ac3368</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="EFCore.NamingConventions" Version="8.0.3" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="8.0.1" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Marketing's 2026 price lists, as transcribed in docs/specs, loaded by CatalogImporter.Import2026Async. -->
+    <EmbeddedResource Include="..\..\docs\specs\2026-11-26-price-lists-2026.csv" LogicalName="catalog-2026-products.csv" />
+    <EmbeddedResource Include="..\..\docs\specs\2026-11-26-modifiers-2026.csv" LogicalName="catalog-2026-modifiers.csv" />
+  </ItemGroup>
+
+</Project>

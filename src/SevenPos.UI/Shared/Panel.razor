@@ -1,0 +1,23 @@
+@* A white box with a title, a note at the right of the title (Aside), optional buttons (Actions) and its content. *@
+
+<section class="panel">
+    <header>
+        <h2>@Title</h2>
+        @if (Actions is not null)
+        {
+            <div class="actions">@Actions</div>
+        }
+        else if (!string.IsNullOrEmpty(Aside))
+        {
+            <span>@Aside</span>
+        }
+    </header>
+    @ChildContent
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Aside { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,11 @@
+@* One link of the side menu: icon and label, highlighted when its section is open. *@
+
+<a href="@Item.Href" class="menu-link @(Active ? "active" : "")" aria-current="@(Active ? "page" : null)">
+    <Icon Name="@Item.Icon" />
+    <span>@Item.Label</span>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public MenuItem Item { get; set; } = default!;
+    [Parameter] public bool Active { get; set; }
+}

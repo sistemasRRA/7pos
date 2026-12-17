@@ -1,0 +1,7 @@
+.paginator { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); }
+.range { font-size: var(--text-sm); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+ul { display: flex; align-items: center; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.page { min-width: 36px; height: 36px; padding: 0 var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-variant-numeric: tabular-nums; cursor: pointer; }
+.page:hover { background: var(--color-primary-soft); }
+.page.current { border-color: var(--color-primary); background: var(--color-primary); color: #fff; font-weight: var(--weight-semibold); }
+.gap { padding: 0 var(--space-1); color: var(--color-text-muted); }

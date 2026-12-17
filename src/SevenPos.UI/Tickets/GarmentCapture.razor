@@ -1,0 +1,130 @@
+@* Captures one garment: shows every modifier group the product offers at once, in the step order of
+   Marketing's lists (1 Tamaño, 2 Textil…). Each group starts on "Ninguno" and takes one option at most;
+   the price updates as the cashier picks. Then the quantity. Without OnAdd it only shows the price (Catálogo).
+   In Nueva venta it sits in a SidePanel; the quantity and "Agregar al ticket" stay at the bottom while scrolling. *@
+
+@{ var price = Price; }
+<div class="capture">
+    @if (ShowHeader)
+    {
+        <h2>@Entry.Product.Name <span class="line">@Entry.Product.ServiceLine?.Name</span></h2>
+    }
+
+    <div class="price-card">
+        <div>
+            <span class="label">Precio por prenda</span>
+            <strong class="now">@Display.Money(price.Total)</strong>
+        </div>
+        <div class="base">
+            <span class="label">Precio de lista</span>
+            <span>@Display.Money(Entry.Price)</span>
+        </div>
+        @if (price.Charges.Count > 0)
+        {
+            <ul class="charges">
+                @foreach (var charge in price.Charges)
+                {
+                    <li><span>@Display.Option(charge.Modifier)</span><span>+@Display.Money(charge.Amount)</span></li>
+                }
+            </ul>
+        }
+    </div>
+
+    @foreach (var group in _groups)
+    {
+        var chosen = _answers.GetValueOrDefault(group.Group.Id);
+        <fieldset class="group">
+            <legend>@group.Group.Name</legend>
+            <div class="chips" role="radiogroup" aria-label="@group.Group.Name">
+                <button type="button" class="chip" role="radio" aria-checked="@(chosen is null ? "true" : "false")" @onclick="() => Answer(group, null)">Ninguno</button>
+                @foreach (var option in group.Options)
+                {
+                    var on = chosen?.Id == option.Id;
+                    <button type="button" class="chip" role="radio" aria-checked="@(on ? "true" : "false")" @onclick="() => Answer(group, option)">
+                        @if (on) { <Icon Name="check" Size="16" /> }
+                        @option.Name <span class="charge">@Display.Charge(option)</span>
+                    </button>
+                }
+            </div>
+        </fieldset>
+    }
+
+    @if (OnAdd.HasDelegate)
+    {
+        <div class="finish">
+            <div class="quantity" role="group" aria-label="Cantidad">
+                <button type="button" class="icon-only" @onclick="() => ChangeQuantity(-1)" disabled="@(_quantity <= 1)" aria-label="Una menos"><Icon Name="minus" Size="18" /></button>
+                <strong aria-live="polite">@_quantity</strong>
+                <button type="button" class="icon-only" @onclick="() => ChangeQuantity(1)" disabled="@(_quantity >= MaxQuantity)" aria-label="Una más"><Icon Name="plus" Size="18" /></button>
+            </div>
+            <button type="button" class="primary large add" @onclick="AddAsync">
+                <Icon Name="plus" Size="18" /> Agregar al ticket · @Display.Money(price.Total * _quantity)
+            </button>
+        </div>
+    }
+    else
+    {
+        <Totals Total="price.Total" />
+    }
+
+    @if (ShowHeader)
+    {
+        <div class="nav">
+            <button type="button" class="link" @onclick="() => OnCancel.InvokeAsync()">@(OnAdd.HasDelegate ? "Cancelar esta prenda" : "Elegir otra prenda")</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CatalogEntry Entry { get; set; } = default!;
+    /// <summary>The finished garment(s). Without a handler the component only previews the price.</summary>
+    [Parameter] public EventCallback<TicketLine> OnAdd { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+    /// <summary>False inside a SidePanel, which already shows the name and a close button.</summary>
+    [Parameter] public bool ShowHeader { get; set; } = true;
+
+    public const int MaxQuantity = 50;
+
+    /// <summary>A group and the options this product offers in it.</summary>
+    private sealed record GroupInfo(ModifierGroup Group, List<Modifier> Options);
+
+    private List<GroupInfo> _groups = [];
+    /// <summary>The option chosen in each group; a missing group means "Ninguno".</summary>
+    private readonly Dictionary<Guid, Modifier> _answers = [];
+    private int _quantity = 1;
+    private CatalogEntry? _loadedFor;
+
+    /// <summary>The chosen options in step order (the order does not change the price, ADR 0012).</summary>
+    private List<Modifier> Chosen => _groups
+        .Select(g => _answers.GetValueOrDefault(g.Group.Id))
+        .OfType<Modifier>()
+        .ToList();
+
+    private PriceResult Price => PriceCalculator.Calculate(Entry.Price, Chosen);
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_loadedFor, Entry)) return;
+        _loadedFor = Entry;
+        // Group by id: the catalog is read without tracking, so equal groups can be different objects.
+        _groups = Entry.Product.Modifiers
+            .Select(pm => pm.Modifier!)
+            .GroupBy(m => m.ModifierGroupId)
+            .Select(g => new GroupInfo(g.First().Group!, g.OrderBy(m => m.SortOrder).ToList()))
+            .OrderBy(g => g.Group.SortOrder)
+            .ToList();
+        _answers.Clear();
+        _quantity = 1;
+    }
+
+    /// <summary>One option per group: choosing another replaces it; null = "Ninguno".</summary>
+    private void Answer(GroupInfo group, Modifier? option)
+    {
+        if (option is null) _answers.Remove(group.Group.Id);
+        else _answers[group.Group.Id] = option;
+    }
+
+    private void ChangeQuantity(int delta) => _quantity = Math.Clamp(_quantity + delta, 1, MaxQuantity);
+
+    private Task AddAsync() => OnAdd.InvokeAsync(new TicketLine(Entry, Chosen, _quantity));
+}

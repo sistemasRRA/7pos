@@ -1,0 +1,43 @@
+@using System.Globalization
+
+@* A box per card type and brand; the cashier types the terminal's totals (cierre de lote). The page owns the
+   amounts (Amounts) and hears about every change (OnChange). Used by the terminal count and card deposits. *@
+
+<div class="cards">
+    @foreach (var type in Enum.GetValues<CardType>())
+    {
+        @foreach (var brand in Enum.GetValues<CardBrand>())
+        {
+            var key = (type, brand);
+            <label class="card">
+                <span><strong>@Display.CardType(type)</strong><small>@Display.CardBrand(brand)</small></span>
+                <input type="number" min="0" step="0.01" inputmode="decimal" disabled="@Disabled"
+                       value="@(Amounts.TryGetValue(key, out var amount) && amount > 0 ? amount.ToString("0.##", CultureInfo.InvariantCulture) : "")"
+                       @onchange="e => ChangeAsync(key, e.Value as string)" />
+            </label>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Dictionary<(CardType Type, CardBrand Brand), decimal> Amounts { get; set; } = [];
+    [Parameter] public EventCallback OnChange { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    public static List<CardCount> ToLines(Dictionary<(CardType Type, CardBrand Brand), decimal> amounts) =>
+        amounts.Where(a => a.Value > 0).Select(a => new CardCount { Type = a.Key.Type, Brand = a.Key.Brand, Amount = a.Value }).ToList();
+
+    public static Dictionary<(CardType Type, CardBrand Brand), decimal> FromLines(IEnumerable<CardCount> lines) =>
+        lines.ToDictionary(l => (l.Type, l.Brand), l => l.Amount);
+
+    /// <summary>
+    /// Empty or negative counts as none. Extra decimals are kept so the service refuses them instead of
+    /// the screen silently rounding what the cashier typed.
+    /// </summary>
+    private async Task ChangeAsync((CardType, CardBrand) key, string? text)
+    {
+        if (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) && amount > 0) Amounts[key] = amount;
+        else Amounts.Remove(key);
+        await OnChange.InvokeAsync();
+    }
+}

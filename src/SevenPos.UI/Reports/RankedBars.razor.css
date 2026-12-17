@@ -1,0 +1,7 @@
+.ranked { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.ranked li { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); font-size: var(--text-sm); }
+.name { color: var(--color-text); }
+.value { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.track { grid-column: 1 / -1; height: 8px; border-radius: var(--radius-full); background: var(--color-surface-muted); }
+.fill { display: block; height: 100%; border-radius: var(--radius-full); background: var(--chart-bar); }
+.empty { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); }

@@ -1,0 +1,174 @@
+@inject ShiftService ShiftService
+@inject PosSession Session
+
+@* Caja → Efectivo: the expected cash, the count by bill and coin, the cash deposits, the cash payments and the
+   withdrawals of the open shift. The page (CashDrawer) owns the count so the close can use it.
+   Rules: docs/features/shifts.md. *@
+
+<StatRow>
+    <StatCard Label="Fondo inicial" Value="@Display.Money(Summary.Shift.OpeningCash)" />
+    <StatCard Label="Ingresos efectivo" Value="@Display.Money(Summary.CashPayments)" Tone="green" />
+    <StatCard Label="Retiros y depósitos" Value="@Display.Money(Summary.WithdrawalsTotal + Summary.CashDeposits)" Tone="grey" />
+    <StatCard Label="Efectivo esperado" Value="@Display.Money(Summary.ExpectedCash)" Tone="grey" />
+    <StatCard Label="Diferencia" Value="@Display.Money(Difference)" Tone="@(Difference < 0 ? "red" : Difference > 0 ? "green" : "grey")" />
+</StatRow>
+
+<Panel Title="Conteo físico" Aside="@CountedAt">
+    <p class="hint">Captura los billetes y monedas que hay físicamente en la caja.</p>
+    <BillCounter Counts="Counts" OnChange="CountChangedAsync" />
+    <div class="totals">
+        <div><span>Efectivo contado</span><strong class="green">@Display.Money(Counted)</strong></div>
+        <div><span>Efectivo esperado</span><strong>@Display.Money(Summary.ExpectedCash)</strong></div>
+        <div><span>@Display.DifferenceLabel(Difference)</span><strong class="@(Difference < 0 ? "red" : "blue")">@Display.Money(Math.Abs(Difference))</strong></div>
+    </div>
+    @if (_message is not null) { <p class="success" role="status">@_message</p> }
+    @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+    <div class="row-actions">
+        <button type="button" class="secondary" @onclick="ClearAsync">Limpiar</button>
+        <button type="button" class="primary" disabled="@_saving" @onclick="SaveAsync">Guardar conteo</button>
+    </div>
+</Panel>
+
+<StatRow>
+    <StatCard Label="Pagos en efectivo" Value="@CashLines.Count.ToString()" />
+    <StatCard Label="Recibido de clientes" Value="@Display.Money(Received)" Tone="green" />
+    <StatCard Label="Cambio entregado" Value="@Display.Money(CashLines.Sum(l => l.Change))" Tone="grey" />
+    <StatCard Label="Neto en caja" Value="@Display.Money(Summary.CashPayments)" Tone="grey" />
+</StatRow>
+
+<Panel Title="Depósitos realizados" Aside="Efectivo llevado al banco en este turno">
+    @if (CashDeposits.Count == 0)
+    {
+        <p class="empty">No hay depósitos de efectivo en este turno.</p>
+    }
+    else
+    {
+        <table class="list">
+            <thead><tr><th>Fecha</th><th class="money">Monto</th><th>Usuario</th><th>Observaciones</th><th>Denominaciones</th></tr></thead>
+            <tbody>
+                @foreach (var deposit in CashDeposits)
+                {
+                    <tr>
+                        <td>@Display.DateTime(deposit.CreatedAtUtc)</td>
+                        <td class="money">@Display.Money(deposit.Amount)</td>
+                        <td>@deposit.MadeBy</td>
+                        <td>@(deposit.Observations ?? "—")</td>
+                        <td>@Display.Bills(deposit.Bills)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</Panel>
+
+<Panel Title="Pagos en efectivo" Aside="Recibido y cambio capturados al cobrar">
+    @if (CashLines.Count == 0)
+    {
+        <p class="empty">No hay pagos en efectivo en este turno.</p>
+    }
+    else
+    {
+        <table class="list">
+            <thead>
+                <tr><th>Fecha</th><th>Ticket</th><th>Cliente</th><th class="money">Neto caja</th><th class="money">Recibido</th><th class="money">Cambio</th><th>Denominaciones</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var line in CashLines)
+                {
+                    <tr>
+                        <td>@Display.DateTime(line.PaidAtUtc)</td>
+                        <td>@line.Folio.ToString("D6") <small class="code">@line.PublicOrderId</small></td>
+                        <td>@line.GuestName</td>
+                        <td class="money green">@Display.Money(line.Amount)</td>
+                        <td class="money">@(line.CashReceived is { } received ? Display.Money(received) : "—")</td>
+                        <td class="money">@Display.Money(line.Change)</td>
+                        <td>@Display.Bills(line.ReceivedBills)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</Panel>
+
+<Panel Title="Retiros" Aside="Pagos a proveedores, gastos y otras salidas de efectivo">
+    <Withdrawals Lines="Summary.Withdrawals" />
+    <form class="withdraw" @onsubmit="WithdrawAsync">
+        <label>Monto
+            <input type="number" step="0.01" min="0.01" @bind="_withdrawAmount" required />
+        </label>
+        <label>Motivo
+            <input type="text" maxlength="200" placeholder="Ej. pago a proveedor de ganchos" @bind="_withdrawReason" required />
+        </label>
+        <button type="submit" class="secondary" disabled="@_saving">Registrar retiro</button>
+    </form>
+    @if (_withdrawError is not null) { <p class="error" role="alert">@_withdrawError</p> }
+</Panel>
+
+@code {
+    [Parameter, EditorRequired] public ShiftSummary Summary { get; set; } = default!;
+    /// <summary>The count on screen, owned by the page. It may differ from the saved one until "Guardar conteo".</summary>
+    [Parameter, EditorRequired] public Dictionary<decimal, int> Counts { get; set; } = [];
+    /// <summary>The count on screen changed (the page's close dialog shows it).</summary>
+    [Parameter] public EventCallback OnCountChange { get; set; }
+    /// <summary>Something was saved: the page reloads the shift.</summary>
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private bool _saving;
+    private string? _message, _error, _withdrawError;
+    private decimal? _withdrawAmount;
+    private string? _withdrawReason;
+
+    private decimal Counted => BillCounter.Total(Counts);
+    private decimal Difference => Counted - Summary.ExpectedCash;
+    private List<ShiftPaymentLine> CashLines => Summary.PaymentLines.Where(l => l.Method == PaymentMethod.Cash).ToList();
+    private List<DepositLine> CashDeposits => Summary.Deposits.Where(d => d.Kind == DepositKind.Cash).ToList();
+    /// <summary>A cash payment without "Recibido" was paid exact.</summary>
+    private decimal Received => CashLines.Sum(l => l.CashReceived ?? l.Amount);
+
+    private string CountedAt => Summary.Shift.CashCountedAtUtc is { } at
+        ? $"Guardado {Display.DateTime(at)}"
+        : $"Sin guardar · turno desde {Display.DateTime(Summary.Shift.OpenedAtUtc)}";
+
+    private async Task CountChangedAsync()
+    {
+        _message = null;
+        await OnCountChange.InvokeAsync();
+    }
+
+    private async Task ClearAsync()
+    {
+        Counts.Clear();
+        await CountChangedAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        _error = null;
+        var error = await ShiftService.SaveCashCountAsync(Session.CurrentUser!.Id, BillCounter.ToBills(Counts));
+        _saving = false;
+        if (error is { } e)
+        {
+            _error = CashMessages.Error(e);
+            return;
+        }
+        _message = "Conteo guardado.";
+        await OnSaved.InvokeAsync();
+    }
+
+    private async Task WithdrawAsync()
+    {
+        _saving = true;
+        _withdrawError = null;
+        var result = await ShiftService.WithdrawAsync(Session.CurrentUser!.Id, _withdrawAmount ?? 0, _withdrawReason ?? "");
+        _saving = false;
+        if (result.Error is { } e)
+        {
+            _withdrawError = CashMessages.Error(e);
+            return;
+        }
+        _withdrawAmount = null;
+        _withdrawReason = null;
+        await OnSaved.InvokeAsync();
+    }
+}

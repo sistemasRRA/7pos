@@ -1,0 +1,361 @@
+@page "/tickets/new"
+@layout PosLayout
+@inject PriceListService PriceListService
+@inject TicketService TicketService
+@inject PromotionService PromotionService
+@inject ShiftService ShiftService
+@inject PosSession Session
+
+@* Nueva venta: Cliente → Prendas → Cobrar. Prendas is a POS screen: a garment grid at the left, the ticket at the
+   right, and the garment's options in a side panel (docs/design.md). A paid ticket offers "Solicitar factura".
+   Rules: docs/features/ticket-wizard.md, docs/features/payments.md, docs/features/invoicing.md.
+   Prices and discounts shown here are a preview; TicketService prices the ticket and applies the promotions again
+   (docs/features/promotions.md). *@
+
+<PageTitle>Nueva venta · 7Pos</PageTitle>
+
+<div class="page-head">
+    <h1>Nueva venta</h1>
+    @if (_created is null && Session.CurrentUser?.Role != UserRole.Marketing)
+    {
+        <ol class="stepper" aria-label="Pasos">
+            @foreach (var (step, label) in Steps)
+            {
+                <li class="@StepClass(step)" aria-current="@(step == _step ? "step" : null)">
+                    <span class="dot">@if (step < _step) { <Icon Name="check" Size="14" /> } else { @((int)step + 1) }</span>
+                    @label
+                </li>
+            }
+        </ol>
+    }
+</div>
+
+@if (Session.CurrentUser?.Role == UserRole.Marketing)
+{
+    <p class="notice">Mercadotecnia no captura tickets. Entra con un usuario de sucursal.</p>
+}
+else if (_created is not null)
+{
+    <div class="created card">
+        <div class="created-head">
+            <span class="ok-icon"><Icon Name="circle-check" Size="32" /></span>
+            <div>
+                <h2>Ticket creado</h2>
+                <p class="hint">Dale al cliente el número de orden. Cada prenda lleva su etiqueta.</p>
+            </div>
+        </div>
+        @if (_change is > 0)
+        {
+            <p class="change" role="status">Entrega de cambio <strong>@Display.Money(_change.Value)</strong></p>
+        }
+        <TicketDetails Ticket="_created" />
+        <PaymentList Payments="_created.Payments" BalanceDue="_created.BalanceDue" />
+        @if (_invoice is not null)
+        {
+            <InvoiceRequestSummary Request="_invoice" />
+        }
+        else if (_created.BalanceDue > 0)
+        {
+            <p class="hint">La factura se puede solicitar cuando el ticket esté pagado por completo (en Cobrar).</p>
+        }
+        <div class="choices">
+            @if (_invoice is null && _created.BalanceDue == 0)
+            {
+                <button type="button" class="secondary large" @onclick="() => _invoiceOpen = true">Solicitar factura</button>
+            }
+            <button type="button" class="primary large" @onclick="StartOver"><Icon Name="plus" Size="18" /> Nueva venta</button>
+        </div>
+    </div>
+
+    @if (_invoiceOpen)
+    {
+        <Modal Title="Solicitud de factura">
+            <InvoiceRequestForm Ticket="_created" OnDone="InvoiceDone" />
+        </Modal>
+    }
+}
+else if (_step == Step.Guest)
+{
+    <section class="guest-step card">
+        <h2>¿Para quién es el ticket?</h2>
+        <GuestPicker OnSelected="SelectGuest" />
+    </section>
+}
+else if (_step == Step.Garments)
+{
+    @if (_catalog is null)
+    {
+        <p>Cargando…</p>
+    }
+    else if (_catalog.Count == 0)
+    {
+        <p class="notice">Esta sucursal no tiene precios asignados. Avísale a Mercadotecnia.</p>
+    }
+    else
+    {
+        <div class="pos">
+            <section class="browser" aria-label="Prendas">
+                <ProductPicker Catalog="_catalog" InTicket="InTicket" OnSelected="entry => _current = entry" />
+            </section>
+            <aside class="side">
+                <TicketPanel Guest="_guest!" Lines="_lines" OnRemove="RemoveLine"
+                             OnChangeGuest="() => _step = Step.Guest" OnContinue="() => _step = Step.Confirm"
+                             Options="Options" SelectedIds="_selected" OnTogglePromotion="TogglePromotionAsync"
+                             Discounts="Discounts" Coupon="@_coupon" CouponIssue="_preview?.CouponIssue" OnCouponChanged="SetCouponAsync" Notice="@_discountNotice" />
+            </aside>
+        </div>
+
+        @* Small screens: the ticket is below the garments, so the total and the next step stay at hand. *@
+        @if (_lines.Count > 0)
+        {
+            <div class="mobile-bar">
+                <span><strong>@Display.Money(TicketTotal)</strong> · @Pieces @(Pieces == 1 ? "prenda" : "prendas")</span>
+                <button type="button" class="primary" @onclick="() => _step = Step.Confirm">Continuar <Icon Name="arrow-right" Size="18" /></button>
+            </div>
+        }
+
+        @if (_current is not null)
+        {
+            <SidePanel Title="@_current.Product.Name" Subtitle="@($"{_current.Product.ServiceLine?.Name} · {_current.Product.Category?.Name}")"
+                       OnClose="() => _current = null">
+                <GarmentCapture Entry="_current" ShowHeader="false" OnAdd="AddGarment" OnCancel="() => _current = null" />
+            </SidePanel>
+        }
+    }
+}
+else
+{
+    <div class="confirm">
+        <section class="pay">
+            @if (_error is { } error)
+            {
+                <p class="error" role="alert">@ErrorMessage(error, _issue, PromotionName(_refusedPromotion))</p>
+            }
+            <PaymentForm @key="_shiftOpen" Title="Forma de pago" Balance="TicketTotal" AllowNoPayment="true" DefaultType="PaymentType.Advance" ShiftOpen="_shiftOpen"
+                         Saving="_saving" SubmitLabel="Crear ticket" OnSubmit="CreateAsync">
+                <button type="button" class="secondary" @onclick="() => _step = Step.Garments" disabled="@_saving"><Icon Name="arrow-left" Size="18" /> Regresar</button>
+            </PaymentForm>
+        </section>
+        <aside class="side">
+            <TicketPanel Guest="_guest!" Lines="_lines"
+                         Options="Options" SelectedIds="_selected" OnTogglePromotion="TogglePromotionAsync"
+                             Discounts="Discounts" Coupon="@_coupon" CouponIssue="_preview?.CouponIssue" OnCouponChanged="SetCouponAsync" Notice="@_discountNotice" />
+        </aside>
+    </div>
+}
+
+@code {
+    private enum Step { Guest, Garments, Confirm }
+
+    private Step _step = Step.Guest;
+    private Guest? _guest;
+    private List<CatalogEntry>? _catalog;
+    private readonly List<TicketLine> _lines = [];
+
+    /// <summary>The garment being captured (GarmentCapture asks its questions).</summary>
+    private CatalogEntry? _current;
+
+    /// <summary>The coupon the cashier typed (upper case), and the discounts the ticket gets now with it.</summary>
+    private string? _coupon;
+    private PromotionPreview? _preview;
+    /// <summary>What the cashier's last choice removed because it doesn't combine (shown under the coupon).</summary>
+    private string? _discountNotice;
+
+    /// <summary>The promotions the cashier selected for the customer (spec 2026-12-16).</summary>
+    private readonly HashSet<Guid> _selected = [];
+
+    private TicketError? _error;
+    /// <summary>Why the coupon or a selected promotion was refused, and which promotion.</summary>
+    private DiscountIssue? _issue;
+    private Guid? _refusedPromotion;
+    private bool _saving;
+    private Ticket? _created;
+    /// <summary>Change to hand back for a cash advance.</summary>
+    private decimal? _change;
+    /// <summary>The invoice dialog, opened with "Solicitar factura" when the customer asks (paid tickets only).</summary>
+    private bool _invoiceOpen;
+    private InvoiceRequest? _invoice;
+    /// <summary>Whether the branch's drawer is open: an advance needs it.</summary>
+    private bool _shiftOpen;
+
+    private static readonly (Step Step, string Label)[] Steps = [(Step.Guest, "Cliente"), (Step.Garments, "Prendas"), (Step.Confirm, "Cobrar")];
+
+    /// <summary>Product id → pieces already in the ticket, for the badge on each card.</summary>
+    private Dictionary<Guid, int> InTicket => _lines.GroupBy(l => l.Entry.Product.Id).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity));
+
+    private decimal LinesTotal => _lines.Sum(l => l.Total);
+    private IReadOnlyList<AppliedDiscount> Discounts => _preview?.Discounts ?? [];
+    private IReadOnlyList<PromotionOption> Options => _preview?.Options ?? [];
+    private string? PromotionName(Guid? id) => Options.FirstOrDefault(o => o.Promotion.Id == id)?.Promotion.Name;
+    /// <summary>What the customer pays: the garments minus the promotions.</summary>
+    private decimal TicketTotal => LinesTotal - Discounts.Sum(d => d.Amount);
+    private int Pieces => _lines.Sum(l => l.Quantity);
+
+    private async Task SelectGuest(Guest guest)
+    {
+        _guest = guest;
+        _step = Step.Garments;
+        _discountNotice = null;
+        _shiftOpen = await ShiftService.GetOpenShiftAsync(Session.CurrentUser!.BranchId) is not null;
+        if (_catalog is null && Session.CurrentUser is { } user)
+            _catalog = await PriceListService.GetBranchCatalogAsync(user.BranchId);
+        // Another customer may already have used some promotions.
+        await RefreshDiscountsAsync();
+    }
+
+    private async Task AddGarment(TicketLine line)
+    {
+        _lines.Add(line);
+        (_current, _discountNotice) = (null, null);
+        await RefreshDiscountsAsync();
+    }
+
+    private async Task RemoveLine(TicketLine line)
+    {
+        _lines.Remove(line);
+        _discountNotice = null;
+        await RefreshDiscountsAsync();
+    }
+
+    /// <summary>
+    /// The coupon is one more choice: if it gives something to these garments, it replaces the selected promotions
+    /// it doesn't combine with (the last choice wins, as when ticking a promotion), and the ticket says so.
+    /// </summary>
+    private async Task SetCouponAsync(string? code)
+    {
+        _coupon = string.IsNullOrEmpty(code) ? null : code;
+        _discountNotice = null;
+        if (_error == TicketError.CouponNotValid) ClearError();
+        await RefreshDiscountsAsync();
+        if (_coupon is null || _preview?.CouponOption is not { Issue: null } coupon) return;
+        var removed = Options.Where(o => _selected.Contains(o.Promotion.Id) && !PromotionCalculator.CanCombine(o.Promotion, coupon.Promotion)).ToList();
+        if (removed.Count == 0) return;
+        _selected.ExceptWith(removed.Select(o => o.Promotion.Id));
+        _discountNotice = removed.Count == 1
+            ? $"Se quitó la promoción {removed[0].Promotion.Name}: no se combina con el cupón {_coupon}."
+            : $"Se quitaron las promociones {string.Join(", ", removed.Select(o => o.Promotion.Name))}: no se combinan con el cupón {_coupon}.";
+        if (_error == TicketError.PromotionNotValid) ClearError();
+        await RefreshDiscountsAsync();
+    }
+
+    /// <summary>
+    /// A combinable promotion adds to the other combinable ones; a non-combinable one replaces every other selection.
+    /// The coupon counts as a selection: one it doesn't combine with is removed, and the ticket says so.
+    /// </summary>
+    private async Task TogglePromotionAsync(Promotion promotion)
+    {
+        _discountNotice = null;
+        if (!_selected.Remove(promotion.Id))
+        {
+            if (!promotion.Combinable) _selected.Clear();
+            else _selected.RemoveWhere(id => Options.Any(o => o.Promotion.Id == id && !o.Promotion.Combinable));
+            _selected.Add(promotion.Id);
+            if (_coupon is not null && _preview?.CouponOption is { } coupon && !PromotionCalculator.CanCombine(promotion, coupon.Promotion))
+            {
+                _discountNotice = $"Se quitó el cupón {_coupon}: no se combina con {promotion.Name}.";
+                _coupon = null;
+                if (_error == TicketError.CouponNotValid) ClearError();
+            }
+        }
+        if (_error == TicketError.PromotionNotValid) ClearError();
+        await RefreshDiscountsAsync();
+    }
+
+    private void ClearError() => (_error, _issue, _refusedPromotion) = (null, null, null);
+
+    /// <summary>Asks which promotions the ticket gets with its garments and coupon, one piece per garment as saved.</summary>
+    private async Task RefreshDiscountsAsync()
+    {
+        if (Session.CurrentUser is not { } user || _lines.Count == 0) { _preview = null; return; }
+        var garments = _lines
+            .SelectMany(l => Enumerable.Repeat(l, l.Quantity))
+            .Select((l, index) => new PricedGarment(index, l.Entry.Product.Id, l.Entry.Product.ServiceLineId, l.UnitPrice.Total))
+            .ToList();
+        _preview = await PromotionService.PreviewAsync(user.BranchId, _guest!.Id, garments, _selected, _coupon);
+        // A selected promotion that is no longer offered (it ended or was switched off) is dropped.
+        _selected.RemoveWhere(id => Options.All(o => o.Promotion.Id != id));
+    }
+
+    private async Task CreateAsync(PaymentInput input)
+    {
+        ClearError();
+        // A coupon or a selected promotion that gives nothing is not dropped quietly: the cashier removes or changes it.
+        if (_coupon is not null && _preview?.CouponIssue is { } couponIssue)
+        {
+            (_error, _issue) = (TicketError.CouponNotValid, couponIssue);
+            return;
+        }
+        if (Options.FirstOrDefault(o => _selected.Contains(o.Promotion.Id) && o.Issue is not null) is { } refused)
+        {
+            (_error, _issue, _refusedPromotion) = (TicketError.PromotionNotValid, refused.Issue, refused.Promotion.Id);
+            return;
+        }
+        _saving = true;
+        var garments = _lines
+            .SelectMany(l => Enumerable.Repeat(new NewGarment(l.Entry.Product.Id, l.Modifiers.Select(m => m.Id).ToList()), l.Quantity))
+            .ToList();
+
+        var result = await TicketService.CreateAsync(new NewTicket(Session.CurrentUser!.Id, _guest!.Id, garments, input.Payment, _coupon, _selected.ToList()));
+        if (result.Succeeded)
+        {
+            _created = await TicketService.GetAsync(result.Ticket!.Id);
+            _change = input.Change;
+        }
+        else
+        {
+            (_error, _issue, _refusedPromotion) = (result.Error, result.Issue, result.PromotionId);
+            // The catalog may have changed (a product or extra was turned off): show the current one.
+            if (_error is TicketError.ProductNotAvailable or TicketError.ModifierNotAllowed)
+                _catalog = await PriceListService.GetBranchCatalogAsync(Session.CurrentUser!.BranchId);
+            if (_error is TicketError.NoOpenShift or TicketError.PaymentExceedsTotal)
+                _shiftOpen = await ShiftService.GetOpenShiftAsync(Session.CurrentUser!.BranchId) is not null;
+            // Promotions or the coupon changed since the preview (e.g. its last use was taken): show the current ones.
+            if (_error is TicketError.CouponNotValid or TicketError.PromotionNotValid or TicketError.PaymentExceedsTotal) await RefreshDiscountsAsync();
+        }
+        _saving = false;
+    }
+
+    private void InvoiceDone(InvoiceRequest? request)
+    {
+        _invoiceOpen = false;
+        _invoice = request ?? _invoice;
+    }
+
+    private void StartOver()
+    {
+        _created = null;
+        _invoice = null;
+        _invoiceOpen = false;
+        _change = null;
+        _guest = null;
+        _lines.Clear();
+        _current = null;
+        (_coupon, _discountNotice) = (null, null);
+        _selected.Clear();
+        _preview = null;
+        ClearError();
+        _step = Step.Guest;
+    }
+
+    private string StepClass(Step step) => step == _step ? "current" : step < _step ? "done" : "";
+
+    private static string ErrorMessage(TicketError error, DiscountIssue? issue, string? promotion) => error switch
+    {
+        TicketError.NotAllowed => "Tu usuario no puede capturar tickets.",
+        TicketError.GuestNotFound => "Este cliente ya no está activo. Regresa y elige otro cliente.",
+        TicketError.NoGarments => "Agrega al menos una prenda.",
+        TicketError.ProductNotAvailable => "Una de las prendas ya no está disponible en esta sucursal. Regresa, quítala y vuelve a intentarlo.",
+        TicketError.ModifierNotAllowed => "Uno de los servicios adicionales ya no está disponible. Regresa, quita esa prenda y vuelve a capturarla.",
+        TicketError.MoreThanOneOptionPerGroup => "Una prenda tiene dos opciones del mismo grupo. Regresa, quítala y vuelve a capturarla.",
+        TicketError.InvalidPayment => "Escribe un monto válido para el anticipo.",
+        TicketError.PaymentMethodNotAccepted => "Esa forma de pago todavía no se acepta.",
+        TicketError.CardDetailsRequired => "Elige el tipo y la marca de la tarjeta.",
+        TicketError.InvalidCashReceived => "Revisa lo recibido en efectivo: no puede ser menos que el monto, y los billetes deben sumar lo recibido.",
+        TicketError.PaymentExceedsTotal => "El anticipo es mayor que el total del ticket. Revisa el monto.",
+        TicketError.NoOpenShift => "La caja está cerrada. Abre la caja para cobrar, o crea el ticket sin pago.",
+        TicketError.CouponNotValid => $"{PromotionText.CouponIssue(issue ?? DiscountIssue.NotFound)} Quita el cupón o cámbialo para crear el ticket.",
+        TicketError.PromotionNotValid =>
+            $"La promoción {promotion ?? "elegida"} no se puede usar: {PromotionText.PromotionIssue(issue ?? DiscountIssue.NotValidNow).ToLowerInvariant()}. Quítala para crear el ticket.",
+        _ => "No se pudo crear el ticket.",
+    };
+}

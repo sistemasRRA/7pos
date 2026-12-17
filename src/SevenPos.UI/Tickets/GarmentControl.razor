@@ -1,0 +1,239 @@
+@page "/garments"
+@layout PosLayout
+@inject GarmentControlService ControlService
+@inject PosSession Session
+
+@* Control prendas: each garment goes Recepción → Lavado → Armado, one button per step, and ↻ goes back one step.
+   Moving to Armado and going back both ask first. Rules: docs/features/garment-control.md. *@
+
+<PageTitle>Control prendas · 7Pos</PageTitle>
+
+<h1>Control prendas</h1>
+
+@if (Session.CurrentUser?.Role == UserRole.Marketing)
+{
+    <p class="notice">Mercadotecnia no cambia el estatus de las prendas. Entra con un usuario de sucursal.</p>
+}
+else
+{
+    @if (_list is not null)
+    {
+        <StatRow>
+            <StatCard Label="Recepción" Value="@_list.Received.ToString()" />
+            <StatCard Label="Lavado" Value="@_list.Washed.ToString()" Tone="grey" />
+            <StatCard Label="Armado (listas para entregar)" Value="@_list.Assembled.ToString()" Tone="green" />
+        </StatRow>
+    }
+
+    <form class="finder card" @onsubmit="SearchAsync">
+        <label class="field" for="marcador">Identificador del marcador</label>
+        <div class="row">
+            <span class="input-icon">
+                <Icon Name="search" Size="18" />
+                <input id="marcador" class="input" type="text" autocomplete="off" autofocus maxlength="40"
+                       placeholder="Escanea o escribe el ID del marcador" @bind="_code" />
+            </span>
+            <button type="submit" class="primary"><Icon Name="search" Size="18" /> Buscar prenda</button>
+            @if (_searched is not null)
+            {
+                <button type="button" class="secondary" @onclick="ClearAsync">Ver todas</button>
+            }
+        </div>
+    </form>
+
+    @if (_message is not null)
+    {
+        <p class="@(_messageIsError ? "error" : "success")" role="status">@_message</p>
+    }
+
+    @if (_list is null)
+    {
+        <p class="hint">Cargando…</p>
+    }
+    else
+    {
+        <section class="table-card card">
+            <header class="table-title">
+                <h2><Icon Name="shirt" Size="20" /> Prendas en proceso</h2>
+                <span class="hint">@Count(_list.Garments.Count)</span>
+            </header>
+            @if (_list.Garments.Count == 0)
+            {
+                <p class="empty">
+                    @(_searched is null ? "No hay prendas en la sucursal." : $"No hay prendas con el marcador \"{_searched}\".")
+                </p>
+            }
+            else
+            {
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Marcador</th><th>Ticket</th><th>Cliente</th><th class="wide-only">Servicio</th><th>Prenda</th>
+                            <th>Estatus</th><th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var garment in _list.Garments)
+                        {
+                            <tr>
+                                <td class="mono strong">@garment.Code</td>
+                                <td>@garment.Folio.ToString("D6")</td>
+                                <td>@garment.GuestName</td>
+                                <td class="wide-only">@garment.Service</td>
+                                <td>@garment.Product</td>
+                                <td><span class="badge @BadgeTone(garment.Status)">@Display.GarmentStatus(garment.Status)</span></td>
+                                <td>
+                                    <div class="actions">
+                                        @switch (garment.Status)
+                                        {
+                                            case GarmentStatus.Dirty:
+                                                <button type="button" class="icon-only step" disabled="@_busy" title="Pasar a Lavado"
+                                                        aria-label="Pasar @garment.Code a Lavado" @onclick="() => AdvanceAsync(garment)">
+                                                    <Icon Name="arrow-right" Size="18" />
+                                                </button>
+                                                break;
+                                            case GarmentStatus.Washed:
+                                                <button type="button" class="icon-only step" disabled="@_busy" title="Pasar a Armado"
+                                                        aria-label="Pasar @garment.Code a Armado" @onclick="() => _confirming = garment">
+                                                    <Icon Name="package" Size="18" />
+                                                </button>
+                                                break;
+                                            case GarmentStatus.Assembled:
+                                                <span class="badge badge-success">Lista para entregar</span>
+                                                break;
+                                        }
+                                        @if (GarmentControlService.PreviousOf(garment.Status) is { } previous)
+                                        {
+                                            <button type="button" class="icon-only back" disabled="@_busy" title="Regresar a @Display.GarmentStatus(previous)"
+                                                    aria-label="Regresar @garment.Code a @Display.GarmentStatus(previous)" @onclick="() => _steppingBack = garment">
+                                                <Icon Name="rotate-ccw" Size="18" />
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (_list.Truncated)
+                {
+                    <p class="hint more">Se muestran las primeras @GarmentControlService.MaxGarments prendas. Busca por marcador para encontrar otra.</p>
+                }
+            }
+        </section>
+    }
+}
+
+@if (_confirming is { } toAssemble)
+{
+    <Modal Title="Pasar a Armado">
+        <GarmentFacts Garment="toAssemble" />
+        <label class="check">
+            <input type="checkbox" @bind="_readyChecked" />
+            Confirmo que la prenda está lista para entregar
+        </label>
+        <footer class="modal-actions">
+            <button type="button" class="secondary" @onclick="CloseDialogs">Cancelar</button>
+            <button type="button" class="primary" disabled="@(!_readyChecked || _busy)" @onclick="() => AdvanceAsync(toAssemble)">Confirmar</button>
+        </footer>
+    </Modal>
+}
+
+@if (_steppingBack is { } toStepBack && GarmentControlService.PreviousOf(toStepBack.Status) is { } backTo)
+{
+    <Modal Title="Regresar prenda">
+        <GarmentFacts Garment="toStepBack" />
+        <p>
+            La prenda regresa de <strong>@Display.GarmentStatus(toStepBack.Status)</strong> a <strong>@Display.GarmentStatus(backTo)</strong>.
+            El cambio queda registrado con tu usuario.
+        </p>
+        <footer class="modal-actions">
+            <button type="button" class="secondary" @onclick="CloseDialogs">Cancelar</button>
+            <button type="button" class="primary" disabled="@_busy" @onclick="() => StepBackAsync(toStepBack)">Regresar a @Display.GarmentStatus(backTo)</button>
+        </footer>
+    </Modal>
+}
+
+@code {
+    private GarmentControlList? _list;
+    private string _code = "";
+    /// <summary>The marcador of the search shown, or null when the list shows every garment.</summary>
+    private string? _searched;
+    private ControlGarment? _confirming;
+    private ControlGarment? _steppingBack;
+    private bool _readyChecked;
+    private bool _busy;
+    private string? _message;
+    private bool _messageIsError;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (Session.CurrentUser is not { } user) return;
+        _list = await ControlService.GetAsync(user.Id, _searched);
+    }
+
+    private async Task SearchAsync()
+    {
+        _searched = string.IsNullOrWhiteSpace(_code) ? null : _code.Trim();
+        _message = null;
+        await LoadAsync();
+    }
+
+    private async Task ClearAsync()
+    {
+        _code = "";
+        _searched = null;
+        _message = null;
+        await LoadAsync();
+    }
+
+    private Task AdvanceAsync(ControlGarment garment) =>
+        ChangeAsync(garment, user => ControlService.AdvanceAsync(user, garment.Id, garment.Status));
+
+    private Task StepBackAsync(ControlGarment garment) =>
+        ChangeAsync(garment, user => ControlService.StepBackAsync(user, garment.Id, garment.Status));
+
+    private async Task ChangeAsync(ControlGarment garment, Func<Guid, Task<GarmentChangeResult>> change)
+    {
+        if (Session.CurrentUser is not { } user || _busy) return;
+        _busy = true;
+        try
+        {
+            var result = await change(user.Id);
+            _messageIsError = !result.Succeeded;
+            _message = result.Error switch
+            {
+                null => $"{garment.Code} pasó a {Display.GarmentStatus(result.Status!.Value)}.",
+                GarmentControlError.StatusChanged =>
+                    $"Alguien más ya cambió {garment.Code}: ahora está en {Display.GarmentStatus(result.Status!.Value)}. La lista se actualizó.",
+                GarmentControlError.TicketCancelled => $"El ticket de {garment.Code} fue cancelado; la prenda ya no se mueve.",
+                GarmentControlError.NoStep => $"{garment.Code} no tiene ese paso desde {Display.GarmentStatus(garment.Status)}.",
+                _ => "No se pudo cambiar la prenda. Vuelve a entrar e inténtalo de nuevo.",
+            };
+            CloseDialogs();
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void CloseDialogs()
+    {
+        _confirming = null;
+        _steppingBack = null;
+        _readyChecked = false;
+    }
+
+    private static string BadgeTone(GarmentStatus status) => status switch
+    {
+        GarmentStatus.Dirty => "",
+        GarmentStatus.Assembled => "badge-success",
+        _ => "badge-neutral",
+    };
+
+    private static string Count(int n) => n == 1 ? "1 prenda" : $"{n} prendas";
+}

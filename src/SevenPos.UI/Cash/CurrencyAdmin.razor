@@ -1,0 +1,213 @@
+@page "/admin/currencies"
+@layout PosLayout
+@using System.Globalization
+@inject CurrencyService CurrencyService
+@inject PosSession Session
+@inject TimeProvider Clock
+
+@* Admin › Operación › Monedas: one list for the whole system of the foreign currencies a customer may pay in, each with
+   a manual exchange rate in pesos. Prices and payments stay in pesos; Cobrar shows the total converted for reference.
+   Rules: docs/features/currencies.md. *@
+
+<PageTitle>Monedas · 7Pos</PageTitle>
+
+<header class="page-head">
+    <h1><Icon Name="coins" Size="26" /> Monedas</h1>
+    @if (IsAdmin)
+    {
+        <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nueva moneda</button>
+    }
+</header>
+
+@if (!IsAdmin)
+{
+    <p class="notice">Solo un administrador puede ver esta pantalla.</p>
+}
+else if (_currencies is null)
+{
+    <p>Cargando…</p>
+}
+else
+{
+    <p class="intro">Los precios y los pagos siempre son en pesos. En <strong>Cobrar</strong> se muestra cuánto es el total en cada moneda activa, con el tipo de cambio de aquí.</p>
+
+    @if (_message is not null) { <p class="success" role="status"><span>@_message</span></p> }
+
+    <div class="table-card card">
+        <table class="table">
+            <thead>
+                <tr><th>Código</th><th>Moneda</th><th class="num">Tipo de cambio</th><th>Actualizado</th><th>Estado</th><th class="actions-col">Acciones</th></tr>
+            </thead>
+            <tbody>
+                <tr class="base">
+                    <td><span class="mono">@CurrencyService.BaseCode</span></td>
+                    <td><strong>Peso mexicano</strong> <span class="sub">$ · moneda base</span></td>
+                    <td class="num">1.00</td>
+                    <td>—</td>
+                    <td><span class="badge badge-neutral">Base</span></td>
+                    <td></td>
+                </tr>
+                @foreach (var currency in _currencies)
+                {
+                    <tr class="@(currency.IsActive ? "" : "inactive")">
+                        <td><span class="mono">@currency.Code</span></td>
+                        <td><strong>@currency.Name</strong> <span class="sub">@currency.Symbol</span></td>
+                        <td class="num">
+                            <span class="rate">@RateText(currency.Rate)</span>
+                            <span class="sub">@currency.Symbol 1 = @Display.Money(currency.Rate)</span>
+                        </td>
+                        <td>
+                            @Display.Date(currency.RateUpdatedAtUtc)
+                            @if (IsOld(currency)) { <span class="badge badge-warning">Revisar</span> }
+                        </td>
+                        <td><span class="badge @(currency.IsActive ? "badge-success" : "badge-danger")">@(currency.IsActive ? "Activa" : "Inactiva")</span></td>
+                        <td class="actions-col"><div class="row-actions">
+                            <button type="button" class="icon-only" title="Editar" aria-label="Editar @currency.Name" @onclick="() => StartEdit(currency)"><Icon Name="pencil" Size="18" /></button>
+                            @if (currency.IsActive)
+                            {
+                                <button type="button" class="icon-only danger-hover" title="Desactivar" aria-label="Desactivar @currency.Name" disabled="@_busy" @onclick="() => SetActiveAsync(currency, false)"><Icon Name="trash" Size="18" /></button>
+                            }
+                            else
+                            {
+                                <button type="button" class="icon-only" title="Reactivar" aria-label="Reactivar @currency.Name" disabled="@_busy" @onclick="() => SetActiveAsync(currency, true)"><Icon Name="rotate-ccw" Size="18" /></button>
+                            }
+                        </div></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (_currencies.Count == 0)
+        {
+            <p class="empty">Todavía no hay otras monedas. Con <strong>Nueva moneda</strong> agregas, por ejemplo, el dólar (USD).</p>
+        }
+    </div>
+}
+
+@if (_editing)
+{
+    <Modal Title="@(_editingId is null ? "Nueva moneda" : $"Editar {_code}")" OnClose="Close">
+        <form class="form" @onsubmit="SaveAsync">
+            @if (_editingId is null)
+            {
+                <label class="field">Código *
+                    <input class="input mono code" @bind="_code" @bind:event="oninput" maxlength="3" placeholder="Ej. USD" autocomplete="off" spellcheck="false" autofocus />
+                </label>
+                <p class="hint">Las 3 letras del código internacional (USD, EUR, CAD). No se puede cambiar después.</p>
+            }
+            <div class="two">
+                <label class="field">Nombre *
+                    <input class="input" @bind="_name" @bind:event="oninput" maxlength="@CurrencyService.MaxNameLength" placeholder="Ej. Dólar estadounidense" />
+                </label>
+                <label class="field">Símbolo *
+                    <input class="input" @bind="_symbol" @bind:event="oninput" maxlength="@CurrencyService.MaxSymbolLength" placeholder="Ej. US$" />
+                </label>
+            </div>
+            <label class="field">Tipo de cambio * <small>(pesos por 1 @(string.IsNullOrWhiteSpace(_code) ? "unidad" : _code.Trim().ToUpperInvariant()))</small>
+                <span class="money-input">
+                    <span aria-hidden="true">$</span>
+                    <input class="input" type="text" inputmode="decimal" autocomplete="off" placeholder="17.92" @bind="_rate" @bind:event="oninput" />
+                </span>
+            </label>
+            @if (ParseRate(_rate) is { } rate && rate > 0)
+            {
+                <p class="hint">Ejemplo: un ticket de $1,000.00 son @(string.IsNullOrWhiteSpace(_symbol) ? "" : _symbol.Trim())@CurrencyService.Convert(1000m, rate).ToString("N2", CultureInfo.InvariantCulture).</p>
+            }
+
+            @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+            <footer class="modal-actions">
+                <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+                <button type="submit" class="primary" disabled="@(_busy || !Filled)">Guardar</button>
+            </footer>
+        </form>
+    </Modal>
+}
+
+@code {
+    /// <summary>A rate older than this gets a "Revisar" badge: the client has not said how often it changes (question 4).</summary>
+    private static readonly TimeSpan OldRate = TimeSpan.FromDays(7);
+
+    private List<Currency>? _currencies;
+    private bool _editing;
+    private Guid? _editingId;
+    private string _code = "", _name = "", _symbol = "", _rate = "";
+    private string? _error, _message;
+    private bool _busy;
+
+    private bool IsAdmin => Session.CurrentUser?.Role == UserRole.Admin;
+    private Guid AdminId => Session.CurrentUser!.Id;
+    private bool Filled => !string.IsNullOrWhiteSpace(_name) && !string.IsNullOrWhiteSpace(_symbol) && !string.IsNullOrWhiteSpace(_rate)
+                           && (_editingId is not null || !string.IsNullOrWhiteSpace(_code));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (IsAdmin) await LoadAsync();
+    }
+
+    private async Task LoadAsync() => _currencies = await CurrencyService.GetAllAsync();
+
+    private bool IsOld(Currency currency) => currency.IsActive && Clock.GetUtcNow().UtcDateTime - currency.RateUpdatedAtUtc > OldRate;
+
+    private void StartNew() => (_editing, _editingId, _code, _name, _symbol, _rate, _error, _message) = (true, null, "", "", "", "", null, null);
+
+    private void StartEdit(Currency currency) =>
+        (_editing, _editingId, _code, _name, _symbol, _rate, _error, _message) =
+        (true, currency.Id, currency.Code, currency.Name, currency.Symbol, RateText(currency.Rate), null, null);
+
+    private void Close() => (_editing, _error) = (false, null);
+
+    private async Task SaveAsync()
+    {
+        if (_busy || !Filled) return;
+        if (ParseRate(_rate) is not { } rate) { _error = ErrorMessage(CurrencyError.InvalidRate); return; }
+        _busy = true;
+        try
+        {
+            var input = new CurrencyInput(_name, _symbol, rate);
+            var error = _editingId is { } id
+                ? await CurrencyService.UpdateAsync(AdminId, id, input)
+                : (await CurrencyService.CreateAsync(AdminId, _code, input)).Error;
+            if (error is not null) { _error = ErrorMessage(error.Value); return; }
+            _message = $"{_name.Trim()} guardada: {_symbol.Trim()} 1 = {Display.Money(rate)}.";
+            Close();
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task SetActiveAsync(Currency currency, bool active)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var error = await CurrencyService.SetActiveAsync(AdminId, currency.Id, active);
+            _message = error is not null ? ErrorMessage(error.Value)
+                : active ? $"{currency.Name} está activa otra vez." : $"{currency.Name} quedó desactivada: Cobrar ya no la muestra.";
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    /// <summary>Up to 4 decimals, at least 2: 17.92, 17.9234.</summary>
+    private static string RateText(decimal rate) => rate.ToString("0.00##", CultureInfo.InvariantCulture);
+
+    /// <summary>Accepts "17.92", "17,92" or "$17.92"; anything else is null.</summary>
+    private static decimal? ParseRate(string? text)
+    {
+        var clean = (text ?? "").Replace("$", "").Replace(" ", "").Replace(',', '.');
+        return decimal.TryParse(clean, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ? value : null;
+    }
+
+    private static string ErrorMessage(CurrencyError error) => error switch
+    {
+        CurrencyError.NotAllowed => "Solo un administrador puede hacer esto.",
+        CurrencyError.CurrencyNotFound => "Esa moneda ya no existe. Cierra y vuelve a cargar.",
+        CurrencyError.InvalidCode => "El código debe ser de 3 letras, por ejemplo USD.",
+        CurrencyError.BaseCurrency => "El peso (MXN) es la moneda base: ya está incluida.",
+        CurrencyError.DuplicateCode => "Esa moneda ya existe. Si está inactiva, reactívala.",
+        CurrencyError.InvalidName => $"Escribe un nombre de 2 a {CurrencyService.MaxNameLength} caracteres.",
+        CurrencyError.InvalidSymbol => $"Escribe un símbolo de 1 a {CurrencyService.MaxSymbolLength} caracteres, por ejemplo US$.",
+        CurrencyError.InvalidRate => "Escribe el tipo de cambio en pesos, mayor que 0 y con hasta 4 decimales (ej. 17.9234).",
+        _ => "No se pudo guardar.",
+    };
+}

@@ -1,0 +1,82 @@
+@page "/receivables"
+@layout PosLayout
+@inject ReceivablesService ReceivablesService
+@inject PosSession Session
+@inject NavigationManager Navigation
+
+@* Cuentas por cobrar: the branch's tickets that still owe money, oldest first. Tapping one opens it in Cobrar.
+   Rules: docs/features/receivables.md. *@
+
+<PageTitle>Por cobrar · 7Pos</PageTitle>
+
+<h1>Pagos</h1>
+<PaymentTabs />
+
+@if (Session.CurrentUser?.Role == UserRole.Marketing)
+{
+    <p class="notice">Mercadotecnia no maneja la caja. Entra con un usuario de sucursal.</p>
+}
+else if (_report is null)
+{
+    <p class="hint">Cargando…</p>
+}
+else if (_report.Lines.Count == 0)
+{
+    <section class="all-paid card" role="status">
+        <span class="ok-icon"><Icon Name="circle-check" Size="32" /></span>
+        <div>
+            <h2>No hay saldos pendientes</h2>
+            <p class="hint">Todos los tickets de la sucursal están pagados.</p>
+        </div>
+    </section>
+}
+else
+{
+    <StatRow>
+        <StatCard Label="Saldo pendiente" Value="@Display.Money(_report.Total)" Tone="red" />
+        <StatCard Label="Tickets con saldo" Value="@_report.Lines.Count.ToString()" />
+        <StatCard Label="El más antiguo" Value="@Days(_report.Lines.Max(l => l.DaysOwed))" Tone="grey" />
+    </StatRow>
+    <p class="hint">Ninguna prenda se entrega hasta que el ticket esté pagado por completo. Toca un ticket para cobrarlo.</p>
+
+    <div class="table-card card">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Folio</th><th>Orden</th><th>Cliente</th><th class="wide-only">Teléfono</th><th class="wide-only">Fecha</th><th class="num">Días</th>
+                    <th class="num">Total</th><th class="num wide-only">Pagado</th><th class="num">Saldo</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in _report.Lines)
+                {
+                    <tr class="clickable" @onclick="() => Open(line.TicketId)">
+                        <td><a href="pay?ticket=@line.TicketId" @onclick:stopPropagation>@line.Folio.ToString("D6")</a></td>
+                        <td class="mono">@line.PublicOrderId</td>
+                        <td>@line.GuestName</td>
+                        <td class="wide-only">@PhoneNumber.Format(line.GuestPhone)</td>
+                        <td class="wide-only">@Display.DateTime(line.CreatedAtUtc)</td>
+                        <td class="num">@line.DaysOwed</td>
+                        <td class="num">@Display.Money(line.Total)</td>
+                        <td class="num wide-only">@Display.Money(line.Paid)</td>
+                        <td class="num owed">@Display.Money(line.BalanceDue)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private ReceivablesReport? _report;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.CurrentUser is { } user && user.Role != UserRole.Marketing)
+            _report = await ReceivablesService.GetForBranchAsync(user.Id);
+    }
+
+    private static string Days(int days) => days == 1 ? "1 día" : $"{days} días";
+
+    private void Open(Guid ticketId) => Navigation.NavigateTo($"pay?ticket={ticketId}");
+}
