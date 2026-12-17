@@ -3,18 +3,19 @@
 @inject PromotionAdminService PromotionService
 @inject PosSession Session
 
-@* Admin › Cupones y Códigos: the codes the cashier types in Nueva venta, each linked to a promotion of type Cupón,
-   with its expiry, uses and status. Admin and Mercadotecnia manage them in a pop-up. Rules: docs/features/promotions.md. *@
+@* Admin › Cupones (second tab of Promociones y cupones): the codes the cashier types in Nueva venta, each linked to a
+   promotion of type Cupón, with its expiry, uses and status, filtered by code, status and promotion. Admin and
+   Mercadotecnia manage them in a pop-up. Rules: docs/features/promotions.md. *@
 
-<PageTitle>Cupones y Códigos · 7Pos</PageTitle>
+<PageTitle>Cupones · 7Pos</PageTitle>
 
-<header class="page-head">
-    <h1><Icon Name="ticket" Size="26" /> Cupones y Códigos</h1>
+<h1 class="title"><Icon Name="percent" Size="26" /> Promociones y cupones</h1>
+<PromotionTabs>
     @if (Session.IsCatalogEditor)
     {
         <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nuevo cupón</button>
     }
-</header>
+</PromotionTabs>
 
 @if (!Session.IsCatalogEditor)
 {
@@ -45,30 +46,66 @@ else
     }
     else
     {
-        <div class="table-card card">
-            <table class="table">
-                <thead>
-                    <tr><th>Código</th><th>Promoción</th><th>Caducidad</th><th class="num">Usos</th><th>Estado</th><th class="actions-col">Acciones</th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in _list.Rows)
+        var rows = FilteredRows.ToList();
+        <div class="filters card">
+            <label class="field search">Buscar
+                <span class="input-icon">
+                    <Icon Name="search" Size="18" />
+                    <input class="input" type="search" placeholder="Código" @bind="_search" @bind:event="oninput" autocomplete="off" spellcheck="false" />
+                </span>
+            </label>
+            <label class="field">Estado
+                <select class="input" @bind="_statusFilter">
+                    <option value="">Todos los estados</option>
+                    @foreach (var status in Enum.GetValues<CouponStatus>())
                     {
-                        var (status, badge) = PromotionText.Status(row.Status);
-                        <tr>
-                            <td><strong class="mono">@row.Code</strong></td>
-                            <td>@row.Promotion</td>
-                            <td>@(row.ExpiresOn is { } expires ? Display.Date(expires) : "Sin caducidad")</td>
-                            <td class="num">@row.Uses / @(row.MaxUses == 0 ? "∞" : row.MaxUses.ToString())</td>
-                            <td><span class="badge @badge">@status</span></td>
-                            <td class="actions-col"><div class="row-actions">
-                                <button type="button" class="icon-only" title="Editar" aria-label="Editar @row.Code" @onclick="() => StartEdit(row)"><Icon Name="pencil" Size="18" /></button>
-                                <button type="button" class="icon-only danger-hover" title="Desactivar" aria-label="Desactivar @row.Code" @onclick="() => StartDeactivate(row)"><Icon Name="trash" Size="18" /></button>
-                            </div></td>
-                        </tr>
+                        <option value="@status">@PromotionText.Status(status).Label</option>
                     }
-                </tbody>
-            </table>
+                </select>
+            </label>
+            <label class="field">Promoción
+                <select class="input" @bind="_promotionFilter">
+                    <option value="">Todas las promociones</option>
+                    @foreach (var (id, name) in _list.Rows.Select(r => (r.PromotionId, r.Promotion)).Distinct().OrderBy(p => p.Promotion))
+                    {
+                        <option value="@id">@name</option>
+                    }
+                </select>
+            </label>
+            <span class="count">@rows.Count de @_list.Rows.Count</span>
         </div>
+
+        @if (rows.Count == 0)
+        {
+            <p class="hint">Ningún cupón coincide con los filtros. <button type="button" class="link" @onclick="ClearFilters">Quitar filtros</button></p>
+        }
+        else
+        {
+            <div class="table-card card">
+                <table class="table">
+                    <thead>
+                        <tr><th>Código</th><th>Promoción</th><th>Caducidad</th><th class="num">Usos</th><th>Estado</th><th class="actions-col">Acciones</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in rows)
+                        {
+                            var (status, badge) = PromotionText.Status(row.Status);
+                            <tr>
+                                <td><strong class="mono">@row.Code</strong></td>
+                                <td>@row.Promotion</td>
+                                <td>@(row.ExpiresOn is { } expires ? Display.Date(expires) : "Sin caducidad")</td>
+                                <td class="num">@row.Uses / @(row.MaxUses == 0 ? "∞" : row.MaxUses.ToString())</td>
+                                <td><span class="badge @badge">@status</span></td>
+                                <td class="actions-col"><div class="row-actions">
+                                    <button type="button" class="icon-only" title="Editar" aria-label="Editar @row.Code" @onclick="() => StartEdit(row)"><Icon Name="pencil" Size="18" /></button>
+                                    <button type="button" class="icon-only danger-hover" title="Desactivar" aria-label="Desactivar @row.Code" @onclick="() => StartDeactivate(row)"><Icon Name="trash" Size="18" /></button>
+                                </div></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
     }
 }
 
@@ -144,6 +181,8 @@ else
     private int _maxUses;
     private bool _enabled = true;
 
+    private string _search = "", _statusFilter = "", _promotionFilter = "";
+
     private CouponRow? _deactivating;
     private string? _error, _message;
     private bool _busy;
@@ -156,6 +195,14 @@ else
         _list = await PromotionService.GetCouponsAsync();
         _promotions = (await PromotionService.GetPromotionsAsync()).Rows.Where(p => p.Type == PromotionType.Coupon).OrderBy(p => p.Name).ToList();
     }
+
+    /// <summary>The rows that match Buscar (part of the code, any case), Estado and Promoción.</summary>
+    private IEnumerable<CouponRow> FilteredRows => _list!.Rows.Where(row =>
+        (string.IsNullOrWhiteSpace(_search) || row.Code.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))
+        && (_statusFilter.Length == 0 || row.Status.ToString() == _statusFilter)
+        && (_promotionFilter.Length == 0 || row.PromotionId.ToString() == _promotionFilter));
+
+    private void ClearFilters() => (_search, _statusFilter, _promotionFilter) = ("", "", "");
 
     private void StartNew()
     {

@@ -6,18 +6,19 @@
 @inject PosSession Session
 @inject TimeProvider Clock
 
-@* Admin › Promociones: the promotions with their dates, days, branch, uses and status. Admin and Mercadotecnia
-   create, edit and deactivate them in a pop-up. Nueva venta applies them by itself. Rules: docs/features/promotions.md. *@
+@* Admin › Promociones (first tab of Promociones y cupones): the promotions with their dates, days, branch, uses and
+   status, filtered by name, status, type and branch. Admin and Mercadotecnia create, edit and deactivate them in a
+   pop-up. The cashier chooses them in Nueva venta. Rules: docs/features/promotions.md. *@
 
 <PageTitle>Promociones · 7Pos</PageTitle>
 
-<header class="page-head">
-    <h1><Icon Name="percent" Size="26" /> Promociones</h1>
+<h1 class="title"><Icon Name="percent" Size="26" /> Promociones y cupones</h1>
+<PromotionTabs>
     @if (Session.IsCatalogEditor)
     {
         <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nueva promoción</button>
     }
-</header>
+</PromotionTabs>
 
 @if (!Session.IsCatalogEditor)
 {
@@ -43,39 +44,85 @@ else
     }
     else
     {
-        <div class="table-card card">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Nombre</th><th>Tipo</th><th>Descripción</th><th>Vigencia</th><th>Días</th><th>Sucursal</th>
-                        <th class="num">Usos</th><th>Estado</th><th class="actions-col">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in _list.Rows)
+        var rows = FilteredRows.ToList();
+        <div class="filters card">
+            <label class="field search">Buscar
+                <span class="input-icon">
+                    <Icon Name="search" Size="18" />
+                    <input class="input" type="search" placeholder="Nombre, servicio o producto" @bind="_search" @bind:event="oninput" />
+                </span>
+            </label>
+            <label class="field">Estado
+                <select class="input" @bind="_statusFilter">
+                    <option value="">Todos los estados</option>
+                    @foreach (var status in Enum.GetValues<PromotionStatus>())
                     {
-                        var (status, badge) = PromotionText.Status(row.Status);
-                        <tr>
-                            <td class="name">
-                                <strong>@row.Name</strong>
-                                @if (!row.Combinable) { <span class="sub">No se combina</span> }
-                            </td>
-                            <td><span class="badge badge-neutral">@PromotionText.ShortType(row.Type)</span></td>
-                            <td class="description">@PromotionText.Description(row)</td>
-                            <td class="dates">@Display.Date(row.StartsOn)<br />– @Display.Date(row.EndsOn)</td>
-                            <td>@PromotionText.Days(row.Days)</td>
-                            <td class="nowrap">@(row.Branch ?? "Toda la red")</td>
-                            <td class="num">@row.Uses</td>
-                            <td><span class="badge @badge">@status</span></td>
-                            <td class="actions-col"><div class="row-actions">
-                                <button type="button" class="icon-only" title="Editar" aria-label="Editar @row.Name" @onclick="() => StartEdit(row)"><Icon Name="pencil" Size="18" /></button>
-                                <button type="button" class="icon-only danger-hover" title="Desactivar" aria-label="Desactivar @row.Name" @onclick="() => StartDeactivate(row)"><Icon Name="trash" Size="18" /></button>
-                            </div></td>
-                        </tr>
+                        <option value="@status">@PromotionText.Status(status).Label</option>
                     }
-                </tbody>
-            </table>
+                </select>
+            </label>
+            <label class="field">Tipo
+                <select class="input" @bind="_typeFilter">
+                    <option value="">Todos los tipos</option>
+                    @foreach (var type in PromotionText.Types)
+                    {
+                        <option value="@type">@PromotionText.ShortType(type)</option>
+                    }
+                </select>
+            </label>
+            <label class="field">Sucursal
+                <select class="input" @bind="_branchFilter">
+                    <option value="">Todas</option>
+                    <option value="@WholeNetwork">Toda la red</option>
+                    @foreach (var branch in _branches)
+                    {
+                        <option value="@branch.Id">@branch.Name</option>
+                    }
+                </select>
+            </label>
+            <span class="count">@rows.Count de @_list.Rows.Count</span>
         </div>
+
+        @if (rows.Count == 0)
+        {
+            <p class="hint">Ninguna promoción coincide con los filtros. <button type="button" class="link" @onclick="ClearFilters">Quitar filtros</button></p>
+        }
+        else
+        {
+            <div class="table-card card">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th><th>Tipo</th><th>Descripción</th><th>Vigencia</th><th>Días</th><th>Sucursal</th>
+                            <th class="num">Usos</th><th>Estado</th><th class="actions-col">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in rows)
+                        {
+                            var (status, badge) = PromotionText.Status(row.Status);
+                            <tr>
+                                <td class="name">
+                                    <strong>@row.Name</strong>
+                                    @if (!row.Combinable) { <span class="sub">No se combina</span> }
+                                </td>
+                                <td><span class="badge badge-neutral">@PromotionText.ShortType(row.Type)</span></td>
+                                <td class="description">@PromotionText.Description(row)</td>
+                                <td class="dates">@Display.Date(row.StartsOn)<br />– @Display.Date(row.EndsOn)</td>
+                                <td>@PromotionText.Days(row.Days)</td>
+                                <td class="nowrap">@(row.Branch ?? "Toda la red")</td>
+                                <td class="num">@row.Uses</td>
+                                <td><span class="badge @badge">@status</span></td>
+                                <td class="actions-col"><div class="row-actions">
+                                    <button type="button" class="icon-only" title="Editar" aria-label="Editar @row.Name" @onclick="() => StartEdit(row)"><Icon Name="pencil" Size="18" /></button>
+                                    <button type="button" class="icon-only danger-hover" title="Desactivar" aria-label="Desactivar @row.Name" @onclick="() => StartDeactivate(row)"><Icon Name="trash" Size="18" /></button>
+                                </div></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
     }
 }
 
@@ -134,6 +181,11 @@ else
                 </div>
                 @if (_scope == PromotionScope.Services)
                 {
+                    <div class="picker-bar">
+                        <span class="picked">@_targetIds.Count de @_services.Count elegido(s)</span>
+                        <button type="button" class="link" disabled="@(_targetIds.Count == _services.Count)" @onclick="ChooseAllServices">Elegir todos</button>
+                        <button type="button" class="link" disabled="@(_targetIds.Count == 0)" @onclick="ClearTargets">Quitar todos</button>
+                    </div>
                     <div class="chips targets" role="group" aria-label="Servicios">
                         @foreach (var service in _services)
                         {
@@ -143,17 +195,52 @@ else
                 }
                 else if (_scope == PromotionScope.Products)
                 {
-                    <label class="input-icon targets-search">
-                        <Icon Name="search" Size="18" />
-                        <input class="input" type="search" @bind="_productSearch" @bind:event="oninput" placeholder="Buscar producto o servicio" aria-label="Buscar producto" />
-                    </label>
-                    <div class="chips targets" role="group" aria-label="Productos">
-                        @foreach (var product in VisibleProducts)
-                        {
-                            <CheckChip Label="@($"{product.Name} · {product.Service}")" On="_targetIds.Contains(product.Id)" OnToggle="() => Toggle(product.Id)" />
-                        }
+                    var shown = ShownProducts.ToList();
+                    <div class="picker-filters">
+                        <label class="field">Servicio
+                            <select class="input" @bind="_pickService" @bind:after="PickServiceChanged">
+                                <option value="">Todos los servicios</option>
+                                @foreach (var service in _services)
+                                {
+                                    <option value="@service.Id">@service.Name</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="field">Grupo
+                            <select class="input" @bind="_pickCategory">
+                                <option value="">Todos los grupos</option>
+                                @foreach (var (id, name) in PickCategories)
+                                {
+                                    <option value="@id">@name</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="field search">Buscar
+                            <span class="input-icon">
+                                <Icon Name="search" Size="18" />
+                                <input class="input" type="search" @bind="_productSearch" @bind:event="oninput" placeholder="Nombre del producto" />
+                            </span>
+                        </label>
                     </div>
-                    <p class="hint">@_targetIds.Count elegido(s). @(MatchingProducts.Count() > MaxProductsShown ? $"Se muestran {MaxProductsShown}; busca para ver otros." : "")</p>
+                    <div class="picker-bar">
+                        <CheckChip Label="@($"Solo elegidos ({_targetIds.Count})")" On="_onlyChosen" OnToggle="() => _onlyChosen = !_onlyChosen" />
+                        <button type="button" class="link" disabled="@shown.All(p => _targetIds.Contains(p.Id))" @onclick="() => ChooseAll(shown)">Elegir los @shown.Count mostrados</button>
+                        <button type="button" class="link" disabled="@(_targetIds.Count == 0)" @onclick="ClearTargets">Quitar todos</button>
+                    </div>
+                    @if (shown.Count == 0)
+                    {
+                        <p class="hint">@(_onlyChosen ? "Aún no eliges productos con estos filtros." : "Ningún producto coincide con estos filtros.")</p>
+                    }
+                    else
+                    {
+                        <div class="chips targets" role="group" aria-label="Productos">
+                            @foreach (var product in shown)
+                            {
+                                <CheckChip Label="@(_pickService.Length == 0 ? $"{product.Name} · {product.Service}" : product.Name)" On="_targetIds.Contains(product.Id)" OnToggle="() => Toggle(product.Id)" />
+                            }
+                        </div>
+                    }
+                    <p class="hint">@_targetIds.Count elegido(s) de @_products.Count productos. Se muestran @shown.Count.</p>
                 }
             </fieldset>
 
@@ -217,7 +304,8 @@ else
 }
 
 @code {
-    private const int MaxProductsShown = 60;
+    /// <summary>The Sucursal filter's value for the promotions of the whole network (no branch).</summary>
+    private const string WholeNetwork = "network";
 
     private PromotionList? _list;
     private List<ServiceRow> _services = [];
@@ -232,11 +320,14 @@ else
     private decimal? _percent, _fixedPrice;
     private int? _minGarments;
     private HashSet<Guid> _targetIds = [];
-    private string _productSearch = "";
+    private string _productSearch = "", _pickService = "", _pickCategory = "";
+    private bool _onlyChosen;
     private DateOnly _startsOn, _endsOn;
     private ValidDays _days = ValidDays.All;
     private string _branchId = "";
     private bool _enabled = true, _combinable = true;
+
+    private string _search = "", _statusFilter = "", _typeFilter = "", _branchFilter = "";
 
     private PromotionRow? _deactivating;
     private string? _error, _message;
@@ -262,19 +353,47 @@ else
         _ => "Solo aplica cuando el cajero escribe un cupón ligado a esta promoción. Crea los códigos en Cupones.",
     };
 
-    private IEnumerable<ProductRow> MatchingProducts => string.IsNullOrWhiteSpace(_productSearch)
-        ? _products
-        : _products.Where(p => p.Name.Contains(_productSearch.Trim(), StringComparison.CurrentCultureIgnoreCase)
-                               || p.Service.Contains(_productSearch.Trim(), StringComparison.CurrentCultureIgnoreCase));
+    /// <summary>The rows that match Buscar (name or description), Estado, Tipo and Sucursal.</summary>
+    private IEnumerable<PromotionRow> FilteredRows => _list!.Rows.Where(row =>
+        (string.IsNullOrWhiteSpace(_search)
+         || row.Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase)
+         || PromotionText.Description(row).Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        && (_statusFilter.Length == 0 || row.Status.ToString() == _statusFilter)
+        && (_typeFilter.Length == 0 || row.Type.ToString() == _typeFilter)
+        && _branchFilter switch
+        {
+            "" => true,
+            WholeNetwork => row.BranchId is null,
+            var branch => row.BranchId?.ToString() == branch,
+        });
 
-    /// <summary>The chosen products first, so they can be unticked without searching; then the matches.</summary>
-    private IEnumerable<ProductRow> VisibleProducts =>
-        _products.Where(p => _targetIds.Contains(p.Id))
-            .Concat(MatchingProducts.Where(p => !_targetIds.Contains(p.Id)).Take(MaxProductsShown));
+    private void ClearFilters() => (_search, _statusFilter, _typeFilter, _branchFilter) = ("", "", "", "");
+
+    /// <summary>The groups that have products in the chosen service (all groups if none is chosen).</summary>
+    private IEnumerable<(Guid Id, string Name)> PickCategories => _products
+        .Where(p => _pickService.Length == 0 || p.ServiceLineId.ToString() == _pickService)
+        .Select(p => (p.CategoryId, p.Category)).Distinct().OrderBy(c => c.Category);
+
+    /// <summary>The products that match Servicio, Grupo, Buscar and Solo elegidos.</summary>
+    private IEnumerable<ProductRow> ShownProducts => _products.Where(p =>
+        (_pickService.Length == 0 || p.ServiceLineId.ToString() == _pickService)
+        && (_pickCategory.Length == 0 || p.CategoryId.ToString() == _pickCategory)
+        && (string.IsNullOrWhiteSpace(_productSearch) || p.Name.Contains(_productSearch.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        && (!_onlyChosen || _targetIds.Contains(p.Id)));
+
+    /// <summary>A group of another service no longer applies.</summary>
+    private void PickServiceChanged()
+    {
+        if (_pickCategory.Length > 0 && !PickCategories.Any(c => c.Id.ToString() == _pickCategory)) _pickCategory = "";
+    }
+
+    private void ChooseAll(IEnumerable<ProductRow> products) => _targetIds.UnionWith(products.Select(p => p.Id));
+    private void ChooseAllServices() => _targetIds.UnionWith(_services.Select(s => s.Id));
+    private void ClearTargets() => _targetIds.Clear();
 
     private void SetScope(PromotionScope scope)
     {
-        if (scope != _scope) _targetIds = [];
+        if (scope != _scope) (_targetIds, _onlyChosen) = ([], false);
         _scope = scope;
     }
 
@@ -287,15 +406,20 @@ else
     {
         var today = Display.LocalToday(Clock);
         (_editing, _editingId, _name, _type, _scope, _percent, _minGarments, _fixedPrice) = (true, null, "", PromotionType.PercentOff, PromotionScope.Ticket, null, null, null);
-        (_targetIds, _productSearch, _startsOn, _endsOn, _days, _branchId, _enabled, _combinable, _error) = ([], "", today, today.AddMonths(1), ValidDays.All, "", true, true, null);
+        (_targetIds, _startsOn, _endsOn, _days, _branchId, _enabled, _combinable, _error) = ([], today, today.AddMonths(1), ValidDays.All, "", true, true, null);
+        ResetPicker(onlyChosen: false);
     }
 
     private void StartEdit(PromotionRow row)
     {
         (_editing, _editingId, _name, _type, _scope, _percent, _minGarments, _fixedPrice) = (true, row.Id, row.Name, row.Type, row.Scope, row.Percent, row.MinGarments, row.FixedPrice);
-        (_targetIds, _productSearch, _startsOn, _endsOn, _days, _branchId, _enabled, _combinable, _error) =
-            (row.Targets.Select(t => t.Id).ToHashSet(), "", row.StartsOn, row.EndsOn, row.Days, row.BranchId?.ToString() ?? "", row.Enabled, row.Combinable, null);
+        (_targetIds, _startsOn, _endsOn, _days, _branchId, _enabled, _combinable, _error) =
+            (row.Targets.Select(t => t.Id).ToHashSet(), row.StartsOn, row.EndsOn, row.Days, row.BranchId?.ToString() ?? "", row.Enabled, row.Combinable, null);
+        // Editing a promotion by product opens on its chosen products, so they can be checked at a glance.
+        ResetPicker(onlyChosen: row.Scope == PromotionScope.Products && row.Targets.Count > 0);
     }
+
+    private void ResetPicker(bool onlyChosen) => (_pickService, _pickCategory, _productSearch, _onlyChosen) = ("", "", "", onlyChosen);
 
     private void StartDeactivate(PromotionRow row) => (_deactivating, _error) = (row, null);
     private void Close() => (_editing, _deactivating, _error) = (false, null, null);
