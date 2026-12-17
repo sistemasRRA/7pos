@@ -42,6 +42,7 @@ Phase 1 as specified is large for one developer, so it is split:
    ⏸ **Precios, "personal change":** the developer asked that Precios also mark, with an icon, a list whose price was changed by hand; on hold by the developer's decision (2026-12-15, [spec](specs/2026-12-15-promotions-and-coupons.md)).
 24. ✅ Operación (Admin only): **Sucursales** with address, phone, email and the services each one sells, with a **price list per service** (Tintorería → Lista AA, [ADR 0020](decisions/0020-price-list-per-branch-service.md)); **Usuarios** shown by branch, with phone, email and a search by name, phone or email; **Monedas**, one list of currencies with manual exchange rates, and Cobrar shows the amount converted ([user admin](features/user-admin.md), [currencies](features/currencies.md), [spec](specs/2026-12-17-operations.md)).
    ⏸ **Paying in another currency:** the payment is still recorded in pesos; six client questions are open (change, drawer and Corte, cards, the rate, rounding, invoices).
+25. ✅ Caja (same branch as step 24): a **Caja** group in the menu with **Caja / Turnos** (cards Tickets, Venta, Cobrado, Efectivo; the open shift with its breakdown; **Corte X**, a printable partial summary that leaves the shift open; **Corte Z — Cerrar turno**) and **Historial de cortes** (20 per page with page numbers); an Admin chooses the branch on both pages ([shift closures](features/shift-closures.md), [shifts](features/shifts.md)).
 
 ## Menu sections (2026-12-10)
 
@@ -56,7 +57,7 @@ The reference menu is the plan for what is left of Phase 1. One row per item; an
 | Control prendas | ✅ Built (step 8) | Who may step back ⏸, when a garment enters ⏸ ([questions](specs/2026-12-11-control-prendas.md)) |
 | Inventario prendas | ✅ Built (steps 14, 8) | Generar reporte, branch selector |
 | Pagos | ✅ Built (steps 7, 10) | Payment links; cancellation with double approval ⏸ |
-| Caja | ✅ Built (steps 6, 15, 16) | Corte X, the deposit formula, Generar último archivo |
+| Caja | ✅ Built (steps 6, 15, 16, 25) | The deposit formula, Generar último archivo |
 | Admin | ✅ Built (steps 3, 9, 17, 22, 23, 24) | Texturas (next branch); creating price lists; Precios "personal change" ⏸ |
 | Operación | ✅ Built in the Admin group (step 24) | Recording payments in another currency ⏸ |
 | Config. Caja | ❓ Not built | What is configured (question D) |

@@ -1,15 +1,15 @@
 # Shifts (cash drawer: open, withdrawals, Corte Z)
 
 ## What it does
-Each branch has one cash drawer. A cashier **opens the shift** with the cash already in the drawer (fondo inicial). During the shift, the **Caja** page has two tabs:
+Each branch has one cash drawer. A cashier **opens the shift** with the cash already in the drawer (fondo inicial). During the shift, **Caja › Caja / Turnos** shows the cards **Tickets, Venta, Cobrado and Efectivo**, the **Turno abierto** card (cajero, apertura, fondo inicial, sucursal) with the **Desglose del turno** down to the efectivo esperado, and the buttons **Corte X** (a partial summary, [shift closures](shift-closures.md)) and **Corte Z — Cerrar turno**. Below are two tabs:
 - **Efectivo:** the expected cash, the count by bill and coin, cash deposits, cash payments (with what the customer handed over and the change) and withdrawals
 - **Tarjetas:** the expected card amount, the terminal count by type and brand, card deposits (batch closes) and card payments
 
-**Realizar depósito** records cash taken to the bank or a card batch. **Cerrar caja (Corte Z)** closes the shift with the saved counts and shows the report. The count is **not blind**: the expected amounts and the difference are on screen while counting ([ADR 0015](../decisions/0015-caja-shows-expected-amounts.md)).
+**Realizar depósito** records cash taken to the bank or a card batch. **Corte Z — Cerrar turno** warns that it closes the shift for good, then closes it with the saved counts and shows the report. The count is **not blind**: the expected amounts and the difference are on screen while counting ([ADR 0015](../decisions/0015-caja-shows-expected-amounts.md)).
 
 [Payments](payments.md) require an open shift, so every peso that comes in belongs to one shift and shows up in its close.
 
-Source: ER rev. 2 (`Cajas_Turnos`, `Salidas de efectivo`), the [client answers](../specs/2026-11-26-client-answers.md#3-cash-withdrawals-appear-in-the-shift-close) and the developer's Caja reference screens (2026-12-04).
+Source: ER rev. 2 (`Cajas_Turnos`, `Salidas de efectivo`), the [client answers](../specs/2026-11-26-client-answers.md#3-cash-withdrawals-appear-in-the-shift-close) and the developer's Caja reference screens (2026-12-04 and 2026-12-17).
 
 ## Rules
 
@@ -68,13 +68,12 @@ Source: ER rev. 2 (`Cajas_Turnos`, `Salidas de efectivo`), the [client answers](
 - Screens: [`CashDrawer.razor`](../../src/SevenPos.UI/Cash/CashDrawer.razor) (`/cash` Efectivo, `/cash/cards` Tarjetas) with [`CashTab`](../../src/SevenPos.UI/Cash/CashTab.razor), [`CardTab`](../../src/SevenPos.UI/Cash/CardTab.razor), [`DepositDialog`](../../src/SevenPos.UI/Cash/DepositDialog.razor), [`CloseShiftDialog`](../../src/SevenPos.UI/Cash/CloseShiftDialog.razor), [`BillCounter`](../../src/SevenPos.UI/Cash/BillCounter.razor), [`CardCounter`](../../src/SevenPos.UI/Cash/CardCounter.razor), [`Withdrawals.razor`](../../src/SevenPos.UI/Cash/Withdrawals.razor)
 
 ## Not built yet
-- **Corte X** (see the open questions).
 - **A suggested deposit:** how much cash to take to the bank (open question 1). Today the cashier types the bills.
 - Emailing the close report to `Branch.AlertEmails`. (Earlier closures can be seen, printed and saved in [Cierres de caja](shift-closures.md).)
 
 ## Open questions (for the client)
 1. **Deposit formula:** is it counted cash − opening cash (the opening cash stays in the drawer for the next day), or all of the counted cash? Today deposits are recorded as the cashier types them.
-2. **Corte X:** is it a mid-shift report that does not close the drawer? The Caja now shows the expected amounts all the time, so it may not be needed.
+2. ~~**Corte X:** is it a mid-shift report that does not close the drawer?~~ Answered by the developer's screens (2026-12-17): yes, a partial summary; the shift stays open ([shift closures](shift-closures.md)).
 3. **Withdrawals:** does someone have to authorize them (Manager PIN)? Is a signature or receipt photo needed? Is there a maximum?
 4. **Who can close:** any cashier of the branch, or only the one who opened the shift (or a Manager)?
 5. **Differences:** above what amount should a short or over be reported (for example by email to `AlertEmails`)?
