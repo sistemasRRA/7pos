@@ -1,0 +1,37 @@
+/* Ventas por día. The plot leaves a gutter on the left for the axis values; bars are thin, rounded at the top and
+   anchored to the baseline; the grid stays light so the bars lead. */
+.daily { margin: 0; }
+.plot { position: relative; height: 200px; margin: var(--space-5) 0 0 48px; }
+.gridline { position: absolute; left: 0; right: 0; border-top: 1px solid var(--chart-grid); }
+.gridline:last-of-type { border-top-color: var(--color-border-strong); }
+.gridline span { position: absolute; right: calc(100% + var(--space-2)); top: -.6em; font-size: var(--text-xs); color: var(--color-text-muted);
+                 font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.bars { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: var(--space-2); }
+.col { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.bar { width: min(100%, 28px); border-radius: 4px 4px 0 0; background: var(--chart-bar); transition: opacity var(--duration-fast); }
+.col:hover .bar { opacity: .8; }
+/* A hit area the height of the plot, so short bars are easy to point at. */
+.col::before { content: ""; position: absolute; inset: 0 -2px; }
+
+.peak { position: absolute; left: 50%; transform: translate(-50%, -4px); font-size: var(--text-xs); font-weight: var(--weight-semibold);
+        color: var(--color-text); white-space: nowrap; pointer-events: none; }
+.tip { position: absolute; bottom: calc(100% + var(--space-2)); left: 50%; transform: translateX(-50%); z-index: 2; display: none;
+       padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-text); color: var(--color-surface);
+       font-size: var(--text-xs); white-space: nowrap; box-shadow: var(--shadow-md); pointer-events: none; }
+.tip strong { display: block; }
+.col:hover .tip { display: block; }
+.col:first-child .tip { left: 0; transform: none; }
+.col:last-child .tip { left: auto; right: 0; transform: none; }
+
+.days { display: flex; gap: var(--space-2); margin: var(--space-2) 0 0 48px; }
+.days span { flex: 1; text-align: center; font-size: var(--text-xs); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.days .sunday { font-weight: var(--weight-bold); color: var(--color-text); }
+
+figcaption { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); flex-wrap: wrap;
+             margin-top: var(--space-3); font-size: var(--text-sm); color: var(--color-text-muted); }
+details { flex-basis: 100%; }
+figcaption > span + details { flex-basis: auto; }
+summary { cursor: pointer; color: var(--color-primary-strong); font-weight: var(--weight-medium); }
+details[open] { flex-basis: 100%; }
+details table { margin-top: var(--space-2); }

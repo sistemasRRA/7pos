@@ -6,6 +6,7 @@ using SevenPos.Core.Guests;
 using SevenPos.Core.Invoicing;
 using SevenPos.Core.Organization;
 using SevenPos.Core.Promotions;
+using SevenPos.Core.Reports;
 using SevenPos.Core.Tickets;
 using SevenPos.Web.Components;
 
@@ -39,6 +40,7 @@ builder.Services.AddScoped<GarmentControlService>();
 builder.Services.AddScoped<DeliveryService>();
 builder.Services.AddScoped<ShiftService>();
 builder.Services.AddScoped<ShiftReportService>();
+builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<ReceivablesService>();
 builder.Services.AddScoped<InvoiceService>();

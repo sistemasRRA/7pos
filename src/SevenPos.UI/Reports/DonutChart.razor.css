@@ -1,0 +1,17 @@
+/* A ring 14 units thick, starting at 12 o'clock and going clockwise; the legend beside it (under it when narrow). */
+.donut { display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap; }
+svg { width: 168px; height: 168px; flex: none; }
+circle { fill: none; stroke-width: 14; transform: rotate(-90deg); transform-origin: 60px 60px; }
+.track { stroke: var(--color-surface-muted); }
+.slice { transition: stroke-width var(--duration-fast); }
+.slice:hover { stroke-width: 17; }
+text { text-anchor: middle; fill: var(--color-text); }
+.center-label { font-size: 8px; fill: var(--color-text-muted); text-transform: uppercase; letter-spacing: .06em; }
+.center-value { font-size: 12px; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+
+.legend { flex: 1; min-width: 180px; display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.legend li { display: grid; grid-template-columns: 12px 1fr auto 3.2em; align-items: center; gap: var(--space-2); }
+.swatch { width: 12px; height: 12px; border-radius: 3px; }
+.name { color: var(--color-text); }
+.value { font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); }
+.share { text-align: right; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }

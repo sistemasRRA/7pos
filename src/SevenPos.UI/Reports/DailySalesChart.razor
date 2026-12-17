@@ -1,0 +1,91 @@
+@* Ventas por día: one bar per day (one series, one color), a light grid with three values, the day of the month under
+   each bar, the best day labeled, and a tooltip on hover. "Ver tabla" lists the same numbers as text, for screen
+   readers and for anyone who prefers to read them. *@
+
+<figure class="daily">
+    <div class="plot" role="img" aria-label="@Summary">
+        @foreach (var step in new[] { 1m, .5m, 0m })
+        {
+            <div class="gridline" style="bottom: @Css(step * 100)%"><span>@Short(_axisMax * step)</span></div>
+        }
+        <div class="bars">
+            @foreach (var day in Days)
+            {
+                var height = day.Sales <= 0 ? 0 : Math.Max(1, day.Sales / _axisMax * 100);
+                <div class="col">
+                    @if (day == _best)
+                    {
+                        <span class="peak" style="bottom: @Css(height)%">@Short(day.Sales)</span>
+                    }
+                    <div class="bar" style="height: @Css(height)%"></div>
+                    <span class="tip" role="presentation">
+                        <strong>@Display.Date(day.Day)</strong>
+                        @Display.Money(day.Sales) · @Tickets(day.Tickets)
+                    </span>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="days" aria-hidden="true">
+        @foreach (var day in Days)
+        {
+            <span class="@(day.Day.DayOfWeek == DayOfWeek.Sunday ? "sunday" : null)">@day.Day.Day</span>
+        }
+    </div>
+    <figcaption>
+        <span>@Display.Date(Days[0].Day) – @Display.Date(Days[^1].Day)</span>
+        <details>
+            <summary>Ver tabla</summary>
+            <table class="table compact">
+                <thead><tr><th>Día</th><th class="money">Tickets</th><th class="money">Ventas</th></tr></thead>
+                <tbody>
+                    @foreach (var day in Days)
+                    {
+                        <tr><td>@Display.Date(day.Day)</td><td class="money">@day.Tickets</td><td class="money">@Display.Money(day.Sales)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </details>
+    </figcaption>
+</figure>
+
+@code {
+    /// <summary>The days, oldest first (at least one).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<DaySales> Days { get; set; } = [];
+
+    private decimal _axisMax = 1;
+    private DaySales? _best;
+
+    protected override void OnParametersSet()
+    {
+        _best = Days.Where(d => d.Sales > 0).MaxBy(d => d.Sales);
+        _axisMax = NiceMax(_best?.Sales ?? 0);
+    }
+
+    private string Summary => _best is null
+        ? $"Ventas por día: sin ventas del {Display.Date(Days[0].Day)} al {Display.Date(Days[^1].Day)}."
+        : $"Ventas por día del {Display.Date(Days[0].Day)} al {Display.Date(Days[^1].Day)}: total {Display.Money(Days.Sum(d => d.Sales))}; "
+          + $"el mejor día fue el {Display.Date(_best.Day)} con {Display.Money(_best.Sales)}.";
+
+    private static string Tickets(int count) => count == 1 ? "1 ticket" : $"{count} tickets";
+
+    /// <summary>The top of the axis: the best day rounded up to 1, 2, 2.5 or 5 times a power of ten.</summary>
+    private static decimal NiceMax(decimal max)
+    {
+        if (max <= 0) return 1000;
+        var power = (decimal)Math.Pow(10, Math.Floor(Math.Log10((double)max)));
+        foreach (var step in new[] { 1m, 2m, 2.5m, 5m, 10m })
+        {
+            if (step * power >= max) return step * power;
+        }
+        return 10 * power;
+    }
+
+    /// <summary>Short money for the axis and the label: $1.2k, $950.</summary>
+    private static string Short(decimal amount) => amount >= 1000
+        ? "$" + Display.Number(Math.Round(amount / 1000, 2)) + "k"
+        : "$" + Display.Number(Math.Round(amount));
+
+    /// <summary>A number for a CSS value, always with a dot.</summary>
+    private static string Css(decimal value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}

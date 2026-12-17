@@ -1,0 +1,184 @@
+@page "/dashboard"
+@layout PosLayout
+@inject DashboardService DashboardService
+@inject PosSession Session
+
+@* Navegación › Dashboard: a branch's figures from day 1, today's operation, four charts and the latest tickets.
+   Nothing is stored: everything is read from the tickets, garments and payments. Branch staff see their own branch;
+   Admin and Mercadotecnia choose one. Rules: docs/features/dashboard.md. *@
+
+<PageTitle>Dashboard · 7Pos</PageTitle>
+
+<header class="page-head">
+    <h1><Icon Name="layout-dashboard" Size="26" /> Dashboard</h1>
+    @if (_branchId is { } branchId)
+    {
+        <CashBranchSelect Value="branchId" ValueChanged="BranchChangedAsync" IncludeMarketing="true" />
+    }
+</header>
+
+@if (_report is not { } d)
+{
+    <p>@(_loading ? "Cargando…" : "No se pudo cargar el Dashboard.")</p>
+}
+else
+{
+    var h = d.History;
+    var p = d.Pending;
+
+    <div class="heroes">
+        <section class="hero card sales">
+            <h2><Icon Name="trending-up" Size="18" /> Ventas netas históricas</h2>
+            <strong>@Display.Money(h.NetSales)</strong>
+            <p>@Count(h.Tickets, "ticket", "tickets") · @Count(h.Guests, "cliente", "clientes") · @Display.Money(h.AverageTicket) ticket promedio</p>
+        </section>
+        <section class="hero card garments">
+            <h2><Icon Name="shirt" Size="18" /> Prendas</h2>
+            <strong>@Display.Number(h.Garments)</strong>
+            <p>@Display.Number(h.GarmentsDelivered) entregadas · @Display.Number(h.GarmentsActive) activas · @Display.Money(h.AveragePerGarment) promedio por prenda</p>
+        </section>
+    </div>
+
+    <StatRow>
+        <StatCard Label="Ticket promedio" Value="@Display.Money(h.AverageTicket)" />
+        <StatCard Label="Prendas por ticket" Value="@Display.Number(h.GarmentsPerTicket)" />
+        <StatCard Label="Ticket por cliente" Value="@Display.Money(h.SalesPerGuest)" />
+        <StatCard Label="Recurrencia" Value="@Display.Percent(h.Recurrence)" Tone="green" />
+    </StatRow>
+
+    <section class="card follow-up" aria-label="Seguimiento">
+        <div class="item">
+            <Icon Name="clock" Size="20" />
+            <div><span class="label">Promesa de marca 48 hrs</span><strong>@Display.Percent(p.PromiseRate)</strong><span class="hint">@p.DeliveredOnTime de @Count(p.DeliveredTickets, "ticket entregado", "tickets entregados") a tiempo</span></div>
+        </div>
+        <div class="item">
+            <Icon Name="package-check" Size="20" />
+            <div><span class="label">Prendas por entregar</span><strong>@Display.Number(p.GarmentsToDeliver)</strong><span class="hint">Tickets listos para entregar</span></div>
+        </div>
+        <div class="item @(p.GarmentsLate > 0 ? "late" : null)">
+            <Icon Name="@(p.GarmentsLate > 0 ? "triangle-alert" : "circle-check")" Size="20" />
+            <div><span class="label">Prendas con retraso</span><strong>@Display.Number(p.GarmentsLate) <small>de @Display.Number(p.GarmentsActive)</small></strong><span class="hint">Más de 48 hrs y todavía no están listas</span></div>
+        </div>
+        <div class="item">
+            <Icon Name="wallet" Size="20" />
+            <div><span class="label">Cuentas por cobrar</span><strong>@Display.Money(p.Receivables)</strong><span class="hint">Lo que deben los tickets</span></div>
+        </div>
+    </section>
+
+    <div class="pair">
+        <section class="card panel">
+            <h2><Icon Name="calendar" Size="18" /> Hoy <small>Operación del día</small></h2>
+            <dl class="tiles">
+                <div><dt>Ventas brutas</dt><dd>@Display.Money(d.Today.GrossSales)</dd></div>
+                <div><dt>Descuentos</dt><dd>@Display.Money(d.Today.Discounts)</dd></div>
+                <div><dt>Ventas netas</dt><dd class="strong">@Display.Money(d.Today.NetSales)</dd></div>
+                <div><dt>Tickets</dt><dd>@d.Today.Tickets</dd></div>
+                <div><dt>Ticket promedio</dt><dd>@Display.Money(d.Today.AverageTicket)</dd></div>
+                <div><dt>Prendas por ticket</dt><dd>@Display.Number(d.Today.GarmentsPerTicket)</dd></div>
+                <div><dt>Notas canceladas</dt><dd>@d.Today.CancelledTickets</dd></div>
+                <div><dt>Cobrado hoy</dt><dd>@Display.Money(d.Today.Collected)</dd></div>
+            </dl>
+        </section>
+        <section class="card panel">
+            <h2><Icon Name="users" Size="18" /> Indicadores comerciales <small>Desde día 1</small></h2>
+            <dl class="tiles">
+                <div><dt>Clientes</dt><dd>@Display.Number(h.Guests)</dd></div>
+                <div><dt>Nuevos este mes</dt><dd>@Display.Number(h.NewGuestsThisMonth)</dd></div>
+                <div><dt>Clientes recurrentes</dt><dd>@Display.Number(h.RecurringGuests)</dd></div>
+                <div><dt>Tickets por día</dt><dd>@Display.Number(h.TicketsPerDay)</dd></div>
+                <div><dt>Precio promedio por prenda</dt><dd>@Display.Money(h.AveragePerGarment)</dd></div>
+                <div><dt>Descuentos acumulados</dt><dd>@Display.Money(h.Discounts)</dd></div>
+                <div><dt>Tickets con promoción</dt><dd>@Display.Number(h.TicketsWithPromotion)</dd></div>
+                <div><dt>Cobrado histórico</dt><dd>@Display.Money(h.Collected)</dd></div>
+            </dl>
+        </section>
+    </div>
+
+    <div class="pair">
+        <section class="card panel">
+            <h2>Ventas por día <small>Últimos @DashboardService.ChartDays días</small></h2>
+            <DailySalesChart Days="d.SalesByDay" />
+        </section>
+        <section class="card panel">
+            <h2>Métodos de pago <small>Cobrado desde día 1</small></h2>
+            <DonutChart Title="Métodos de pago" CenterLabel="Cobrado" CenterValue="@Display.Money(h.Collected)"
+                        Parts="@d.PaymentMethods.Select(m => new DonutChart.Part(Display.Method(m.Method), m.Amount, Display.Money(m.Amount))).ToList()" />
+        </section>
+        <section class="card panel">
+            <h2>Top servicios <small>Prendas por servicio</small></h2>
+            <RankedBars Items="@TopServices(d.TopServices)" Empty="Todavía no hay prendas." />
+        </section>
+        <section class="card panel">
+            <h2>Estatus de tickets <small>Todos los tickets</small></h2>
+            <RankedBars Items="@d.TicketStatuses.Select(s => new RankedBars.Item(Display.Status(s.Status), s.Tickets)).ToList()" />
+        </section>
+    </div>
+
+    <section class="card table-card latest">
+        <h2>Últimos tickets</h2>
+        @if (d.LatestTickets.Count == 0)
+        {
+            <p class="empty">Todavía no hay tickets en esta sucursal.</p>
+        }
+        else
+        {
+            <table class="table">
+                <thead>
+                    <tr><th>Folio</th><th>Fecha</th><th>Cliente</th><th class="money">Prendas</th><th class="money">Total</th><th>Estatus</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in d.LatestTickets)
+                    {
+                        <tr>
+                            <td class="folio">#@t.Folio</td>
+                            <td>@Display.DateTime(t.CreatedAtUtc)</td>
+                            <td>@t.GuestName</td>
+                            <td class="money">@t.Garments</td>
+                            <td class="money">@Display.Money(t.Total)</td>
+                            <td><StatusBadge Status="t.Status" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>The services shown one by one; the rest are added up in "Otros".</summary>
+    private const int TopServiceCount = 6;
+
+    private bool _loading = true;
+    private Guid? _branchId;
+    private DashboardReport? _report;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.CurrentUser is not { } user) return;
+        _branchId = user.BranchId;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _report = await DashboardService.GetAsync(Session.CurrentUser!.Id, _branchId);
+        _loading = false;
+    }
+
+    private async Task BranchChangedAsync(Guid branchId)
+    {
+        _branchId = branchId;
+        await LoadAsync();
+    }
+
+    private static List<RankedBars.Item> TopServices(IReadOnlyList<ServiceGarments> services)
+    {
+        var items = services.Take(TopServiceCount).Select(s => new RankedBars.Item(s.Service, s.Garments)).ToList();
+        var others = services.Skip(TopServiceCount).Sum(s => s.Garments);
+        if (others > 0) items.Add(new RankedBars.Item("Otros", others));
+        return items;
+    }
+
+    private static string Count(int count, string one, string many) => $"{count:#,0} {(count == 1 ? one : many)}";
+}

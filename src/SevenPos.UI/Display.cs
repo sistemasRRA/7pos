@@ -28,6 +28,13 @@ public static class Display
     /// <summary>Money in Mexican pesos: $1,234.50.</summary>
     public static string Money(decimal amount) => amount.ToString("C2", Culture);
 
+    /// <summary>A share from 0 to 1 as a whole percentage: 0.6667 → "67%".</summary>
+    public static string Percent(decimal share) => $"{Math.Round(share * 100, MidpointRounding.AwayFromZero):0}%";
+
+    /// <summary>A count or a ratio with up to two decimals: 2.5 → "2.5", 1234 → "1,234".</summary>
+    public static string Number(decimal value) => value.ToString("#,0.##", Culture);
+
+
     /// <summary>A modifier option with its group: "Tamaño: Mediano". Just "Urgente" when both names match.</summary>
     public static string Option(Modifier option) =>
         option.Group is null || option.Group.Name == option.Name ? option.Name : $"{option.Group.Name}: {option.Name}";

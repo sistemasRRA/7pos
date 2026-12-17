@@ -1,8 +1,9 @@
 @inject LoginService LoginService
 @inject PosSession Session
 
-@* The branch chooser at the top right of Caja / Turnos and Historial de cortes. Only an Admin with more than one
-   active branch sees it; everyone else always works on their own branch (docs/features/shift-closures.md). *@
+@* The branch chooser at the top right of Caja / Turnos, Historial de cortes and the Dashboard. Only an Admin with more
+   than one active branch sees it (Mercadotecnia too, on the Dashboard); everyone else always works on their own
+   branch (docs/features/shift-closures.md, docs/features/dashboard.md). *@
 
 @if (_branches.Count > 1)
 {
@@ -21,12 +22,15 @@
     /// <summary>The branch shown; it starts as the Admin's own.</summary>
     [Parameter, EditorRequired] public Guid Value { get; set; }
     [Parameter] public EventCallback<Guid> ValueChanged { get; set; }
+    /// <summary>Mercadotecnia chooses a branch too (the Dashboard); the cash pages leave it off.</summary>
+    [Parameter] public bool IncludeMarketing { get; set; }
 
     private List<Branch> _branches = [];
 
     protected override async Task OnInitializedAsync()
     {
-        if (Session.CurrentUser?.Role == UserRole.Admin) _branches = await LoginService.GetBranchesAsync();
+        if (Session.CurrentUser?.Role is UserRole.Admin || (IncludeMarketing && Session.CurrentUser?.Role is UserRole.Marketing))
+            _branches = await LoginService.GetBranchesAsync();
     }
 
     private Task ChangedAsync(ChangeEventArgs e) =>

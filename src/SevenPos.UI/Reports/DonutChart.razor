@@ -1,0 +1,71 @@
+@* A donut for a few parts of a whole (up to four, colored --chart-1 to --chart-4 in order), with the total in the
+   middle and a legend that names every part with its amount and share, so it reads without the colors. *@
+
+<div class="donut">
+    <svg viewBox="0 0 120 120" role="img" aria-label="@Summary">
+        <circle class="track" cx="60" cy="60" r="@Radius" />
+        @foreach (var slice in _drawn)
+        {
+            <circle class="slice" cx="60" cy="60" r="@Radius" style="stroke: var(--chart-@slice.Slot)"
+                    stroke-dasharray="@Css(slice.Length) @Css(Circumference)" stroke-dashoffset="@Css(-slice.Start)">
+                <title>@slice.Part.Label: @slice.Part.Text (@Display.Percent(slice.Share))</title>
+            </circle>
+        }
+        <text x="60" y="57" class="center-label">@CenterLabel</text>
+        <text x="60" y="73" class="center-value">@CenterValue</text>
+    </svg>
+    <ul class="legend">
+        @for (var i = 0; i < Parts.Count; i++)
+        {
+            var part = Parts[i];
+            <li>
+                <span class="swatch" style="background: var(--chart-@(i + 1))" aria-hidden="true"></span>
+                <span class="name">@part.Label</span>
+                <span class="value">@part.Text</span>
+                <span class="share">@Display.Percent(_total == 0 ? 0 : part.Value / _total)</span>
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    public record Part(string Label, decimal Value, string Text);
+
+    /// <summary>The parts in a fixed order: a part keeps its color even when it is zero.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<Part> Parts { get; set; } = [];
+    [Parameter] public string CenterLabel { get; set; } = "Total";
+    [Parameter] public string CenterValue { get; set; } = "";
+    /// <summary>What a screen reader says before the parts, e.g. "Métodos de pago".</summary>
+    [Parameter] public string Title { get; set; } = "";
+
+    private const double Radius = 46;
+    private static readonly double Circumference = 2 * Math.PI * Radius;
+    /// <summary>The white gap between two slices, along the ring.</summary>
+    private const double Gap = 2;
+
+    private record Drawn(Part Part, int Slot, double Start, double Length, decimal Share);
+    private List<Drawn> _drawn = [];
+    private decimal _total;
+
+    protected override void OnParametersSet()
+    {
+        _total = Parts.Sum(p => p.Value);
+        _drawn = [];
+        if (_total <= 0) return;
+        var shown = Parts.Count(p => p.Value > 0);
+        double start = 0;
+        for (var i = 0; i < Parts.Count; i++)
+        {
+            if (Parts[i].Value <= 0) continue;
+            var share = Parts[i].Value / _total;
+            var length = (double)share * Circumference;
+            _drawn.Add(new Drawn(Parts[i], i + 1, start, Math.Max(0.5, shown > 1 ? length - Gap : length), share));
+            start += length;
+        }
+    }
+
+    private string Summary => $"{Title}: " + (_total == 0 ? "sin datos." :
+        string.Join("; ", Parts.Select(p => $"{p.Label} {p.Text} ({Display.Percent(p.Value / _total)})")) + ".");
+
+    private static string Css(double value) => value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+}
