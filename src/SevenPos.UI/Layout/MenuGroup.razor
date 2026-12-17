@@ -1,7 +1,7 @@
 @* A group of the side menu that opens to show its items, e.g. Prendas: Control prendas, Entregas, Inventario prendas.
-   A big group (Admin) splits its items into titled sections: Catálogo, Comercial, Operación.
+   A big group (Admin) splits its items into sections (Catálogo, Comercial, Operación) that open one at a time.
    It opens by itself each time one of its pages is shown; the button opens or closes it. While it is closed on one of
-   its pages, the group itself is highlighted so the user still sees where they are. *@
+   its pages, the group (or the section) itself is highlighted so the user still sees where they are. *@
 
 <button type="button" class="menu-group @(Active && !_open ? "active" : "")"
         aria-expanded="@(_open ? "true" : "false")" aria-controls="@_id" @onclick="() => _open = !_open">
@@ -14,16 +14,25 @@
     <div id="@_id">
         @foreach (var part in AllSections)
         {
-            @if (part.Label.Length > 0)
+            var titled = part.Label.Length > 0;
+            var shown = !titled || _openSection == part.Label;
+            @if (titled)
             {
-                <p class="section">@part.Label</p>
+                <button type="button" class="section @(!shown && IsActive(part) ? "active" : "")"
+                        aria-expanded="@(shown ? "true" : "false")" @onclick="() => _openSection = shown ? null : part.Label">
+                    <span class="label">@part.Label</span>
+                    <span class="chevron @(shown ? "open" : "")"><Icon Name="chevron-down" Size="16" /></span>
+                </button>
             }
-            <ul class="items">
-                @foreach (var item in part.Items)
-                {
-                    <li><MenuLink Item="item" Active="item.IsActive(Path)" /></li>
-                }
-            </ul>
+            @if (shown)
+            {
+                <ul class="items">
+                    @foreach (var item in part.Items)
+                    {
+                        <li><MenuLink Item="item" Active="item.IsActive(Path)" /></li>
+                    }
+                </ul>
+            }
         }
     </div>
 }
@@ -33,24 +42,27 @@
     [Parameter, EditorRequired] public string Icon { get; set; } = "";
     /// <summary>The items, when the group has no sections.</summary>
     [Parameter] public IReadOnlyList<MenuItem> Items { get; set; } = [];
-    /// <summary>The items under titles; empty sections are left out.</summary>
+    /// <summary>The items under titles that open and close; empty sections are left out.</summary>
     [Parameter] public IReadOnlyList<MenuSection> Sections { get; set; } = [];
     /// <summary>The current address, as PosLayout keeps it (e.g. "inventory/delivered").</summary>
     [Parameter, EditorRequired] public string Path { get; set; } = "";
 
     private readonly string _id = $"menu-group-{Guid.NewGuid():N}";
     private bool _open;
+    /// <summary>The title of the open section; null when all are closed.</summary>
+    private string? _openSection;
     private string? _lastPath;
 
     private IEnumerable<MenuSection> AllSections =>
         Sections.Count > 0 ? Sections.Where(s => s.Items.Count > 0) : [new MenuSection("", Items)];
 
-    private bool Active => AllSections.SelectMany(s => s.Items).Any(i => i.IsActive(Path));
+    private bool Active => AllSections.Any(IsActive);
+    private bool IsActive(MenuSection section) => section.Items.Any(i => i.IsActive(Path));
 
-    /// <summary>Opens each time the user arrives at one of the group's pages; on the same page the button decides.</summary>
+    /// <summary>Opens each time the user arrives at one of the group's pages, with the section of that page; on the same page the buttons decide.</summary>
     protected override void OnParametersSet()
     {
-        if (Active && Path != _lastPath) _open = true;
+        if (Active && Path != _lastPath) (_open, _openSection) = (true, AllSections.First(IsActive).Label);
         _lastPath = Path;
     }
 }
