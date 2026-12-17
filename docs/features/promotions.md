@@ -36,7 +36,10 @@ Source: the developer's reference screens and notes ([spec](../specs/2026-12-15-
 **Combining** (`PromotionCalculator`)
 10. Each discount is rounded to the cent per garment and never takes a garment below $0.
 11. **Combinable** promotions add up, in this order: products and services, then the whole ticket, then the coupon. Each is computed on what the previous ones left of each garment.
-12. A promotion that is **not combinable** goes alone: selecting it unselects the others, and selecting another unselects it. A combinable coupon with a non-combinable selection is refused (*no se combina*).
+12. A promotion that is **not combinable** goes alone (`PromotionCalculator.CanCombine`: two go together only if both are combinable). In Nueva venta **the last choice wins**, and the coupon counts as a choice:
+    - selecting a promotion unselects the ones it doesn't combine with, and removes the coupon if they don't combine: *Se quitó el cupón TEST2: no se combina con meep.*
+    - applying a coupon that gives something to these garments unselects the promotions it doesn't combine with: *Se quitó la promoción meep: no se combina con el cupón TEST2.* A coupon that gives nothing removes nothing; it shows its error instead.
+    - The server still applies only one non-combinable discount; a selection or coupon it pushes out is refused at **Crear ticket**, never dropped quietly.
 
 **A coupon**
 13. **Código:** letters, numbers and hyphens, at most 30. It is stored upper case, and the cashier may type it in any case. It can't repeat another active coupon's code.
@@ -56,6 +59,7 @@ Source: the developer's reference screens and notes ([spec](../specs/2026-12-15-
 - **Changing the customer** (Cambiar) refreshes the list: the new customer may already have used some promotions.
 - Each promotion's amount in the list is what it takes off **alone**; combined, a later one is computed on what is left, so the ticket's lines can be smaller.
 - A coupon whose promotion is for another branch or day: *No válido hoy o en esta sucursal*.
+- Coupon first and then a promotion, or the other way round: same result, the last one stays (reported by the developer on 2026-12-17: before this fix, a non-combinable promotion ticked after a non-combinable coupon stayed ticked but gave nothing).
 - Tickets from before this feature have no discount rows and show Descuentos $0.00.
 
 ## Code
