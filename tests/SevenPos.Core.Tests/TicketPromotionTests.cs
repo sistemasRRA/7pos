@@ -361,4 +361,38 @@ public class TicketPromotionTests : IDisposable
         Assert.Equal(DiscountIssue.NotFound, wrong.CouponIssue);
         Assert.Empty(wrong.Discounts);
     }
+
+    [Fact]
+    public async Task Preview_GivesTheCouponsPromotion_AndWhatItTakesOffAlone_EvenWhenTheSelectionPushesItOut()
+    {
+        var bigger = Add("Mitad", PromotionType.PercentOff, 50, combinable: false);
+        var opening = Add("Apertura", PromotionType.Coupon, 20, combinable: false);
+        AddCoupon(opening, "APERTURA");
+        PricedGarment[] garments = [new(0, _shirt.Id, _dryCleaning.Id, 100)];
+
+        var alone = await _promotions.PreviewAsync(_branch.Id, _guest.Id, garments, [], "apertura");
+        var pushedOut = await _promotions.PreviewAsync(_branch.Id, _guest.Id, garments, [bigger.Id], "APERTURA");
+        var none = await _promotions.PreviewAsync(_branch.Id, _guest.Id, garments, [bigger.Id], null);
+        var wrong = await _promotions.PreviewAsync(_branch.Id, _guest.Id, garments, [], "NOEXISTE");
+
+        Assert.Equal(("Apertura", 20m, (DiscountIssue?)null), (alone.CouponOption!.Promotion.Name, alone.CouponOption.Amount, alone.CouponOption.Issue));
+        // Both are non-combinable: the bigger one goes alone, and the coupon still says what it would take off by itself.
+        Assert.Equal([("Mitad", 50m)], pushedOut.Discounts.Select(d => (d.Promotion.Name, d.Amount)));
+        Assert.Equal(DiscountIssue.NotApplied, pushedOut.CouponIssue);
+        Assert.Equal(("Apertura", 20m, (DiscountIssue?)null), (pushedOut.CouponOption!.Promotion.Name, pushedOut.CouponOption.Amount, pushedOut.CouponOption.Issue));
+        Assert.Null(none.CouponOption);
+        Assert.Null(wrong.CouponOption);
+    }
+
+    [Fact]
+    public async Task Preview_CouponThatGivesNothingToTheseGarments_IsNotApplied_Alone()
+    {
+        var coats = Add("Abrigos cupón", PromotionType.Coupon, 20, scope: PromotionScope.Products, targets: _coat.Id);
+        AddCoupon(coats, "ABRIGO");
+
+        var preview = await _promotions.PreviewAsync(_branch.Id, _guest.Id, [new(0, _shirt.Id, _dryCleaning.Id, 100)], [], "ABRIGO");
+
+        Assert.Equal(DiscountIssue.NotApplied, preview.CouponIssue);
+        Assert.Equal((0m, (DiscountIssue?)DiscountIssue.NotApplied), (preview.CouponOption!.Amount, preview.CouponOption.Issue));
+    }
 }

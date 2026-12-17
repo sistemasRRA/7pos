@@ -14,9 +14,12 @@ public record PromotionOption(Promotion Promotion, decimal Amount, DiscountIssue
 
 /// <summary>
 /// What Nueva venta shows: today's promotions to choose from, the discounts of the ones selected
-/// plus the coupon, and why the coupon (if any) gives nothing.
+/// plus the coupon, and why the coupon (if any) gives nothing. CouponOption: the typed coupon's promotion and what it
+/// takes off alone (NotApplied if nothing), when the code itself can be used by this customer; Nueva venta uses it to
+/// remove the selections it doesn't combine with.
 /// </summary>
-public record PromotionPreview(IReadOnlyList<PromotionOption> Options, IReadOnlyList<AppliedDiscount> Discounts, DiscountIssue? CouponIssue);
+public record PromotionPreview(
+    IReadOnlyList<PromotionOption> Options, IReadOnlyList<AppliedDiscount> Discounts, DiscountIssue? CouponIssue, PromotionOption? CouponOption);
 
 /// <summary>Which promotions a new ticket gets. Rules: docs/features/promotions.md, ADR 0019.</summary>
 public class PromotionService(IDbContextFactory<PosDbContext> dbFactory, TimeProvider clock)
@@ -27,13 +30,13 @@ public class PromotionService(IDbContextFactory<PosDbContext> dbFactory, TimePro
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var result = await EvaluateAsync(db, branchId, guestId, garments, selectedIds, couponCode, clock.GetUtcNow().UtcDateTime, lockRows: false);
-        return new(result.Options, result.Discounts, result.CouponIssue);
+        return new(result.Options, result.Discounts, result.CouponIssue, result.CouponOption);
     }
 
     /// <summary>The result of <see cref="EvaluateAsync"/>. PromotionId and PromotionIssue: the first selected promotion refused.</summary>
     internal record Evaluation(
         IReadOnlyList<PromotionOption> Options, IReadOnlyList<AppliedDiscount> Discounts, Coupon? Coupon,
-        DiscountIssue? CouponIssue, Guid? PromotionId, DiscountIssue? PromotionIssue);
+        DiscountIssue? CouponIssue, PromotionOption? CouponOption, Guid? PromotionId, DiscountIssue? PromotionIssue);
 
     /// <summary>
     /// For these garments, in this branch, for this customer, at <paramref name="nowUtc"/>: today's promotions to choose
@@ -83,7 +86,13 @@ public class PromotionService(IDbContextFactory<PosDbContext> dbFactory, TimePro
         }
 
         var (coupon, couponIssue) = code.Length == 0 ? (null, null) : await CheckCouponAsync(db, code, branchId, today, used, lockRows);
-        if (coupon is not null) chosen.Add(coupon.Promotion!);
+        PromotionOption? couponOption = null;
+        if (coupon is not null)
+        {
+            chosen.Add(coupon.Promotion!);
+            var alone = PromotionCalculator.Apply(garments, [coupon.Promotion!]).Sum(d => d.Amount);
+            couponOption = new(coupon.Promotion!, alone, alone == 0 ? DiscountIssue.NotApplied : null);
+        }
 
         var discounts = PromotionCalculator.Apply(garments, chosen);
         var applied = discounts.Select(d => d.Promotion.Id).ToHashSet();
@@ -92,7 +101,7 @@ public class PromotionService(IDbContextFactory<PosDbContext> dbFactory, TimePro
             refused ??= (promotion.Id, DiscountIssue.NotApplied);
         if (coupon is not null && !applied.Contains(coupon.PromotionId)) (coupon, couponIssue) = (null, DiscountIssue.NotApplied);
 
-        return new(options, discounts, coupon, couponIssue, refused?.Id, refused?.Issue);
+        return new(options, discounts, coupon, couponIssue, couponOption, refused?.Id, refused?.Issue);
     }
 
     /// <summary>The active coupon with this code and its promotion, or why it can't be used now by this customer.</summary>

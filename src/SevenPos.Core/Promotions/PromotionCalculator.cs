@@ -24,6 +24,9 @@ public static class PromotionCalculator
 
     public static ValidDays DayFlag(DayOfWeek day) => (ValidDays)(1 << (int)day);
 
+    /// <summary>Whether two promotions can go on the same ticket: a non-combinable one always goes alone.</summary>
+    public static bool CanCombine(Promotion first, Promotion second) => first.Combinable && second.Combinable;
+
     /// <summary>
     /// The discounts for these garments. The customer gets the larger of: every combinable promotion together,
     /// or the best non-combinable one alone. Together, they go products and services first, then the ticket,

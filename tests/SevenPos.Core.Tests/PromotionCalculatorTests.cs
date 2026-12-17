@@ -160,4 +160,15 @@ public class PromotionCalculatorTests
 
         Assert.Equal([(0, 10m), (1, 20m)], discount.Allocations.Select(a => (a.GarmentIndex, a.Amount)));
     }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    public void CanCombine_OnlyWhenBothAreCombinable(bool first, bool second, bool expected)
+    {
+        Assert.Equal(expected, PromotionCalculator.CanCombine(
+            P("A", PromotionType.PercentOff, 10, combinable: first), P("B", PromotionType.PercentOff, 20, combinable: second)));
+    }
 }
