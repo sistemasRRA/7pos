@@ -1,30 +1,16 @@
-.notice { padding: .8rem 1rem; border-radius: 8px; background: #fff4e5; color: #7a4a00; }
-.hint { color: #667; }
-.error { padding: .6rem .8rem; border-radius: 8px; background: #fdecec; color: #8a1c1c; }
-
-.panel { background: #fff; border: 1px solid #dde3ee; border-radius: 12px; padding: 1rem 1.2rem; }
-.panel header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
-                border-bottom: 1px solid #dde3ee; padding-bottom: .6rem; margin-bottom: .8rem; }
-.panel h2 { margin: 0; font-size: 1.05rem; }
-.panel header span { color: #667; font-size: .85rem; }
-
-.list { width: 100%; border-collapse: collapse; }
-.list th { text-align: left; padding: .6rem .7rem; background: #eef4f9; color: #1a75a8; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
-.list td { padding: .5rem .7rem; border-top: 1px solid #eef; vertical-align: top; }
-.list small { display: block; color: #667; }
-.money { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.code { font-family: ui-monospace, monospace; white-space: nowrap; }
-.green { color: #4d8a17; font-weight: bold; }
-.red { color: #8a1c1c; font-weight: bold; }
-.actions { white-space: nowrap; }
-.actions button { background: #1a75a8; color: #fff; border: 0; border-radius: 6px; padding: .3rem .55rem; cursor: pointer; margin-right: .2rem; }
-.actions button:disabled { opacity: .5; }
-
-.dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
-.primary { background: #1a75a8; color: #fff; border: 0; border-radius: 8px; padding: .6rem 1rem; font-size: .95rem; cursor: pointer; }
-.primary:disabled { opacity: .5; }
-.secondary { background: #fff; border: 1px solid #ccd; border-radius: 8px; padding: .6rem 1rem; font-size: .95rem; cursor: pointer; }
-
-@media (max-width: 1100px) {
-    .list { display: block; overflow-x: auto; }
-}
+/* Caja › Historial de cortes. Buttons, tables, badges and messages: components.css; pages: Paginator. */
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.page-head h1 { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
+.page-head h1 ::deep .icon { color: var(--color-primary); }
+.intro { margin: 0; color: var(--color-text-muted); }
+.error { margin: var(--space-4) 0 0; }
+.table-card { margin-top: var(--space-4); }
+.empty { margin: 0; padding: var(--space-5); color: var(--color-text-muted); text-align: center; }
+.sub { display: block; color: var(--color-text-muted); font-size: var(--text-xs); }
+td.num { white-space: nowrap; }
+.income { color: var(--color-success); font-weight: var(--weight-semibold); }
+.short { color: var(--color-danger); font-weight: var(--weight-semibold); }
+.over { color: var(--color-success); font-weight: var(--weight-semibold); }
+.actions-col { width: 1%; white-space: nowrap; }
+.row-actions { display: flex; gap: var(--space-2); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-4); }

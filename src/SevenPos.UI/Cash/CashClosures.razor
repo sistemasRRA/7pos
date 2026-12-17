@@ -7,13 +7,18 @@
 @inject IServiceProvider Services
 @inject Microsoft.Extensions.Logging.ILoggerFactory LoggerFactory
 
-@* Cierres de caja: the log of the branch's closed shifts. Each one can be seen (Ver), printed (Imprimir) or
-   saved as an HTML file (Archivo). Rules: docs/features/shift-closures.md. *@
+@* Caja › Historial de cortes: the branch's closed shifts, 20 per page, newest first. Each one can be seen (Ver),
+   printed (Imprimir) or saved as an HTML file (Archivo). An Admin chooses the branch. Rules: docs/features/shift-closures.md. *@
 
-<PageTitle>Cierres de caja · 7Pos</PageTitle>
+<PageTitle>Historial de cortes · 7Pos</PageTitle>
 
-<h1>Caja</h1>
-<CashTabs />
+<header class="page-head">
+    <h1><Icon Name="rotate-ccw" Size="26" /> Historial de cortes</h1>
+    @if (_branchId is { } branchId)
+    {
+        <CashBranchSelect Value="branchId" ValueChanged="BranchChangedAsync" />
+    }
+</header>
 
 @if (Session.CurrentUser?.Role == UserRole.Marketing)
 {
@@ -25,58 +30,53 @@ else if (_closures is null)
 }
 else
 {
-    <section class="panel">
-        <header>
-            <h2>Cierres de caja</h2>
-            <span>Bitácora de cortes Z; no se pueden modificar</span>
-        </header>
-        @if (_closures.Rows.Count == 0)
+    <p class="intro">Cortes Z de <strong>@_closures.BranchName</strong>. No se pueden modificar.</p>
+    @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+
+    <div class="table-card card">
+        @if (_closures.Total == 0)
         {
-            <p class="hint">Todavía no hay cierres de caja en esta sucursal.</p>
+            <p class="empty">Todavía no hay cortes en esta sucursal.</p>
         }
         else
         {
-            <table class="list">
+            <table class="table">
                 <thead>
                     <tr>
-                        <th>Folio</th><th>Apertura</th><th>Cierre</th><th class="money">Efectivo</th><th class="money">Tarjeta</th>
-                        <th class="money">Otros</th><th class="money">Abonos</th><th class="money">CxC turno</th><th class="money">CxC total</th>
-                        <th class="money">Dif. efectivo / tarjeta</th><th>Acciones</th>
+                        <th>Turno</th><th>Apertura / cierre</th><th class="num">Fondo</th><th class="num">Efectivo</th>
+                        <th class="num">Tarjeta</th><th class="num">Otros</th><th class="num">Declaración</th><th class="num">Diferencia</th><th class="actions-col">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var row in _closures.Rows)
                     {
                         <tr>
-                            <td class="code">@Display.ClosureFolio(row.ShiftId, row.ClosedAtUtc)</td>
-                            <td>@Display.DateTime(row.OpenedAtUtc)<small>@row.OpenedBy</small></td>
-                            <td>@Display.DateTime(row.ClosedAtUtc)<small>@row.ClosedBy</small></td>
-                            <td class="money green">@Display.Money(row.Cash)</td>
-                            <td class="money green">@Display.Money(row.Card)</td>
-                            <td class="money green">@Display.Money(row.Other)</td>
-                            <td class="money green">@Display.Money(row.CollectedFromEarlier)</td>
-                            <td class="money">@Display.Money(row.LeftPending)</td>
-                            <td class="money">@Display.Money(row.BranchOutstanding)</td>
-                            <td class="money">
-                                <span class="@(row.CashDifference < 0 ? "red" : "")">@Difference(row.CashDifference)</span>
-                                <small class="@(row.CardDifference < 0 ? "red" : "")">@(row.CardDifference is { } card ? Difference(card) : "Sin conteo")</small>
+                            <td>
+                                <span class="mono">@Display.ClosureFolio(row.ShiftId, row.ClosedAtUtc)</span>
+                                <span class="sub">@row.OpenedBy@(row.ClosedBy != row.OpenedBy ? $" · cerró {row.ClosedBy}" : "")</span>
                             </td>
-                            <td class="actions">
-                                <button type="button" title="Ver" aria-label="Ver" @onclick="() => OpenAsync(row.ShiftId, print: false)">👁</button>
-                                <button type="button" title="Imprimir" aria-label="Imprimir" @onclick="() => OpenAsync(row.ShiftId, print: true)">🖨</button>
-                                <button type="button" title="Guardar archivo" aria-label="Guardar archivo" disabled="@_saving" @onclick="() => SaveFileAsync(row.ShiftId)">📄</button>
+                            <td>@Display.DateTime(row.OpenedAtUtc)<span class="sub">@Display.DateTime(row.ClosedAtUtc)</span></td>
+                            <td class="num">@Display.Money(row.OpeningCash)</td>
+                            <td class="num income">@Display.Money(row.Cash)</td>
+                            <td class="num">@Display.Money(row.Card)</td>
+                            <td class="num">@Display.Money(row.Other)</td>
+                            <td class="num">@Display.Money(row.CountedCash)</td>
+                            <td class="num">
+                                <span class="@Tone(row.CashDifference)">@Signed(row.CashDifference)</span>
+                                <span class="sub">Tarj. @(row.CardDifference is { } card ? Signed(card) : "sin conteo")</span>
                             </td>
+                            <td class="actions-col"><div class="row-actions">
+                                <button type="button" class="icon-only" title="Ver" aria-label="Ver el corte" @onclick="() => OpenAsync(row.ShiftId, print: false)"><Icon Name="eye" Size="18" /></button>
+                                <button type="button" class="icon-only" title="Imprimir" aria-label="Imprimir el corte" @onclick="() => OpenAsync(row.ShiftId, print: true)"><Icon Name="printer" Size="18" /></button>
+                                <button type="button" class="icon-only" title="Guardar archivo" aria-label="Guardar el corte como archivo" disabled="@_saving" @onclick="() => SaveFileAsync(row.ShiftId)"><Icon Name="file-down" Size="18" /></button>
+                            </div></td>
                         </tr>
                     }
                 </tbody>
             </table>
-            @if (_closures.HasMore)
-            {
-                <p><button type="button" class="secondary" @onclick="MoreAsync">Ver más</button></p>
-            }
         }
-        @if (_error is not null) { <p class="error" role="alert">@_error</p> }
-    </section>
+        <Paginator Page="_closures.Page" PageSize="_closures.PageSize" Total="_closures.Total" OnPage="GoToAsync" />
+    </div>
 }
 
 @if (_report is not null)
@@ -91,9 +91,9 @@ else
 }
 
 @code {
-    private const int PageSize = 20;
-
-    private int _take = PageSize;
+    private int _page = 1;
+    /// <summary>The branch shown: the user's own, or the one an Admin chose.</summary>
+    private Guid? _branchId;
     private ShiftClosures? _closures;
     private ShiftReport? _report;
     private bool _printPending;
@@ -101,17 +101,28 @@ else
     private string? _error;
     private IJSObjectReference? _download;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        _branchId = Session.CurrentUser?.BranchId;
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {
         if (Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
-        _closures = await ReportService.ListClosuresAsync(user.Id, _take);
+        _closures = await ReportService.ListClosuresAsync(user.Id, _page, branchId: _branchId);
+        if (_closures is not null) _page = _closures.Page;
     }
 
-    private async Task MoreAsync()
+    private async Task GoToAsync(int page)
     {
-        _take += PageSize;
+        _page = page;
+        await LoadAsync();
+    }
+
+    private async Task BranchChangedAsync(Guid branchId)
+    {
+        (_branchId, _page, _error) = (branchId, 1, null);
         await LoadAsync();
     }
 
@@ -173,8 +184,9 @@ else
     private static string FileSafe(string text) =>
         new(text.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
 
-    private static string Difference(decimal difference) =>
-        difference == 0 ? Display.Money(0) : $"{(difference > 0 ? "Sobra" : "Falta")} {Display.Money(Math.Abs(difference))}";
+    private static string Signed(decimal amount) => (amount > 0 ? "+" : amount < 0 ? "−" : "") + Display.Money(Math.Abs(amount));
+
+    private static string Tone(decimal difference) => difference < 0 ? "short" : difference > 0 ? "over" : "";
 
     public async ValueTask DisposeAsync()
     {

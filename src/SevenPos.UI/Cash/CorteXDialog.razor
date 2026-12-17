@@ -1,0 +1,44 @@
+@inject IJSRuntime JS
+
+@* "Corte X": a partial summary of the open shift. The shift stays open. Imprimir prints the full sheet
+   (CorteReport), which is only visible on paper. Rules: docs/features/shift-closures.md. *@
+
+<Modal Title="Corte X — Resumen parcial" OnClose="() => OnClose.InvokeAsync()">
+    <p class="lead">Resumen del turno hasta las <strong>@Display.DateTime(AsOfUtc)</strong>. El turno <strong>sigue abierto</strong>.</p>
+    <dl class="summary">
+        <div><dt>Tickets</dt><dd>@Report.Sales.Tickets</dd></div>
+        <div><dt>Venta total</dt><dd>@Display.Money(Report.Sales.NetSales)</dd></div>
+        <div><dt>Cobrado</dt><dd>@Display.Money(Report.Sales.CollectedTotal)</dd></div>
+        <div class="split"><dt>Fondo inicial</dt><dd>@Display.Money(Summary.Shift.OpeningCash)</dd></div>
+        <div><dt>Efectivo</dt><dd class="income">@Display.Money(Summary.CashPayments)</dd></div>
+        <div><dt>Tarjeta</dt><dd>@Display.Money(Summary.CardPayments)</dd></div>
+        <div><dt>Otros (link)</dt><dd>@Display.Money(Others)</dd></div>
+        @if (Summary.WithdrawalsTotal > 0)
+        {
+            <div><dt>Retiros</dt><dd>−@Display.Money(Summary.WithdrawalsTotal)</dd></div>
+        }
+        @if (Summary.CashDeposits > 0)
+        {
+            <div><dt>Depósitos de efectivo</dt><dd>−@Display.Money(Summary.CashDeposits)</dd></div>
+        }
+        <div class="total"><dt>Efectivo esperado en caja</dt><dd>@Display.Money(Summary.ExpectedCash)</dd></div>
+    </dl>
+    <footer class="modal-actions">
+        <button type="button" class="secondary" @onclick="PrintAsync">Imprimir</button>
+        <button type="button" class="primary" @onclick="() => OnClose.InvokeAsync()">Cerrar</button>
+    </footer>
+</Modal>
+
+<div class="paper"><CorteReport Report="Report" AsOfUtc="AsOfUtc" /></div>
+
+@code {
+    [Parameter, EditorRequired] public ShiftReport Report { get; set; } = default!;
+    [Parameter, EditorRequired] public DateTime AsOfUtc { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private ShiftSummary Summary => Report.Summary;
+    private decimal Others => Summary.PaymentsByMethod.Where(p => p.Key is not (PaymentMethod.Cash or PaymentMethod.Card)).Sum(p => p.Value);
+
+    /// <summary>window.print(); the report's print styles show only the sheet.</summary>
+    private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
+}

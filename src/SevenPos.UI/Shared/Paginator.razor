@@ -1,0 +1,54 @@
+@* Page numbers under a long list: "1–20 de 57" and ‹ 1 2 3 … 9 ›. Page is 1-based. The parent loads the page
+   asked for in OnPage (like a controlled React component: the parent owns the page number). *@
+
+@if (Total > 0)
+{
+    <nav class="paginator" aria-label="Páginas">
+        <span class="range">@First–@Last de @Total</span>
+        @if (PageCount > 1)
+        {
+            <ul>
+                <li><button type="button" class="icon-only" aria-label="Página anterior" disabled="@(Page <= 1)" @onclick="() => GoAsync(Page - 1)"><Icon Name="chevron-left" Size="18" /></button></li>
+                @foreach (var number in Numbers(Page, PageCount))
+                {
+                    if (number is { } n)
+                    {
+                        <li><button type="button" class="page @(n == Page ? "current" : "")" aria-current="@(n == Page ? "page" : null)" aria-label="Página @n" @onclick="() => GoAsync(n)">@n</button></li>
+                    }
+                    else
+                    {
+                        <li class="gap" aria-hidden="true">…</li>
+                    }
+                }
+                <li><button type="button" class="icon-only" aria-label="Página siguiente" disabled="@(Page >= PageCount)" @onclick="() => GoAsync(Page + 1)"><Icon Name="chevron-right" Size="18" /></button></li>
+            </ul>
+        }
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired] public int Page { get; set; }
+    [Parameter, EditorRequired] public int PageSize { get; set; }
+    [Parameter, EditorRequired] public int Total { get; set; }
+    [Parameter, EditorRequired] public EventCallback<int> OnPage { get; set; }
+
+    private int PageCount => Math.Max(1, (Total + PageSize - 1) / PageSize);
+    private int First => (Page - 1) * PageSize + 1;
+    private int Last => Math.Min(Page * PageSize, Total);
+
+    private Task GoAsync(int page) => page == Page || page < 1 || page > PageCount ? Task.CompletedTask : OnPage.InvokeAsync(page);
+
+    /// <summary>The first, the last, and the pages next to the current one; null marks a gap ("…").</summary>
+    private static IEnumerable<int?> Numbers(int page, int count)
+    {
+        var shown = new SortedSet<int> { 1, count };
+        for (var n = page - 1; n <= page + 1; n++) if (n >= 1 && n <= count) shown.Add(n);
+        var previous = 0;
+        foreach (var n in shown)
+        {
+            if (n - previous > 1) yield return null;
+            yield return n;
+            previous = n;
+        }
+    }
+}

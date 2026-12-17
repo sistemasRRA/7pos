@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
 using SevenPos.Core.Cash;
 using SevenPos.Core.Catalog;
@@ -7,7 +8,7 @@ using SevenPos.Core.Tickets;
 
 namespace SevenPos.Core.Tests;
 
-/// <summary>One test per rule in docs/features/shift-closures.md: the closures log and the Corte Z report.</summary>
+/// <summary>One test per rule in docs/features/shift-closures.md: the closures history, the Corte Z report and the Corte X.</summary>
 public class ShiftReportServiceTests : IDisposable
 {
     private readonly TestDatabase _database = new();
@@ -19,7 +20,7 @@ public class ShiftReportServiceTests : IDisposable
     private readonly ServiceLine _line = new() { Name = "Tintorería" };
     private readonly Category _category = new() { Name = "Prendas" };
     private readonly Product _shirt;
-    private readonly User _cashier, _manager, _otherBranchCashier, _marketing, _inactive;
+    private readonly User _cashier, _manager, _admin, _otherBranchCashier, _marketing, _inactive;
     private readonly Guest _ana = new() { Phone = "5512345678", FullName = "Ana López" };
     private readonly Guest _beto = new() { Phone = "5587654321", FullName = "Beto Ruiz" };
 
@@ -27,10 +28,11 @@ public class ShiftReportServiceTests : IDisposable
 
     public ShiftReportServiceTests()
     {
-        _reports = new ShiftReportService(_database, new ShiftService(_database, _clock));
+        _reports = new ShiftReportService(_database, new ShiftService(_database, _clock), _clock);
         _shirt = new Product { Name = "CAMISA", ServiceLineId = _line.Id, CategoryId = _category.Id };
         _cashier = NewUser("Carla", UserRole.Cashier, _branch);
         _manager = NewUser("Gema", UserRole.Manager, _branch);
+        _admin = NewUser("Ana", UserRole.Admin, _branch);
         _otherBranchCashier = NewUser("Nora", UserRole.Cashier, _otherBranch);
         _marketing = NewUser("Mónica", UserRole.Marketing, _branch);
         _inactive = NewUser("Ida", UserRole.Cashier, _branch);
@@ -41,7 +43,7 @@ public class ShiftReportServiceTests : IDisposable
         db.ServiceLines.Add(_line);
         db.Categories.Add(_category);
         db.Products.Add(_shirt);
-        db.Users.AddRange(_cashier, _manager, _otherBranchCashier, _marketing, _inactive);
+        db.Users.AddRange(_cashier, _manager, _admin, _otherBranchCashier, _marketing, _inactive);
         db.Guests.AddRange(_ana, _beto);
         db.SaveChanges();
     }
@@ -113,10 +115,10 @@ public class ShiftReportServiceTests : IDisposable
         AddShift(Now.AddHours(-2), null);                                   // still open
         AddShift(Now.AddDays(-2), Now.AddDays(-1), branch: _otherBranch);
 
-        var closures = (await _reports.ListClosuresAsync(_cashier.Id, take: 20))!;
+        var closures = (await _reports.ListClosuresAsync(_cashier.Id, page: 1))!;
 
         Assert.Equal([newer.Id, older.Id], closures.Rows.Select(r => r.ShiftId));
-        Assert.False(closures.HasMore);
+        Assert.Equal((2, 1), (closures.Total, closures.PageCount));
         Assert.Equal(("Carla", "Gema"), (closures.Rows[0].OpenedBy, closures.Rows[0].ClosedBy));
         Assert.Null(closures.Rows[0].CardDifference); // closed before the terminal was counted
     }
@@ -134,7 +136,7 @@ public class ShiftReportServiceTests : IDisposable
         Pay(sale, second, 20, PaymentMethod.PaymentLink, t);                                // sale owes 100
         Pay(earlier, second, 120, PaymentMethod.Cash, t, PaymentType.Settlement);           // earlier owes 180
 
-        var row = (await _reports.ListClosuresAsync(_cashier.Id, take: 20))!.Rows[0];
+        var row = (await _reports.ListClosuresAsync(_cashier.Id, page: 1))!.Rows[0];
 
         Assert.Equal(second.Id, row.ShiftId);
         Assert.Equal((170m, 30m, 20m), (row.Cash, row.Card, row.Other));
@@ -145,22 +147,78 @@ public class ShiftReportServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Closures_ComeInPages()
+    public async Task Closures_ComeInPages_WithTheTotal()
     {
-        for (var day = 5; day >= 1; day--) AddShift(Now.AddDays(-day), Now.AddDays(-day).AddHours(8));
+        for (var day = 7; day >= 1; day--) AddShift(Now.AddDays(-day), Now.AddDays(-day).AddHours(8));
 
-        var page = (await _reports.ListClosuresAsync(_cashier.Id, take: 3))!;
+        var first = (await _reports.ListClosuresAsync(_cashier.Id, page: 1, pageSize: 3))!;
+        var last = (await _reports.ListClosuresAsync(_cashier.Id, page: 3, pageSize: 3))!;
 
-        Assert.Equal(3, page.Rows.Count);
-        Assert.True(page.HasMore);
+        Assert.Equal((3, 7, 3, 1), (first.Rows.Count, first.Total, first.PageCount, first.Page));
+        Assert.Equal(Now.AddDays(-1).AddHours(8), first.Rows[0].ClosedAtUtc);
+        Assert.Equal((1, 3), (last.Rows.Count, last.Page));
+        Assert.Equal(Now.AddDays(-7).AddHours(8), last.Rows[0].ClosedAtUtc);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(-4, 1)]
+    [InlineData(99, 3)]
+    public async Task Closures_APageOutOfRange_GivesTheNearestPage(int asked, int expected)
+    {
+        for (var day = 7; day >= 1; day--) AddShift(Now.AddDays(-day), Now.AddDays(-day).AddHours(8));
+
+        var page = (await _reports.ListClosuresAsync(_cashier.Id, page: asked, pageSize: 3))!;
+
+        Assert.Equal(expected, page.Page);
+        Assert.NotEmpty(page.Rows);
+    }
+
+    [Fact]
+    public async Task Closures_WithoutAny_HaveOnePageAndNoRows()
+    {
+        var page = (await _reports.ListClosuresAsync(_cashier.Id, page: 1))!;
+
+        Assert.Equal((0, 0, 1), (page.Rows.Count, page.Total, page.PageCount));
+    }
+
+    [Fact]
+    public async Task Closures_ShowTheOpeningCashAndTheDeclaredCash()
+    {
+        AddShift(Now.AddDays(-1), Now.AddDays(-1).AddHours(8), openingCash: 400, difference: -3);
+
+        var row = (await _reports.ListClosuresAsync(_cashier.Id, page: 1))!.Rows[0];
+
+        Assert.Equal((400m, 397m, -3m), (row.OpeningCash, row.CountedCash, row.CashDifference));
+    }
+
+    [Fact]
+    public async Task Closures_AnAdmin_ChoosesAnyBranch()
+    {
+        var other = AddShift(Now.AddDays(-1), Now.AddDays(-1).AddHours(8), branch: _otherBranch);
+        AddShift(Now.AddDays(-2), Now.AddDays(-2).AddHours(8));
+
+        var page = (await _reports.ListClosuresAsync(_admin.Id, page: 1, branchId: _otherBranch.Id))!;
+
+        Assert.Equal([other.Id], page.Rows.Select(r => r.ShiftId));
+        Assert.Equal("Norte", page.BranchName);
+    }
+
+    [Fact]
+    public async Task Closures_OtherStaff_OnlySeeTheirOwnBranch()
+    {
+        AddShift(Now.AddDays(-1), Now.AddDays(-1).AddHours(8), branch: _otherBranch);
+
+        Assert.Null(await _reports.ListClosuresAsync(_manager.Id, page: 1, branchId: _otherBranch.Id));
+        Assert.Equal("Leones", (await _reports.ListClosuresAsync(_manager.Id, page: 1, branchId: _branch.Id))!.BranchName);
     }
 
     [Fact]
     public async Task Closures_AreForActiveBranchStaff()
     {
-        Assert.NotNull(await _reports.ListClosuresAsync(_cashier.Id, take: 20));
-        Assert.Null(await _reports.ListClosuresAsync(_marketing.Id, take: 20));
-        Assert.Null(await _reports.ListClosuresAsync(_inactive.Id, take: 20));
+        Assert.NotNull(await _reports.ListClosuresAsync(_cashier.Id, page: 1));
+        Assert.Null(await _reports.ListClosuresAsync(_marketing.Id, page: 1));
+        Assert.Null(await _reports.ListClosuresAsync(_inactive.Id, page: 1));
     }
 
     // ---------- Corte Z report ----------
@@ -261,5 +319,87 @@ public class ShiftReportServiceTests : IDisposable
         Assert.Null(await _reports.GetReportAsync(_marketing.Id, closed.Id));
         Assert.Null(await _reports.GetReportAsync(_cashier.Id, Guid.NewGuid()));
         Assert.NotNull(await _reports.GetReportAsync(_manager.Id, closed.Id));
+    }
+
+    [Fact]
+    public async Task Report_AnAdmin_SeesAClosedShiftOfAnyBranch()
+    {
+        var other = AddShift(Now.AddDays(-1), Now.AddDays(-1).AddHours(8), branch: _otherBranch);
+
+        Assert.Equal("Norte", (await _reports.GetReportAsync(_admin.Id, other.Id))!.BranchName);
+    }
+
+    // ---------- Open shift and Corte X ----------
+
+    [Fact]
+    public async Task OpenReport_IsTheOpenShiftSoFar()
+    {
+        var shift = AddShift(Now.AddHours(-3), null, openingCash: 500);
+        var t = Now.AddHours(-2);
+        var sale = AddTicket(shift, t, subtotal: 300);
+        AddTicket(shift, t, subtotal: 100);
+        Pay(sale, shift, 200, PaymentMethod.Cash, t);
+        Pay(sale, shift, 50, PaymentMethod.Card, t);
+
+        var report = (await _reports.GetOpenReportAsync(_cashier.Id))!;
+
+        Assert.Equal(shift.Id, report.Summary.Shift.Id);
+        Assert.Null(report.Summary.Shift.ClosedAtUtc);
+        Assert.Equal((2, 400m, 250m), (report.Sales.Tickets, report.Sales.NetSales, report.Sales.CollectedTotal));
+        Assert.Equal((200m, 700m, 50m), (report.Summary.CashPayments, report.Summary.ExpectedCash, report.Summary.CardPayments));
+        Assert.Equal(2, report.History.Tickets);
+    }
+
+    [Fact]
+    public async Task OpenReport_WithoutAnOpenShift_IsNull()
+    {
+        AddShift(Now.AddDays(-1), Now.AddDays(-1).AddHours(8));
+
+        Assert.Null(await _reports.GetOpenReportAsync(_cashier.Id));
+    }
+
+    [Fact]
+    public async Task OpenReport_AnAdminChoosesTheBranch_OthersOnlyTheirOwn()
+    {
+        var other = AddShift(Now.AddHours(-3), null, branch: _otherBranch);
+
+        Assert.Equal(other.Id, (await _reports.GetOpenReportAsync(_admin.Id, _otherBranch.Id))!.Summary.Shift.Id);
+        Assert.Null(await _reports.GetOpenReportAsync(_cashier.Id, _otherBranch.Id));
+        Assert.Null(await _reports.GetOpenReportAsync(_marketing.Id));
+    }
+
+    [Fact]
+    public async Task OpenReport_IsNotAudited_ButCorteXIs()
+    {
+        var shift = AddShift(Now.AddHours(-3), null);
+
+        await _reports.GetOpenReportAsync(_cashier.Id);
+        var corteX = await _reports.GetCorteXAsync(_manager.Id);
+
+        Assert.Equal(shift.Id, corteX!.Summary.Shift.Id);
+        await using var db = _database.CreateDbContext();
+        var audit = Assert.Single(await db.AuditLogs.Where(a => a.Action == "CORTE_X").ToListAsync());
+        Assert.Equal((_manager.Id, _branch.Id, Now), (audit.UserId!.Value, audit.BranchId, audit.CreatedAtUtc));
+        Assert.Contains(shift.Id.ToString(), audit.NewValue);
+    }
+
+    [Fact]
+    public async Task CorteX_LeavesTheShiftOpen()
+    {
+        var shift = AddShift(Now.AddHours(-3), null);
+
+        await _reports.GetCorteXAsync(_cashier.Id);
+
+        await using var db = _database.CreateDbContext();
+        Assert.Null((await db.Shifts.SingleAsync(s => s.Id == shift.Id)).ClosedAtUtc);
+    }
+
+    [Fact]
+    public async Task CorteX_WithoutAnOpenShift_IsNull_AndNotAudited()
+    {
+        Assert.Null(await _reports.GetCorteXAsync(_cashier.Id));
+
+        await using var db = _database.CreateDbContext();
+        Assert.Empty(db.AuditLogs);
     }
 }

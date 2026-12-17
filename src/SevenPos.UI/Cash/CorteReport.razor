@@ -1,4 +1,5 @@
-@* The Corte Z report of a closed shift, as the client's "Cierre de caja" sheet. It is shown in a dialog,
+@* The Corte Z report of a closed shift, as the client's "Cierre de caja" sheet. For the open shift it is the
+   Corte X: the same sheet so far, without the counted amounts (AsOfUtc is when it was taken). It is shown in a dialog,
    printed, and saved as a file, so its styles live in a plain <style> block (not scoped CSS): the saved
    file must look the same without the app's stylesheets. Every class starts with "corte" to stay contained. *@
 
@@ -21,17 +22,25 @@
 </style>
 
 <article class="corte">
-    <h1>Cierre de caja · @Report.BranchName</h1>
-    <p class="corte-folio">@Display.ClosureFolio(Shift.Id, Shift.ClosedAtUtc!.Value)</p>
+    @if (Shift.ClosedAtUtc is { } closedAt)
+    {
+        <h1>Cierre de caja · @Report.BranchName</h1>
+        <p class="corte-folio">@Display.ClosureFolio(Shift.Id, closedAt)</p>
+    }
+    else
+    {
+        <h1>Corte X · @Report.BranchName</h1>
+        <p class="corte-folio">Resumen parcial · el turno sigue abierto</p>
+    }
 
     <div class="corte-grid">
         <div>
             @Row("Apertura", Display.DateTime(Shift.OpenedAtUtc))
-            @Row("Cierre", Display.DateTime(Shift.ClosedAtUtc.Value))
+            @Row(Shift.ClosedAtUtc is null ? "Corte X" : "Cierre", Display.DateTime(Shift.ClosedAtUtc ?? AsOfUtc ?? DateTime.UtcNow))
         </div>
         <div>
             @Row("Abrió", Summary.OpenedBy)
-            @Row("Cerró", Summary.ClosedBy ?? "—")
+            @Row("Cerró", Summary.ClosedBy ?? "Turno abierto")
         </div>
     </div>
 
@@ -111,14 +120,21 @@
     <div class="corte-grid">
         <div>
             @Row("Efectivo esperado", Display.Money(Summary.ExpectedCash))
-            @Row("Efectivo contado", Display.Money(Shift.CountedCash ?? 0))
-            <div class="corte-row @DifferenceClass(Shift.CashDifference)">
-                <span>Dif. efectivo · @Display.DifferenceLabel(Shift.CashDifference ?? 0)</span><strong>@Display.Money(Math.Abs(Shift.CashDifference ?? 0))</strong>
-            </div>
+            @if (Shift.ClosedAtUtc is not null)
+            {
+                @Row("Efectivo contado", Display.Money(Shift.CountedCash ?? 0))
+                <div class="corte-row @DifferenceClass(Shift.CashDifference)">
+                    <span>Dif. efectivo · @Display.DifferenceLabel(Shift.CashDifference ?? 0)</span><strong>@Display.Money(Math.Abs(Shift.CashDifference ?? 0))</strong>
+                </div>
+            }
         </div>
         <div>
             @Row("Tarjeta esperado", Display.Money(Summary.ExpectedCard))
-            @if (Shift.CountedCard is { } countedCard)
+            @if (Shift.ClosedAtUtc is null)
+            {
+                @* Corte X: the counts are compared at the close. *@
+            }
+            else if (Shift.CountedCard is { } countedCard)
             {
                 @Row("Tarjeta contado", Display.Money(countedCard))
                 <div class="corte-row @DifferenceClass(Shift.CardDifference)">
@@ -131,7 +147,7 @@
             }
         </div>
     </div>
-    @if (Shift.CashCount.Count > 0)
+    @if (Shift.ClosedAtUtc is not null && Shift.CashCount.Count > 0)
     {
         <p class="corte-empty">Conteo de efectivo: @Display.Bills(Shift.CashCount)</p>
     }
@@ -191,6 +207,8 @@
 
 @code {
     [Parameter, EditorRequired] public ShiftReport Report { get; set; } = default!;
+    /// <summary>Corte X only: when it was taken.</summary>
+    [Parameter] public DateTime? AsOfUtc { get; set; }
 
     private ShiftSummary Summary => Report.Summary;
     private Shift Shift => Report.Summary.Shift;

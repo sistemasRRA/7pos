@@ -1,0 +1,3 @@
+.branch-select { position: relative; display: inline-flex; align-items: center; min-width: 200px; }
+.branch-select ::deep .icon { position: absolute; left: var(--space-3); color: var(--color-text-muted); pointer-events: none; }
+.branch-select select { padding-left: calc(var(--space-3) + 26px); }

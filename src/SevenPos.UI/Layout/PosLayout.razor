@@ -1,7 +1,7 @@
 @* Layout for every screen that needs a logged-in user. Without a session it sends the user to /login.
    Top bar (7Clean logo, the section's name, the user menu) and a side menu with the sections Ventas and
    Navegación. In Navegación, the group Admin opens to show the pages of the user's role (branch staff get a
-   Catálogo link instead). In Ventas, the group Prendas opens to show Control prendas, Entregas and Inventario prendas. On small screens the menu is a drawer opened from the top bar. Items without a page yet
+   Catálogo link instead). In Ventas, the group Prendas opens to show Control prendas, Entregas and Inventario prendas, and the group Caja shows Caja / Turnos and Historial de cortes. On small screens the menu is a drawer opened from the top bar. Items without a page yet
    (Tickets, Operación, Config. Caja) stay hidden until they are built (docs/roadmap.md).
    Design: docs/design.md. *@
 @inherits LayoutComponentBase
@@ -62,6 +62,7 @@
                         {
                             <li><MenuLink Item="item" Active="item.IsActive(_path)" /></li>
                         }
+                        <li><MenuGroup Label="Caja" Icon="wallet" Items="CashItems" Path="@_path" /></li>
                     </ul>
                 }
                 <p class="group">Navegación</p>
@@ -105,7 +106,12 @@
     private static readonly MenuItem[] SalesBottom =
     [
         new("Pagos", "pay", "card", Prefixes: ["pay", "receivables"]),
-        new("Caja", "cash", "wallet", Prefixes: ["cash"]),
+    ];
+    /// <summary>The group "Caja": the open shift (with its Efectivo and Tarjetas tabs) and the closed shifts.</summary>
+    private static readonly MenuItem[] CashItems =
+    [
+        new("Caja / Turnos", "cash", "clock", Exact: ["cash", "cash/cards"]),
+        new("Historial de cortes", "cash/closures", "rotate-ccw", Prefixes: ["cash/closures"]),
     ];
 
     private static readonly MenuItem Services = new("Servicios", "admin/services", "layers", Prefixes: ["admin/services"]);
@@ -137,7 +143,7 @@
 
     /// <summary>The top bar shows the section's name, like the reference.</summary>
     private string SectionName =>
-        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Concat(AdminSections.SelectMany(s => s.Items)).Append(CatalogItem)
+        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Concat(CashItems).Concat(AdminSections.SelectMany(s => s.Items)).Append(CatalogItem)
             .FirstOrDefault(i => i.IsActive(_path))?.Label ?? "";
 
     protected override void OnInitialized()
