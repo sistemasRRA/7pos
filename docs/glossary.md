@@ -22,7 +22,7 @@ The client documents are in Spanish; the code is in English. Use this table to t
 | Ticket_Items_Modificadores | `GarmentModifier` | Extras sold on that exact garment. Cargo_Aplicado → `ChargeApplied`. |
 | Promoción | `Promotion` | A discount set up by Admin or Mercadotecnia. Tipo → `Type` (2×1 `BuyTwoPayOne`, % Descuento general `PercentOff`, Volumen → % `VolumePercentOff`, Volumen → Precio fijo `VolumeFixedPrice`, Cupón `Coupon`); Aplica a → `Scope` (`Ticket`, `Services`, `Products`, with `PromotionTarget` rows); Días válidos → `Days`; Activa → `Enabled`; Combinable → `Combinable`. |
 | Cupón / Código | `Coupon` | A code the cashier types, linked to a Cupón-type promotion. Caducidad → `ExpiresOn`; Usos máximos → `MaxUses` (0 = unlimited); Activo → `Enabled`. |
-| Descuento del ticket | `TicketDiscount` | One row per promotion a ticket got, with its coupon and amount. `Ticket.Discounts` is their sum; Usos are counted from these rows. |
+| Descuento del ticket | `TicketDiscount` | One row per promotion a ticket got, with its coupon and amount. `Ticket.Discounts` is their sum; Usos, and whether a customer already used a promotion, are counted from these rows. |
 | Transacciones_Pagos | `Payment` | Naturaleza → `Type`; Metodo_Pago → `Method`. |
 | Cajas_Turnos | `Shift` | A cashier shift. Fondo_Inicial → `OpeningCash`. |
 | Declaración ciega | (not used) | A count made without seeing the expected amount. 7Pos shows the expected amounts instead ([ADR 0015](decisions/0015-caja-shows-expected-amounts.md)). |

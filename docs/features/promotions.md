@@ -1,12 +1,12 @@
 # Promotions and coupons (Promociones and Cupones)
 
 ## What it does
-Admin and Mercadotecnia set up discounts from the **Comercial** section of the Admin menu. Branch staff never type a discount ([ADR 0013](../decisions/0013-no-manual-discounts.md)); Nueva venta applies the promotions by itself.
+Admin and Mercadotecnia set up discounts from the **Comercial** section of the Admin menu. In Nueva venta the cashier **selects** the promotions the customer asks for, or **types a coupon code**; branch staff never type an amount ([ADR 0013](../decisions/0013-no-manual-discounts.md)). Each customer gets each promotion once.
 - **Promociones** (`/admin/promotions`): cards Total, Vigentes and Usos totales; a table with Nombre, Tipo, Descripción, Vigencia, Días, Sucursal, Usos and Estado; a pop-up to create and edit; Desactivar.
 - **Cupones y Códigos** (`/admin/coupons`): cards Total and Activos; a table with Código, Promoción, Caducidad, Usos and Estado; a pop-up to create and edit; Desactivar.
-- **Nueva venta**: the ticket on the right shows each discount under Importe, has a **Cupón o código** field, and Cobrar charges the total after discounts. The created ticket, Consulta de tickets and the Corte show the discounts.
+- **Nueva venta**: the ticket on the right lists **Promociones** (today's, with what each takes off) to select, has a **Cupón o código** field, shows each discount under Importe, and Cobrar charges the total after discounts. The created ticket, Consulta de tickets and the Corte show the discounts.
 
-Source: the developer's reference screens and notes ([spec](../specs/2026-12-15-promotions-and-coupons.md)); design: [ADR 0019](../decisions/0019-promotions-and-coupons.md).
+Source: the developer's reference screens and notes ([spec](../specs/2026-12-15-promotions-and-coupons.md), [choosing and once per customer](../specs/2026-12-16-choosing-promotions.md)); design: [ADR 0019](../decisions/0019-promotions-and-coupons.md).
 
 ## Rules
 
@@ -31,7 +31,7 @@ Source: the developer's reference screens and notes ([spec](../specs/2026-12-15-
 **Combining** (`PromotionCalculator`)
 10. Each discount is rounded to the cent per garment and never takes a garment below $0.
 11. **Combinable** promotions add up, in this order: products and services, then the whole ticket, then the coupon. Each is computed on what the previous ones left of each garment.
-12. When a promotion is **not combinable**, the customer gets the larger of: all the combinable ones together, or the best non-combinable one alone.
+12. A promotion that is **not combinable** goes alone: selecting it unselects the others, and selecting another unselects it. A combinable coupon with a non-combinable selection is refused (*no se combina*).
 
 **A coupon**
 13. **Código:** letters, numbers and hyphens, at most 30. It is stored upper case, and the cashier may type it in any case. It can't repeat another active coupon's code.
@@ -39,29 +39,32 @@ Source: the developer's reference screens and notes ([spec](../specs/2026-12-15-
 15. **Fecha caducidad** is optional (without it, it lasts as long as its promotion). **Usos máximos** 0 means unlimited.
 16. **Estado:** *Inactivo* when it or its promotion is off or deactivated, *Vencido* after its date or its promotion's end, *Agotado* with no uses left, otherwise *Activo*. **Usos** counts the tickets created with it.
 
-**In Nueva venta** (`PromotionService`, `TicketService`)
-17. While the cashier adds garments or types a coupon, the ticket shows the discounts it would get now. This is a preview.
-18. **Crear ticket** recalculates the discounts on the server from the promotions valid at that moment, never from the screen, and saves one discount row per promotion (with its coupon). Total = Importe − discounts; IVA is broken down from that total ([ADR 0010](../decisions/0010-prices-include-iva.md)). The advance can be at most that total.
-19. A typed coupon that gives nothing is **refused with its reason**: *No existe*, *Vencido*, *Desactivado*, *Sin usos*, *No válido hoy o en esta sucursal*, or *Un mejor descuento que no se combina*. The ticket is not created until the cashier removes or changes it, so the customer is never charged something different from what was said.
-20. Two terminals can't take a coupon's last use: the coupon row is locked while the ticket is created, and the second terminal gets *Sin usos*.
+**In Nueva venta** (`PromotionService`, `TicketService`, [spec 2026-12-16](../specs/2026-12-16-choosing-promotions.md))
+17. **Nothing applies by itself.** Once the ticket has garments, **Promociones** lists today's promotions (valid dates, day, branch, Activa; not the Cupón type, which come in through their code) by name, with what each **alone** takes off these garments. The cashier ticks the ones the customer asks for. Without garments the ticket says the promotions appear when garments are added.
+18. A promotion **this customer already got** on another ticket shows *Ya la usó este cliente* and can't be ticked. One that gives nothing to these garments shows *No aplica a estas prendas*. **Each customer gets each promotion once**, selected or through any of its coupon codes; a use counts from the ticket that got it.
+19. **Crear ticket** evaluates the selection and the coupon again on the server, never from the screen, and saves one discount row per promotion (with its coupon). Total = Importe − discounts; IVA is broken down from that total ([ADR 0010](../decisions/0010-prices-include-iva.md)). The advance can be at most that total.
+20. A selected promotion or a coupon that gives nothing is **refused with its reason**: for coupons *No existe*, *Vencido*, *Desactivado*, *Sin usos*, *No válido hoy o en esta sucursal*, *Este cliente ya usó la promoción*, or *No aplica / no se combina*; for promotions *Ya no está vigente*, *Ya la usó este cliente* or *No aplica*. The ticket is not created until the cashier removes it, so the customer is never charged something different from what was said.
+21. Two terminals can't take a coupon's last use, nor give the same customer the same promotion twice: the coupon's row and the customer's row are locked while the ticket is created, and the second terminal gets *Sin usos* or *Ya la usó este cliente*.
 
 ## Edge cases
-- A promotion that changes or ends between the preview and **Crear ticket**: the ticket gets what is valid at creation. If the advance is now above the total, the ticket is refused (*El anticipo es mayor que el total*) and the preview refreshes.
+- A selected promotion that ends or is switched off between the preview and **Crear ticket**: the ticket is refused (*Ya no está vigente*), the list refreshes and drops it. If a changed amount puts the advance above the total, the ticket is refused (*El anticipo es mayor que el total*).
+- **Changing the customer** (Cambiar) refreshes the list: the new customer may already have used some promotions.
+- Each promotion's amount in the list is what it takes off **alone**; combined, a later one is computed on what is left, so the ticket's lines can be smaller.
 - A coupon whose promotion is for another branch or day: *No válido hoy o en esta sucursal*.
 - Tickets from before this feature have no discount rows and show Descuentos $0.00.
 
 ## Code
 - Rules: [`PromotionCalculator`](../../src/SevenPos.Core/Promotions/PromotionCalculator.cs) (pure), [`PromotionService`](../../src/SevenPos.Core/Promotions/PromotionService.cs) (preview, coupon lock), [`PromotionAdminService`](../../src/SevenPos.Core/Promotions/PromotionAdminService.cs) (the screens), [`TicketService.CreateAsync`](../../src/SevenPos.Core/Tickets/TicketService.cs)
 - Model: [`Promotion`, `PromotionTarget`](../../src/SevenPos.Core/Promotions/Promotion.cs), [`Coupon`](../../src/SevenPos.Core/Promotions/Coupon.cs), [`TicketDiscount`](../../src/SevenPos.Core/Tickets/TicketDiscount.cs)
-- Tests: [`PromotionCalculatorTests`](../../tests/SevenPos.Core.Tests/PromotionCalculatorTests.cs), [`PromotionAdminServiceTests`](../../tests/SevenPos.Core.Tests/PromotionAdminServiceTests.cs), [`TicketPromotionTests`](../../tests/SevenPos.Core.Tests/TicketPromotionTests.cs) (including the last coupon use taken by one of six tickets at once)
+- Tests: [`PromotionCalculatorTests`](../../tests/SevenPos.Core.Tests/PromotionCalculatorTests.cs), [`PromotionAdminServiceTests`](../../tests/SevenPos.Core.Tests/PromotionAdminServiceTests.cs), [`TicketPromotionTests`](../../tests/SevenPos.Core.Tests/TicketPromotionTests.cs) (including a coupon's last use, and one customer at six terminals at once)
 - Screens: [`PromotionAdmin.razor`](../../src/SevenPos.UI/Promotions/PromotionAdmin.razor), [`CouponAdmin.razor`](../../src/SevenPos.UI/Promotions/CouponAdmin.razor), [`PromotionText`](../../src/SevenPos.UI/Promotions/PromotionText.cs) (Spanish names and messages); in Nueva venta [`TicketPanel`](../../src/SevenPos.UI/Tickets/TicketPanel.razor) and [`Totals`](../../src/SevenPos.UI/Tickets/Totals.razor)
 - Migration: `PromotionsAndCoupons`
 
 ## Not built yet
-- Several branches per promotion (one or the whole network today), coupons for one customer, a limit per customer.
+- Several branches per promotion (one or the whole network today), coupons for one customer, promotions that apply by themselves or can be used more than once per customer (questions in the [2026-12-16 spec](../specs/2026-12-16-choosing-promotions.md#questions-for-the-client-spanish-ready-to-send)).
 - Giving a use back when a ticket is cancelled (cancelling is on hold).
 - Reactivating a deactivated promotion or coupon, and the **ID** column of the reference.
 - Per-garment discounts on the invoice (CFDI); the allocation is computed and can be stored when invoicing needs it.
 
 ## Open questions
-See the [spec](../specs/2026-12-15-promotions-and-coupons.md#questions-for-the-client-spanish-ready-to-send): which garment is free in 2×1, the discount base with extras, best-for-customer, reusing a coupon, cancelled tickets, several branches.
+See the [spec](../specs/2026-12-15-promotions-and-coupons.md#questions-for-the-client-spanish-ready-to-send): which garment is free in 2×1, the discount base with extras, reusing a coupon, cancelled tickets, several branches; and in the [2026-12-16 spec](../specs/2026-12-16-choosing-promotions.md#questions-for-the-client-spanish-ready-to-send): the cashier choosing, once per customer for every promotion.
