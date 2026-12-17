@@ -1,7 +1,4 @@
 /* Admin › Monedas. Buttons, fields, tables, badges and messages: components.css. */
-.page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-4); }
-.page-head h1 { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
-.page-head h1 ::deep .icon { color: var(--color-primary); }
 .intro { margin: 0; max-width: 70ch; color: var(--color-text-muted); }
 .success { margin: var(--space-4) 0 0; }
 .table-card { margin-top: var(--space-5); }

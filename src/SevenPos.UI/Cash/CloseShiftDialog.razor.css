@@ -4,7 +4,6 @@
 .money { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .red { color: #8a1c1c; font-weight: bold; }
 .over { color: #7a4a00; font-weight: bold; }
-.hint { color: #667; }
-.error { padding: .6rem .8rem; border-radius: 8px; background: #fdecec; color: #8a1c1c; }
+.hint { color: var(--color-text-muted); }
 footer { display: flex; justify-content: space-between; gap: .5rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e3e6ee; }
 .warning { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-warning-soft); color: var(--color-warning); font-weight: var(--weight-semibold); }

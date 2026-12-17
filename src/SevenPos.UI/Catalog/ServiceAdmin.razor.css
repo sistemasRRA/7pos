@@ -1,12 +1,9 @@
 /* Admin › Servicios. Buttons, tables, cards and messages: components.css. */
-.page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-5); }
-.page-head h1 { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
-.page-head h1 ::deep .icon { color: var(--color-primary); }
 .success { margin: var(--space-4) 0; }
 .table-card { margin-top: var(--space-5); }
 .actions-col { width: 1%; white-space: nowrap; }
 .row-actions { display: flex; gap: var(--space-2); }
-.icon-link { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-text-muted); }
+.icon-link { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-text-muted); }
 .icon-link:hover { background: var(--color-surface-muted); color: var(--color-text); }
 .error { margin: var(--space-3) 0 0; }
 .modal-actions { display: flex; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }

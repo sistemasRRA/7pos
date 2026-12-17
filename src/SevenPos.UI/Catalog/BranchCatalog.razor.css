@@ -1,3 +1,2 @@
-.hint { color: #667; }
-.notice { padding: .8rem 1rem; border-radius: 8px; background: #fff4e5; color: #7a4a00; }
+.hint { color: var(--color-text-muted); }
 .preview { max-width: 640px; }

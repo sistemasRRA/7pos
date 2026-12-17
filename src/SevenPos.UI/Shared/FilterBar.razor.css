@@ -1,0 +1,11 @@
+.filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-4); margin-bottom: var(--space-5);
+              padding: var(--space-4) var(--space-5); }
+.filter-bar > ::deep * { flex: 1 1 170px; min-width: 0; }
+.filter-bar > ::deep .search { flex: 2 1 280px; }
+/* Checks and buttons take only their width. */
+.filter-bar > ::deep .check, .filter-bar > ::deep button { flex: none; }
+.count { flex: none; min-height: 44px; display: inline-flex; align-items: center; margin-left: auto;
+         color: var(--color-text-muted); font-size: var(--text-sm); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+    .filter-bar > ::deep .search { flex-basis: 100%; }
+}

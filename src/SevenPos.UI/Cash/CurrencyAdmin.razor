@@ -11,13 +11,12 @@
 
 <PageTitle>Monedas · 7Pos</PageTitle>
 
-<header class="page-head">
-    <h1><Icon Name="coins" Size="26" /> Monedas</h1>
+<PageHeader Title="Monedas" Icon="coins">
     @if (IsAdmin)
     {
         <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nueva moneda</button>
     }
-</header>
+</PageHeader>
 
 @if (!IsAdmin)
 {

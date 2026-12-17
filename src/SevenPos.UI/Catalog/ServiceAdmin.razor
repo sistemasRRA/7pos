@@ -8,13 +8,12 @@
 
 <PageTitle>Servicios · 7Pos</PageTitle>
 
-<header class="page-head">
-    <h1><Icon Name="layers" Size="26" /> Servicios</h1>
+<PageHeader Title="Servicios" Icon="layers">
     @if (Session.IsCatalogEditor)
     {
         <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nuevo servicio</button>
     }
-</header>
+</PageHeader>
 
 @if (!Session.IsCatalogEditor)
 {

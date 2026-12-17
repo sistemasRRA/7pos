@@ -10,13 +10,12 @@
 
 <PageTitle>Caja / Turnos · 7Pos</PageTitle>
 
-<header class="page-head">
-    <h1><Icon Name="clock" Size="26" /> Caja / Turnos</h1>
+<PageHeader Title="Caja / Turnos" Icon="clock">
     @if (_branchId is { } branchId && _report is null)
     {
         <CashBranchSelect Value="branchId" ValueChanged="BranchChangedAsync" />
     }
-</header>
+</PageHeader>
 
 @if (Session.CurrentUser?.Role == UserRole.Marketing)
 {

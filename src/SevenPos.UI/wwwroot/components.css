@@ -30,7 +30,7 @@ button.link:hover { background: var(--color-primary-soft); }
 
 /* A square button with only an icon (it needs an aria-label). */
 button.icon-only {
-    display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none;
+    display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none;
     border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-muted);
     transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
@@ -74,7 +74,7 @@ input.switch:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 button.chip {
     display: inline-flex; align-items: center; gap: var(--space-2);
-    min-height: 40px; padding: 0 var(--space-4);
+    min-height: 44px; padding: 0 var(--space-4);
     border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-text-muted);
     font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap;
     transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
@@ -85,7 +85,7 @@ button.chip[aria-pressed="true"], button.chip[aria-checked="true"] { background:
 /* A segmented control (two to four big choices, e.g. the service line): tabs use aria-selected, a radio group aria-checked. */
 .segmented { display: inline-flex; padding: var(--space-1); gap: var(--space-1); border-radius: var(--radius-lg); background: var(--color-surface); border: 1px solid var(--color-border); }
 .segmented button {
-    min-height: 40px; padding: 0 var(--space-5); border: none; border-radius: var(--radius-md); background: transparent;
+    min-height: 44px; padding: 0 var(--space-5); border: none; border-radius: var(--radius-md); background: transparent;
     color: var(--color-text-muted); font-size: var(--text-base); font-weight: var(--weight-semibold);
     transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }

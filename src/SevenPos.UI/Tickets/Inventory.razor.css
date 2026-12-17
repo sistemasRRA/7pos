@@ -1,5 +1,4 @@
-.notice { padding: .8rem 1rem; border-radius: 8px; background: #fff4e5; color: #7a4a00; }
-.hint { color: #667; margin: .4rem 0 1rem; }
+.hint { color: var(--color-text-muted); margin: .4rem 0 1rem; }
 
 
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }
@@ -37,7 +36,6 @@
 .fields label { display: flex; flex-direction: column; gap: .3rem; font-size: .85rem; color: #445; }
 .fields input, .fields select { padding: .6rem .8rem; border: 1px solid #cfdbe6; border-radius: 8px; font-size: .95rem; background: #fff; }
 .actions { display: flex; justify-content: flex-end; margin-top: .9rem; }
-.secondary { background: #a9adb3; color: #fff; border: 0; border-radius: 8px; padding: .55rem 1.2rem; font-weight: bold; cursor: pointer; }
 
 .badge { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: bold; white-space: nowrap;
          background: #e3eef7; color: #1a5f88; border: 1px solid #c6dcec; }

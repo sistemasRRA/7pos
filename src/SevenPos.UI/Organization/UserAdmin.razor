@@ -11,13 +11,12 @@
 
 <PageTitle>Usuarios · 7Pos</PageTitle>
 
-<header class="page-head">
-    <h1><Icon Name="user" Size="26" /> Usuarios</h1>
+<PageHeader Title="Usuarios" Icon="user">
     @if (IsAdmin)
     {
         <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nuevo usuario</button>
     }
-</header>
+</PageHeader>
 
 @if (!IsAdmin)
 {
@@ -36,7 +35,7 @@ else
         <StatCard Label="Administradores" Value="@_users.Count(u => u.IsActive && u.Role == UserRole.Admin).ToString()" Tone="grey" />
     </StatRow>
 
-    <div class="filters card">
+    <FilterBar Count="@($"{groups.Sum(g => g.Users.Count)} de {_users.Count}")">
         <label class="field search">Buscar
             <span class="input-icon">
                 <Icon Name="search" Size="18" />
@@ -53,8 +52,8 @@ else
             </select>
         </label>
         <label class="check"><input type="checkbox" @bind="_showInactive" /> Mostrar inactivos</label>
-        <span class="count">@groups.Sum(g => g.Users.Count) de @_users.Count</span>
-    </div>
+        
+    </FilterBar>
 
     @if (_message is not null) { <p class="success" role="status"><span>@_message</span></p> }
     @if (_rowError is not null) { <p class="error" role="alert"><span>@_rowError</span></p> }
