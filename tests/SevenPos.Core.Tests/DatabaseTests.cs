@@ -43,6 +43,17 @@ public class DatabaseTests : IDisposable
     }
 
     [Fact]
+    public async Task SeedData_AddsASampleDollar_OnlyOnce()
+    {
+        await SeedAsync();
+        await SeedAsync();
+
+        var usd = await _db.Currencies.SingleAsync();
+        Assert.Equal(("USD", true), (usd.Code, usd.IsActive));
+        Assert.True(usd.Rate > 0);
+    }
+
+    [Fact]
     public async Task SeedData_TheBranchSellsEveryServiceFromListA()
     {
         await SeedAsync();

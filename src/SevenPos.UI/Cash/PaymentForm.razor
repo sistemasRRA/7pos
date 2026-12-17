@@ -1,7 +1,10 @@
 @using System.Globalization
+@inject CurrencyService CurrencyService
 
 @* Takes a payment: naturaleza, method (with card type and brand), amount and, for cash, what the customer hands
    over and the change. Methods not available yet are listed under the tiles as "Próximamente".
+   With active currencies (Admin › Monedas), "Moneda" shows the amount converted; the payment is still recorded in
+   pesos until the client answers how foreign payments work (docs/features/currencies.md).
    The amounts are checked here only to help the cashier; PaymentService / TicketService check them again.
    Rules: docs/features/payments.md. *@
 
@@ -99,6 +102,27 @@
                     }
                 </div>
 
+                @if (_currencies.Count > 0)
+                {
+                    <div class="currency">
+                        <span class="label" id="currency-label">Moneda</span>
+                        <div class="segmented" role="radiogroup" aria-labelledby="currency-label">
+                            <button type="button" role="radio" aria-checked="@(_currency is null ? "true" : "false")" @onclick="() => _currency = null">@CurrencyService.BaseCode</button>
+                            @foreach (var currency in _currencies)
+                            {
+                                <button type="button" role="radio" aria-checked="@(_currency?.Id == currency.Id ? "true" : "false")" @onclick="() => _currency = currency">@currency.Code</button>
+                            }
+                        </div>
+                        @if (_currency is { } chosen)
+                        {
+                            <p class="converted" role="status">
+                                <span class="converted-amount">@chosen.Symbol@CurrencyService.Convert(_amount ?? Balance, chosen.Rate).ToString("N2", CultureInfo.InvariantCulture)</span>
+                                <span class="sub">@chosen.Name · @chosen.Symbol 1 = @Display.Money(chosen.Rate). El pago se registra en pesos: @Display.Money(_amount ?? Balance).</span>
+                            </p>
+                        }
+                    </div>
+                }
+
                 @if (_method == PaymentMethod.Cash)
                 {
                     <label class="field">
@@ -171,6 +195,10 @@
     /// <summary>When on, "Recibido" is the total of the bills the cashier captures.</summary>
     private bool _withBills;
     private Dictionary<decimal, int> _bills = [];
+    /// <summary>The active foreign currencies; empty hides the "Moneda" choice.</summary>
+    private List<Currency> _currencies = [];
+    /// <summary>The currency the customer pays in; null = pesos.</summary>
+    private Currency? _currency;
 
     protected override void OnInitialized()
     {
@@ -179,6 +207,8 @@
         _method = AllowNoPayment && !ShiftOpen ? null : PaymentMethod.Cash;
         _amount = Balance;
     }
+
+    protected override async Task OnInitializedAsync() => _currencies = await CurrencyService.GetActiveAsync();
 
     private void Choose(PaymentMethod? method)
     {

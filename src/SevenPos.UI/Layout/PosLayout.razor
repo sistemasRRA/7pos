@@ -116,16 +116,17 @@
     private static readonly MenuItem Coupons = new("Cupones", "admin/coupons", "ticket", Prefixes: ["admin/coupons"]);
     private static readonly MenuItem Users = new("Usuarios", "admin/users", "user", Prefixes: ["admin/users"]);
     private static readonly MenuItem Branches = new("Sucursales", "admin/branches", "store", Prefixes: ["admin/branches"]);
+    private static readonly MenuItem Currencies = new("Monedas", "admin/currencies", "coins", Prefixes: ["admin/currencies"]);
     /// <summary>Branch staff see the catalog read-only, as a single link.</summary>
     private static readonly MenuItem CatalogItem = new("Catálogo", "admin/catalog", "grid", Exact: [""], Prefixes: ["admin/catalog"]);
 
     /// <summary>
     /// The Admin group: the catalog and the promotions for their editors (Admin and Mercadotecnia, ADR 0017 and 0019),
-    /// users and branches for Admin.
+    /// users, branches and currencies for Admin.
     /// </summary>
     private IReadOnlyList<MenuSection> AdminSections => Session.CurrentUser?.Role switch
     {
-        UserRole.Admin => [CatalogSection, CommercialSection, new("Operación", [Users, Branches])],
+        UserRole.Admin => [CatalogSection, CommercialSection, new("Operación", [Users, Branches, Currencies])],
         UserRole.Marketing => [CatalogSection, CommercialSection],
         _ => [],
     };
