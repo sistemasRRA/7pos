@@ -5,21 +5,13 @@
 @inject ShiftReportService ReportService
 @inject PosSession Session
 
-@* Caja › Caja / Turnos: the branch's cash drawer. Closed: open it with the opening cash. Open: the cards Tickets,
-   Venta, Cobrado and Efectivo; the "Turno abierto" card with its breakdown and the buttons Corte X and Corte Z; then the
-   Efectivo and Tarjetas tabs (expected amounts, counts, deposits, payments). The expected amounts are shown while the
-   shift is open (ADR 0015). An Admin can look at another branch's shift (read-only, and its Corte X).
-   Rules: docs/features/shifts.md, docs/features/shift-closures.md. *@
+@* The branch's cash drawer. Closed: open it with the opening cash. Open: the Efectivo and Tarjetas tabs
+   (expected amounts, counts, deposits, payments), "Realizar depósito" and "Cerrar caja". The expected
+   amounts are shown while the shift is open (ADR 0015). Rules: docs/features/shifts.md. *@
 
-<PageTitle>Caja / Turnos · 7Pos</PageTitle>
+<PageTitle>Caja · 7Pos</PageTitle>
 
-<header class="page-head">
-    <h1><Icon Name="clock" Size="26" /> Caja / Turnos</h1>
-    @if (_branchId is { } branchId && _report is null)
-    {
-        <CashBranchSelect Value="branchId" ValueChanged="BranchChangedAsync" />
-    }
-</header>
+<h1>Caja</h1>
 
 @if (Session.CurrentUser?.Role == UserRole.Marketing)
 {
@@ -27,60 +19,58 @@
 }
 else if (_report is not null)
 {
-    <p class="success" role="status"><span>Turno cerrado (Corte Z).</span></p>
-    <div class="report card"><CorteReport Report="_report" /></div>
+    <p class="success" role="status">Caja cerrada (Corte Z).</p>
+    <div class="report"><CorteReport Report="_report" /></div>
     <p><button type="button" class="primary" @onclick="DoneAsync">Listo</button></p>
 }
 else if (_loading)
 {
+    <CashTabs />
     <p>Cargando…</p>
-}
-else if (!OwnBranch)
-{
-    @if (_openReport is null)
-    {
-        <section class="shift card closed"><p class="lead">Esta sucursal no tiene un turno abierto.</p></section>
-    }
-    else
-    {
-        @ShiftOverview(_openReport, canClose: false)
-        <p class="hint">Estás viendo otra sucursal: solo se puede consultar. Contar, depositar y cerrar se hace en esa sucursal.</p>
-    }
 }
 else if (_open is null)
 {
-    <section class="shift card closed">
-        <h2><Icon Name="wallet" Size="20" /> Turno cerrado</h2>
-        <p class="lead">Para cobrar, registrar depósitos y retiros, abre un turno con el efectivo que tiene el cajón.</p>
+    <CashTabs />
+    <Panel Title="Caja cerrada">
+        <p class="hint">Para cobrar, registrar depósitos y retiros, abre la caja con el efectivo que tiene el cajón.</p>
         <form class="open" @onsubmit="OpenAsync">
-            <label class="field">Fondo inicial
-                <span class="money-input">
-                    <span aria-hidden="true">$</span>
-                    <input class="input" type="number" step="0.01" min="0" @bind="_openingCash" required />
-                </span>
+            <label>Fondo inicial
+                <input type="number" step="0.01" min="0" @bind="_openingCash" required />
             </label>
-            <button type="submit" class="primary" disabled="@_saving">Abrir turno</button>
+            <button type="submit" class="primary" disabled="@_saving">Abrir caja</button>
         </form>
-        @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
-    </section>
+        @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+    </Panel>
 }
 else
 {
-    @ShiftOverview(_openReport!, canClose: true)
-
     <CashTabs>
-        <button type="button" class="secondary" @onclick="() => _depositing = true">Realizar depósito</button>
+        <button type="button" class="primary" @onclick="() => _depositing = true">Realizar depósito</button>
     </CashTabs>
-    <p class="hint">
-        @if (CardsTab)
-        {
-            <text>La tarjeta esperada son los pagos con tarjeta menos los depósitos (cierres de lote) registrados.</text>
-        }
-        else
-        {
-            <text>El efectivo esperado es el fondo inicial + los pagos en efectivo − los retiros − los depósitos.</text>
-        }
-    </p>
+
+    <Panel Title="Caja abierta">
+        <Actions>
+            <button type="button" class="primary" @onclick="() => _closing = true">Cerrar caja</button>
+        </Actions>
+        <ChildContent>
+            <StatRow>
+                <StatCard Label="Sucursal" Value="@_open.BranchName" />
+                <StatCard Label="Abrió" Value="@_open.OpenedBy" Tone="green" />
+                <StatCard Label="Inicio de turno" Value="@Display.DateTime(_open.Shift.OpenedAtUtc)" Tone="grey" />
+                <StatCard Label="Fondo inicial" Value="@Display.Money(_open.Shift.OpeningCash)" />
+            </StatRow>
+            <p class="hint">
+                @if (CardsTab)
+                {
+                    <text>La tarjeta esperada son los pagos con tarjeta menos los depósitos (cierres de lote) registrados.</text>
+                }
+                else
+                {
+                    <text>El efectivo esperado es el fondo inicial + los pagos en efectivo − los retiros − los depósitos.</text>
+                }
+            </p>
+        </ChildContent>
+    </Panel>
 
     @if (CardsTab)
     {
@@ -103,16 +93,10 @@ else
     }
 }
 
-@if (_corteX is not null)
-{
-    <CorteXDialog Report="_corteX" AsOfUtc="_corteXAt" OnClose="() => _corteX = null" />
-}
-
 @code {
     /// <summary>
     /// "cards" for Tarjetas; empty for Efectivo. A route parameter, so Blazor updates the page when the
-    /// cashier switches tabs (the same page serves both addresses). /cash/closures is its own page:
-    /// a fixed route wins over a parameter.
+    /// cashier switches tabs (the same page serves both addresses).
     /// </summary>
     [Parameter] public string? Tab { get; set; }
 
@@ -121,10 +105,6 @@ else
     private string? _error;
     private decimal? _openingCash;
 
-    /// <summary>The branch shown: the user's own, or the one an Admin chose (read-only).</summary>
-    private Guid? _branchId;
-    /// <summary>The open shift so far (cards, breakdown); null without an open shift.</summary>
-    private ShiftReport? _openReport;
     private ShiftSummary? _open;
     /// <summary>The counts on screen. They start from the last saved ones and are shared by the tabs and the close.</summary>
     private Dictionary<decimal, int> _cashCount = [];
@@ -135,12 +115,8 @@ else
     private bool _closing;
     /// <summary>The Corte Z of the shift just closed.</summary>
     private ShiftReport? _report;
-    private ShiftReport? _corteX;
-    private DateTime _corteXAt;
-    private bool _takingCorteX;
 
     private bool CardsTab => string.Equals(Tab, "cards", StringComparison.OrdinalIgnoreCase);
-    private bool OwnBranch => _branchId is null || _branchId == Session.CurrentUser?.BranchId;
 
     /// <summary>Runs on the first visit and on every tab switch: reload, so each tab shows the latest numbers.</summary>
     protected override async Task OnParametersSetAsync() => await LoadAsync();
@@ -148,9 +124,8 @@ else
     private async Task LoadAsync()
     {
         if (Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
-        _branchId ??= user.BranchId;
-        _openReport = await ReportService.GetOpenReportAsync(user.Id, _branchId);
-        _open = OwnBranch ? _openReport?.Summary : null;
+        var shift = await ShiftService.GetOpenShiftAsync(user.BranchId);
+        _open = shift is null ? null : await ShiftService.GetSummaryAsync(shift.Id);
         // Take the saved counts only when the shift changes: a reload must not erase what the cashier is typing.
         if (_open is not null && _countsOf != _open.Shift.Id)
         {
@@ -159,26 +134,6 @@ else
             _countsOf = _open.Shift.Id;
         }
         _loading = false;
-    }
-
-    private async Task BranchChangedAsync(Guid branchId)
-    {
-        (_branchId, _loading, _error) = (branchId, true, null);
-        await LoadAsync();
-    }
-
-    /// <summary>Corte X: the shift so far, recorded in the audit log. The shift stays open.</summary>
-    private async Task CorteXAsync()
-    {
-        if (_takingCorteX) return;
-        _takingCorteX = true;
-        try
-        {
-            _corteXAt = DateTime.UtcNow;
-            _corteX = await ReportService.GetCorteXAsync(Session.CurrentUser!.Id, _branchId);
-            if (_corteX is null) await LoadAsync();   // the shift was closed meanwhile
-        }
-        finally { _takingCorteX = false; }
     }
 
     private async Task OpenAsync()
@@ -210,46 +165,4 @@ else
         _report = null;
         await LoadAsync();
     }
-
-    /// <summary>The cards and the "Turno abierto" card, like a small React component in the same file.</summary>
-    private RenderFragment ShiftOverview(ShiftReport report, bool canClose) => __builder =>
-    {
-        var summary = report.Summary;
-        var others = summary.PaymentsByMethod.Where(p => p.Key is not (PaymentMethod.Cash or PaymentMethod.Card)).Sum(p => p.Value);
-        <StatRow>
-            <StatCard Label="Tickets" Value="@report.Sales.Tickets.ToString()" />
-            <StatCard Label="Venta" Value="@Display.Money(report.Sales.NetSales)" Tone="green" />
-            <StatCard Label="Cobrado" Value="@Display.Money(report.Sales.CollectedTotal)" Tone="grey" />
-            <StatCard Label="Efectivo" Value="@Display.Money(summary.CashPayments)" Tone="grey" />
-        </StatRow>
-
-        <section class="shift card">
-            <h2><span class="dot" aria-hidden="true"></span><Icon Name="wallet" Size="20" /> Turno abierto</h2>
-            <dl class="facts">
-                <div><dt>Cajero</dt><dd>@summary.OpenedBy</dd></div>
-                <div><dt>Apertura</dt><dd>@Display.DateTime(summary.Shift.OpenedAtUtc)</dd></div>
-                <div><dt>Fondo inicial</dt><dd>@Display.Money(summary.Shift.OpeningCash)</dd></div>
-                <div><dt>Sucursal</dt><dd>@summary.BranchName</dd></div>
-            </dl>
-            <div class="breakdown">
-                <h3>Desglose del turno</h3>
-                <dl>
-                    <div><dt>Fondo inicial</dt><dd>@Display.Money(summary.Shift.OpeningCash)</dd></div>
-                    <div><dt>Ingresos efectivo</dt><dd class="income">+@Display.Money(summary.CashPayments)</dd></div>
-                    <div><dt>Retiros</dt><dd>−@Display.Money(summary.WithdrawalsTotal)</dd></div>
-                    <div><dt>Depósitos de efectivo</dt><dd>−@Display.Money(summary.CashDeposits)</dd></div>
-                    <div class="total"><dt>Efectivo esperado en caja</dt><dd>@Display.Money(summary.ExpectedCash)</dd></div>
-                    <div class="aside"><dt>Ingresos tarjeta</dt><dd>@Display.Money(summary.CardPayments)</dd></div>
-                    <div class="aside"><dt>Otros ingresos (link)</dt><dd>@Display.Money(others)</dd></div>
-                </dl>
-            </div>
-            <div class="shift-actions">
-                <button type="button" class="secondary" disabled="@_takingCorteX" @onclick="CorteXAsync"><Icon Name="receipt" Size="18" /> Corte X</button>
-                @if (canClose)
-                {
-                    <button type="button" class="primary" @onclick="() => _closing = true"><Icon Name="wallet" Size="18" /> Corte Z — Cerrar turno</button>
-                }
-            </div>
-        </section>
-    };
 }

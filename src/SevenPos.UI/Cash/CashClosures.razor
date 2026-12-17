@@ -1,4 +1,4 @@
-@page "/cash/closures"
+@page "/shifts/history"
 @layout PosLayout
 @implements IAsyncDisposable
 @inject ShiftReportService ReportService
@@ -7,7 +7,7 @@
 @inject IServiceProvider Services
 @inject Microsoft.Extensions.Logging.ILoggerFactory LoggerFactory
 
-@* Caja › Historial de cortes: the branch's closed shifts, 20 per page, newest first. Each one can be seen (Ver),
+@* Operaciones › Historial de cortes: the branch's closed shifts, 20 per page, newest first. Each one can be seen (Ver),
    printed (Imprimir) or saved as an HTML file (Archivo). An Admin chooses the branch. Rules: docs/features/shift-closures.md. *@
 
 <PageTitle>Historial de cortes · 7Pos</PageTitle>
