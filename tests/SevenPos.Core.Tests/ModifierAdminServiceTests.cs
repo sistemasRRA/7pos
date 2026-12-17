@@ -32,7 +32,7 @@ public class ModifierAdminServiceTests : IDisposable
     {
         _modifiers = new ModifierAdminService(_database, _clock);
         _prices = new PriceListService(_database, _clock);
-        _branch = new Branch { Name = "Leones", Code = "LEO", PriceListId = _listA.Id };
+        _branch = new Branch { Name = "Leones", Code = "LEO", Services = TestBranches.Selling(_listA, _dryCleaning, _ironing) };
         _medium = new Modifier { ModifierGroupId = _size.Id, Name = "Mediano", ChargeType = ChargeType.Percentage, ChargeValue = 15, SortOrder = 1 };
         _kingSize = new Modifier { ModifierGroupId = _size.Id, Name = "Queen / King", ChargeType = ChargeType.Percentage, ChargeValue = 20, SortOrder = 2 };
         _linen = new Modifier { ModifierGroupId = _fabric.Id, Name = "Lino", ChargeType = ChargeType.Percentage, ChargeValue = 15, SortOrder = 1 };

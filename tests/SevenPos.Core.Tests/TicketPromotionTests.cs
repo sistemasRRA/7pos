@@ -39,8 +39,8 @@ public class TicketPromotionTests : IDisposable
     {
         _tickets = new TicketService(_database, new PriceListService(_database, _clock), _clock);
         _promotions = new PromotionService(_database, _clock);
-        _branch = new Branch { Name = "Santa Fe", Code = "SFE", PriceListId = _listA.Id };
-        _otherBranch = new Branch { Name = "Leones", Code = "LEO", PriceListId = _listA.Id };
+        _branch = new Branch { Name = "Santa Fe", Code = "SFE", Services = TestBranches.Selling(_listA, _dryCleaning, _ironing) };
+        _otherBranch = new Branch { Name = "Leones", Code = "LEO", Services = TestBranches.Selling(_listA, _dryCleaning, _ironing) };
         _shirt = new Product { ServiceLineId = _dryCleaning.Id, CategoryId = _clothes.Id, Name = "CAMISA", BasePrice = 100 };
         _coat = new Product { ServiceLineId = _dryCleaning.Id, CategoryId = _clothes.Id, Name = "ABRIGO", BasePrice = 200 };
         _ironedShirt = new Product { ServiceLineId = _ironing.Id, CategoryId = _clothes.Id, Name = "CAMISA", BasePrice = 50 };
@@ -109,7 +109,7 @@ public class TicketPromotionTests : IDisposable
         await using var db = _database.CreateDbContext();
         for (var i = 0; i < 4; i++)
         {
-            var branch = new Branch { Name = $"Sucursal {i}", Code = $"S{i}", PriceListId = _listA.Id };
+            var branch = new Branch { Name = $"Sucursal {i}", Code = $"S{i}", Services = TestBranches.Selling(_listA, _dryCleaning, _ironing) };
             var cashier = new User { Name = $"Cajero {i}", PinHash = "x", Role = UserRole.Cashier, BranchId = branch.Id };
             db.Branches.Add(branch);
             db.Users.Add(cashier);

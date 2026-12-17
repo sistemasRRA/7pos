@@ -316,6 +316,55 @@ namespace SevenPos.Core.Data.Migrations
                     b.ToTable("shifts", (string)null);
                 });
 
+            modelBuilder.Entity("SevenPos.Core.Catalog.BranchServiceLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime>("LastModifiedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified_utc");
+
+                    b.Property<Guid>("PriceListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("price_list_id");
+
+                    b.Property<Guid>("ServiceLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_line_id");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sync_status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_branch_service_lines");
+
+                    b.HasIndex("PriceListId")
+                        .HasDatabaseName("ix_branch_service_lines_price_list_id");
+
+                    b.HasIndex("ServiceLineId")
+                        .HasDatabaseName("ix_branch_service_lines_service_line_id");
+
+                    b.HasIndex("BranchId", "ServiceLineId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_branch_service_lines_branch_id_service_line_id")
+                        .HasFilter("is_active");
+
+                    b.ToTable("branch_service_lines", (string)null);
+                });
+
             modelBuilder.Entity("SevenPos.Core.Catalog.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1040,6 +1089,11 @@ namespace SevenPos.Core.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Address")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("address");
+
                     b.Property<string>("AlertEmails")
                         .HasColumnType("text")
                         .HasColumnName("alert_emails");
@@ -1049,6 +1103,11 @@ namespace SevenPos.Core.Data.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasColumnName("code");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("email");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -1063,9 +1122,10 @@ namespace SevenPos.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
-                    b.Property<Guid?>("PriceListId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("price_list_id");
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phone");
 
                     b.Property<string>("SyncStatus")
                         .IsRequired()
@@ -1078,9 +1138,6 @@ namespace SevenPos.Core.Data.Migrations
                     b.HasIndex("Code")
                         .IsUnique()
                         .HasDatabaseName("ix_branches_code");
-
-                    b.HasIndex("PriceListId")
-                        .HasDatabaseName("ix_branches_price_list_id");
 
                     b.ToTable("branches", (string)null);
                 });
@@ -1939,6 +1996,36 @@ namespace SevenPos.Core.Data.Migrations
                     b.Navigation("CashCount");
                 });
 
+            modelBuilder.Entity("SevenPos.Core.Catalog.BranchServiceLine", b =>
+                {
+                    b.HasOne("SevenPos.Core.Organization.Branch", "Branch")
+                        .WithMany("Services")
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_branch_service_lines_branches_branch_id");
+
+                    b.HasOne("SevenPos.Core.Catalog.PriceList", "PriceList")
+                        .WithMany()
+                        .HasForeignKey("PriceListId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_branch_service_lines_price_lists_price_list_id");
+
+                    b.HasOne("SevenPos.Core.Catalog.ServiceLine", "ServiceLine")
+                        .WithMany()
+                        .HasForeignKey("ServiceLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_branch_service_lines_service_lines_service_line_id");
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("PriceList");
+
+                    b.Navigation("ServiceLine");
+                });
+
             modelBuilder.Entity("SevenPos.Core.Catalog.Modifier", b =>
                 {
                     b.HasOne("SevenPos.Core.Catalog.ModifierGroup", "Group")
@@ -2107,17 +2194,6 @@ namespace SevenPos.Core.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_audit_logs_users_user_id");
-                });
-
-            modelBuilder.Entity("SevenPos.Core.Organization.Branch", b =>
-                {
-                    b.HasOne("SevenPos.Core.Catalog.PriceList", "PriceList")
-                        .WithMany()
-                        .HasForeignKey("PriceListId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_branches_price_lists_price_list_id");
-
-                    b.Navigation("PriceList");
                 });
 
             modelBuilder.Entity("SevenPos.Core.Organization.User", b =>
@@ -2339,6 +2415,11 @@ namespace SevenPos.Core.Data.Migrations
             modelBuilder.Entity("SevenPos.Core.Guests.Guest", b =>
                 {
                     b.Navigation("Addresses");
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Organization.Branch", b =>
+                {
+                    b.Navigation("Services");
                 });
 
             modelBuilder.Entity("SevenPos.Core.Promotions.Promotion", b =>

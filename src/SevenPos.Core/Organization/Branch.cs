@@ -9,10 +9,14 @@ public class Branch : SyncEntity
     /// <summary>Up to 5 comma-separated emails for shift/alert reports.</summary>
     public string? AlertEmails { get; set; }
 
+    public string? Address { get; set; }
+    public string? Phone { get; set; }
+    /// <summary>The branch's own email (Correo de la sucursal), lower case.</summary>
+    public string? Email { get; set; }
+
     /// <summary>
-    /// Doc: Matriz_Precios_ID. The price list this branch sells from. A branch without
-    /// a list sells nothing: products without a price are never offered (ADR 0011).
+    /// Doc: Matriz_Precios_ID, now per service (ADR 0020): the services this branch offers, each with the
+    /// price list it sells from. A branch without services sells nothing.
     /// </summary>
-    public Guid? PriceListId { get; set; }
-    public PriceList? PriceList { get; set; }
+    public List<BranchServiceLine> Services { get; set; } = [];
 }

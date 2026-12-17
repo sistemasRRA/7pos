@@ -43,12 +43,11 @@ public class DatabaseTests : IDisposable
     }
 
     [Fact]
-    public async Task SeedData_TheBranchSellsFromListA()
+    public async Task SeedData_TheBranchSellsEveryServiceFromListA()
     {
         await SeedAsync();
 
-        var branch = await _db.Branches.Include(b => b.PriceList).SingleAsync();
-        Assert.Equal("Lista A", branch.PriceList!.Name);
+        Assert.Equal(await ActiveServicesFromListAAsync(), await DemoBranchServicesAsync(_db));
     }
 
     [Fact]
@@ -61,7 +60,7 @@ public class DatabaseTests : IDisposable
         var oldList = new PriceList { Name = "Lista General" };
         _db.AddRange(branch, category, line, oldList);
         _db.Products.Add(new Product { ServiceLineId = line.Id, Name = "Camisa de vestir", BasePrice = 50, CategoryId = category.Id });
-        branch.PriceListId = oldList.Id;
+        branch.Services = [new BranchServiceLine { ServiceLineId = line.Id, PriceListId = oldList.Id }];
         await _db.SaveChangesAsync();
 
         await SeedAsync();
@@ -70,7 +69,8 @@ public class DatabaseTests : IDisposable
         Assert.False((await db.Products.SingleAsync(p => p.Name == "Camisa de vestir")).IsActive);
         Assert.False((await db.ServiceLines.SingleAsync(l => l.Name == "General")).IsActive);
         Assert.False((await db.PriceLists.SingleAsync(l => l.Name == "Lista General")).IsActive);
-        Assert.Equal("Lista A", (await db.Branches.Include(b => b.PriceList).SingleAsync()).PriceList!.Name);
+        // Its old service and list are gone; it sells every active service from list A.
+        Assert.Equal(await ActiveServicesFromListAAsync(), await DemoBranchServicesAsync(db));
         Assert.Equal(136, await db.Products.CountAsync(p => p.IsActive));
     }
 
@@ -166,4 +166,14 @@ public class DatabaseTests : IDisposable
         _db.ChangeTracker.Clear();
         Assert.Equal(0.30m, (await _db.Products.FindAsync(product.Id))!.BasePrice);
     }
+
+    /// <summary>"Tintorería → Lista A" for each active service line, by name.</summary>
+    private async Task<List<string>> ActiveServicesFromListAAsync()
+    {
+        await using var db = _database.CreateDbContext();
+        return (await db.ServiceLines.Where(l => l.IsActive).Select(l => l.Name).ToListAsync()).Order().Select(n => $"{n} → Lista A").ToList();
+    }
+
+    private static async Task<List<string>> DemoBranchServicesAsync(PosDbContext db) =>
+        (await db.BranchServiceLines.Where(s => s.IsActive).Select(s => s.ServiceLine!.Name + " → " + s.PriceList!.Name).ToListAsync()).Order().ToList();
 }

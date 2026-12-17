@@ -30,7 +30,7 @@ public class CatalogAdminServiceTests : IDisposable
     {
         _catalog = new CatalogAdminService(_database, _clock);
         _prices = new PriceListService(_database, _clock);
-        _branch = new Branch { Name = "Leones", Code = "LEO", PriceListId = _listA.Id };
+        _branch = new Branch { Name = "Leones", Code = "LEO", Services = TestBranches.Selling(_listA, _dryCleaning, _ironing) };
         // Shared modifiers (ADR 0018): Mediano applies to both services, Queen / King to Tintorería, Rígido to Planchado.
         _size = new ModifierGroup { Name = "Tamaño", SortOrder = 1 };
         _starch = new ModifierGroup { Name = "Almidón", SortOrder = 6 };

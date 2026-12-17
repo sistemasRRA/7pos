@@ -22,6 +22,7 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
     public DbSet<ProductModifier> ProductModifiers => Set<ProductModifier>();
     public DbSet<PriceList> PriceLists => Set<PriceList>();
     public DbSet<PriceListItem> PriceListItems => Set<PriceListItem>();
+    public DbSet<BranchServiceLine> BranchServiceLines => Set<BranchServiceLine>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<Garment> Garments => Set<Garment>();
     public DbSet<GarmentModifier> GarmentModifiers => Set<GarmentModifier>();
@@ -44,6 +45,11 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
     {
         b.Entity<Branch>().HasIndex(x => x.Code).IsUnique();
         b.Entity<Branch>().Property(x => x.Code).HasMaxLength(10);
+        b.Entity<Branch>().Property(x => x.Address).HasMaxLength(BranchService.MaxAddressLength);
+        b.Entity<Branch>().Property(x => x.Phone).HasMaxLength(BranchService.MaxPhoneLength);
+        b.Entity<Branch>().Property(x => x.Email).HasMaxLength(BranchService.MaxEmailLength);
+        // One active row per branch and service (ADR 0020).
+        b.Entity<BranchServiceLine>().HasIndex(x => new { x.BranchId, x.ServiceLineId }).IsUnique().HasFilter("is_active");
         b.Entity<Guest>().HasIndex(x => x.Phone).IsUnique();
         // Rows created before this column existed get the migration time, not year 1.
         b.Entity<Guest>().Property(x => x.CreatedAtUtc).HasDefaultValueSql("now()");

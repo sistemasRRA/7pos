@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using SevenPos.Core.Data;
@@ -17,13 +19,22 @@ public sealed class TestDatabase : IDbContextFactory<PosDbContext>, IDisposable
     private readonly string _serverConnectionString;
     private readonly DbContextOptions<PosDbContext> _options;
 
-    public TestDatabase()
+    /// <param name="migration">Migrate only up to this migration (to test a later migration's data changes); null: all.</param>
+    public TestDatabase(string? migration = null)
     {
         var server = new NpgsqlConnectionStringBuilder(ServerConnectionString());
         _serverConnectionString = new NpgsqlConnectionStringBuilder(server.ConnectionString) { Database = "postgres" }.ConnectionString;
         _connectionString = new NpgsqlConnectionStringBuilder(server.ConnectionString) { Database = _name }.ConnectionString;
         _options = PosDatabase.CreateOptions(_connectionString);
 
+        using var db = CreateDbContext();
+        if (migration is null) db.Database.Migrate();
+        else db.GetService<IMigrator>().Migrate(migration);
+    }
+
+    /// <summary>Runs the remaining migrations (after a constructor that stopped at an earlier one).</summary>
+    public void MigrateToLatest()
+    {
         using var db = CreateDbContext();
         db.Database.Migrate();
     }

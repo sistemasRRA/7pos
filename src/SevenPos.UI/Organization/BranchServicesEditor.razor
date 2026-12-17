@@ -1,0 +1,72 @@
+@* Which services a branch offers and the price list each one sells from (ADR 0020): a row per service of
+   Servicios, with a tick and a list. Used by the Sucursales pop-up (Admin) and by Precios (Mercadotecnia). *@
+
+<div class="services">
+    <div class="services-bar">
+        <span class="count">@Chosen.Count de @Services.Count servicios</span>
+        <button type="button" class="link" disabled="@(Chosen.Count == Services.Count || Lists.Count == 0)" @onclick="ChooseAll">Elegir todos</button>
+        <button type="button" class="link" disabled="@(Chosen.Count == 0)" @onclick="Chosen.Clear">Quitar todos</button>
+    </div>
+    @if (Services.Count == 0)
+    {
+        <p class="hint">No hay servicios. Créalos en Catálogo › Servicios.</p>
+    }
+    <ul class="rows" role="group" aria-label="Servicios de la sucursal">
+        @foreach (var service in Services)
+        {
+            var on = Chosen.TryGetValue(service.Id, out var listId);
+            <li class="row @(on ? "on" : "")">
+                <label class="check">
+                    <input type="checkbox" checked="@on" @onchange="e => Toggle(service.Id, e.Value is true)" />
+                    <span>@service.Name</span>
+                </label>
+                <select class="input" disabled="@(!on)" aria-label="Lista de precios de @service.Name" @onchange="e => SetList(service.Id, e)">
+                    @if (!on) { <option value="" selected>Sin vender</option> }
+                    @foreach (var list in Lists)
+                    {
+                        <option value="@list.Id" selected="@(on && list.Id == listId)">@Label(list)</option>
+                    }
+                </select>
+            </li>
+        }
+    </ul>
+    <p class="hint">La sucursal solo vende los servicios elegidos, cada uno con los precios de su lista.</p>
+</div>
+
+@code {
+    /// <summary>The active services (Servicios), in their order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ServiceRow> Services { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<PriceList> Lists { get; set; } = [];
+    /// <summary>Service id → price list id, edited in place by this component.</summary>
+    [Parameter, EditorRequired] public Dictionary<Guid, Guid> Chosen { get; set; } = [];
+
+    public static string Label(PriceList list) =>
+        PriceTiers.IsDerived(list.Tier) ? $"{list.Name} ({PriceTiers.Describe(list.Tier)})" : list.Name;
+
+    /// <summary>A newly ticked service takes the list most used by the others (usually the branch's zone), else list A.</summary>
+    private Guid DefaultList
+    {
+        get
+        {
+            var mostUsed = Chosen.Values.GroupBy(id => id).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
+            return mostUsed != Guid.Empty ? mostUsed : (Lists.FirstOrDefault(l => l.Tier == PriceTier.A) ?? Lists[0]).Id;
+        }
+    }
+
+    private void Toggle(Guid serviceId, bool on)
+    {
+        if (!on) Chosen.Remove(serviceId);
+        else if (Lists.Count > 0) Chosen[serviceId] = DefaultList;
+    }
+
+    private void SetList(Guid serviceId, ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value as string, out var listId)) Chosen[serviceId] = listId;
+    }
+
+    private void ChooseAll()
+    {
+        var list = DefaultList;
+        foreach (var service in Services) Chosen.TryAdd(service.Id, list);
+    }
+}

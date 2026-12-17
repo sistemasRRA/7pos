@@ -71,8 +71,14 @@ public static class SeedData
         var marketing = await db.Users.FirstAsync(u => u.Role == UserRole.Marketing);
         await importer.Import2026Async(marketing.Id);
 
+        // A branch's services from retired lines or lists stop; a branch left with none sells every service from list A.
         var listA = await db.PriceLists.SingleAsync(l => l.Name == "Lista A");
-        await db.Branches.ForEachAsync(b => b.PriceListId = listA.Id);
+        await db.BranchServiceLines.Where(s => s.IsActive && (!s.ServiceLine!.IsActive || !s.PriceList!.IsActive))
+            .ForEachAsync(s => s.IsActive = false);
+        await db.SaveChangesAsync();
+        var lines = await db.ServiceLines.Where(l => l.IsActive).Select(l => l.Id).ToListAsync();
+        foreach (var branch in await db.Branches.Where(b => !b.Services.Any(s => s.IsActive)).ToListAsync())
+            db.BranchServiceLines.AddRange(lines.Select(line => new BranchServiceLine { BranchId = branch.Id, ServiceLineId = line, PriceListId = listA.Id }));
         await db.SaveChangesAsync();
     }
 }

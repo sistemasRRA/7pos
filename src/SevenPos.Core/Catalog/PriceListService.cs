@@ -18,7 +18,11 @@ public record PriceHistoryEntry(decimal Price, DateTime EffectiveFromUtc, string
 /// </summary>
 public enum PriceChangeError { NotAllowed, PriceListNotFound, ProductNotFound, InvalidPrice, EffectiveDateInPast, DerivedList, PriceTooLow }
 
-public enum BranchListError { NotAllowed, BranchNotFound, PriceListNotFound }
+/// <summary>ServiceNotFound: not an active service. DuplicateService: the same service twice in one branch.</summary>
+public enum BranchListError { NotAllowed, BranchNotFound, PriceListNotFound, ServiceNotFound, DuplicateService }
+
+/// <summary>A service the branch offers and the list it sells from (ADR 0020).</summary>
+public record BranchServiceInput(Guid ServiceLineId, Guid PriceListId);
 
 public record PriceChangeResult(PriceListItem? Item, PriceChangeError? Error)
 {
@@ -32,18 +36,27 @@ public record PriceChangeResult(PriceListItem? Item, PriceChangeError? Error)
 public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimeProvider clock)
 {
     /// <summary>
-    /// What a branch can sell right now: active products that have a price in the
-    /// branch's list, at the latest price already in effect. Sorted by category, then name.
+    /// What a branch can sell right now: the active products of the services it offers that have a price
+    /// in that service's list, at the latest price already in effect (ADR 0020). Sorted by service, category, name.
     /// </summary>
     public async Task<List<CatalogEntry>> GetBranchCatalogAsync(Guid branchId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        var priceListId = await db.Branches.Where(b => b.Id == branchId).Select(b => b.PriceListId).SingleOrDefaultAsync();
-        if (priceListId is null) return [];
+        var services = await db.BranchServiceLines
+            .Where(s => s.BranchId == branchId && s.IsActive)
+            .Select(s => new { s.ServiceLineId, s.PriceListId })
+            .ToListAsync();
+        if (services.Count == 0) return [];
 
-        var prices = await CurrentPricesAsync(db, priceListId.Value);
+        // Product id → price, through the list of the product's service in this branch.
+        var listOfService = services.ToDictionary(s => s.ServiceLineId, s => s.PriceListId);
+        var pricesByList = new Dictionary<Guid, Dictionary<Guid, decimal>>();
+        foreach (var listId in listOfService.Values.Distinct())
+            pricesByList[listId] = await CurrentPricesAsync(db, listId);
+
+        var serviceIds = listOfService.Keys.ToList();
         var products = await db.Products
-            .Where(p => p.IsActive && prices.Keys.Contains(p.Id))
+            .Where(p => p.IsActive && serviceIds.Contains(p.ServiceLineId))
             .Include(p => p.ServiceLine)
             .Include(p => p.Category)
             .Include(p => p.Modifiers.Where(pm => pm.IsActive && pm.Modifier!.IsActive && pm.Modifier.Group!.IsActive))
@@ -53,8 +66,9 @@ public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimePro
             .ToListAsync();
 
         return products
+            .Where(p => pricesByList[listOfService[p.ServiceLineId]].ContainsKey(p.Id))
             .OrderBy(p => p.ServiceLine!.SortOrder).ThenBy(p => p.Category!.Name).ThenBy(p => p.Name)
-            .Select(p => new CatalogEntry(p, prices[p.Id]))
+            .Select(p => new CatalogEntry(p, pricesByList[listOfService[p.ServiceLineId]][p.Id]))
             .ToList();
     }
 
@@ -92,44 +106,77 @@ public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimePro
             upcoming.TryGetValue(p.Id, out next) ? next.EffectiveFromUtc : null)).ToList();
     }
 
-    /// <summary>Active branches with the list (area) each one sells from, by name.</summary>
+    /// <summary>Active branches by name, each with its active services (in service order) and their lists.</summary>
     public async Task<List<Branch>> GetBranchesAsync()
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        return await db.Branches.Where(b => b.IsActive).Include(b => b.PriceList)
-            .OrderBy(b => b.Name).AsNoTracking().ToListAsync();
+        var branches = await db.Branches.Where(b => b.IsActive)
+            .Include(b => b.Services.Where(s => s.IsActive)).ThenInclude(s => s.ServiceLine)
+            .Include(b => b.Services.Where(s => s.IsActive)).ThenInclude(s => s.PriceList)
+            .OrderBy(b => b.Name).AsNoTracking().AsSplitQuery().ToListAsync();
+        foreach (var branch in branches)
+            branch.Services = branch.Services.OrderBy(s => s.ServiceLine!.SortOrder).ThenBy(s => s.ServiceLine!.Name).ToList();
+        return branches;
     }
 
     /// <summary>
-    /// Sets which price list a branch sells from: the list of the area where it is located.
-    /// Only a catalog editor (Admin or Marketing, ADR 0017); written to the audit log as BRANCH_PRICE_LIST_CHANGED.
-    /// Returns null when it worked.
+    /// Sets exactly which services a branch offers and the list each sells from (ADR 0020): rows not given are
+    /// deactivated, a service given again reuses its row. Only a catalog editor (Admin or Marketing, ADR 0017);
+    /// audited as BRANCH_SERVICES_CHANGED when something changed. Returns null when it worked.
     /// </summary>
-    public async Task<BranchListError?> AssignBranchListAsync(Guid actorUserId, Guid branchId, Guid priceListId)
+    public async Task<BranchListError?> SetBranchServicesAsync(Guid actorUserId, Guid branchId, IReadOnlyList<BranchServiceInput> services)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
         if (!CatalogEditors.CanEdit(actor)) return BranchListError.NotAllowed;
 
-        var branch = await db.Branches.Include(b => b.PriceList).SingleOrDefaultAsync(b => b.Id == branchId && b.IsActive);
+        var branch = await db.Branches.Include(b => b.Services).ThenInclude(s => s.ServiceLine)
+            .Include(b => b.Services).ThenInclude(s => s.PriceList)
+            .SingleOrDefaultAsync(b => b.Id == branchId && b.IsActive);
         if (branch is null) return BranchListError.BranchNotFound;
+        if (services.Select(s => s.ServiceLineId).Distinct().Count() != services.Count) return BranchListError.DuplicateService;
 
-        var list = await db.PriceLists.SingleOrDefaultAsync(l => l.Id == priceListId && l.IsActive);
-        if (list is null) return BranchListError.PriceListNotFound;
-        if (branch.PriceListId == list.Id) return null;
+        var serviceIds = services.Select(s => s.ServiceLineId).ToList();
+        var lines = await db.ServiceLines.Where(l => l.IsActive && serviceIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id);
+        if (lines.Count != serviceIds.Count) return BranchListError.ServiceNotFound;
+        var listIds = services.Select(s => s.PriceListId).Distinct().ToList();
+        var lists = await db.PriceLists.Where(l => l.IsActive && listIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id);
+        if (lists.Count != listIds.Count) return BranchListError.PriceListNotFound;
 
+        var before = Describe(branch.Services.Where(s => s.IsActive));
+        foreach (var row in branch.Services.Where(s => s.IsActive && !serviceIds.Contains(s.ServiceLineId)))
+            row.IsActive = false;
+        foreach (var wanted in services)
+        {
+            // The active row if there is one, else the newest inactive one, else a new row.
+            var row = branch.Services.Where(s => s.ServiceLineId == wanted.ServiceLineId)
+                .OrderByDescending(s => s.IsActive).ThenByDescending(s => s.LastModifiedUtc).FirstOrDefault();
+            if (row is null)
+            {
+                // Added through the DbSet: its Id is already set, so as a collection item EF would take it for an existing row.
+                row = new BranchServiceLine { BranchId = branch.Id, ServiceLineId = wanted.ServiceLineId };
+                db.BranchServiceLines.Add(row);
+            }
+            (row.PriceListId, row.PriceList, row.ServiceLine, row.IsActive) = (wanted.PriceListId, lists[wanted.PriceListId], lines[wanted.ServiceLineId], true);
+        }
+
+        var after = Describe(branch.Services.Where(s => s.IsActive));
+        if (after == before) return null;
         db.AuditLogs.Add(new AuditLog
         {
             UserId = actor.Id,
             BranchId = branch.Id,
-            Action = "BRANCH_PRICE_LIST_CHANGED",
-            OldValue = branch.PriceList is null ? null : JsonSerializer.Serialize(new { branch = branch.Name, priceList = branch.PriceList.Name }),
-            NewValue = JsonSerializer.Serialize(new { branch = branch.Name, priceList = list.Name }),
+            Action = "BRANCH_SERVICES_CHANGED",
+            OldValue = JsonSerializer.Serialize(new { branch = branch.Name, services = before }),
+            NewValue = JsonSerializer.Serialize(new { branch = branch.Name, services = after }),
             CreatedAtUtc = clock.GetUtcNow().UtcDateTime,
         });
-        branch.PriceListId = list.Id;
         await db.SaveChangesAsync();
         return null;
+
+        // "Planchado → Lista A, Tintorería → Lista AA", by service name, so the same services compare equal.
+        static string Describe(IEnumerable<BranchServiceLine> rows) =>
+            string.Join(", ", rows.Select(r => $"{r.ServiceLine!.Name} → {r.PriceList!.Name}").Order());
     }
 
     /// <summary>
