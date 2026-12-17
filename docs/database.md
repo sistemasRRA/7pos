@@ -29,6 +29,15 @@ erDiagram
         text sync_status
         bool is_active
     }
+    branch_service_lines {
+        uuid id PK
+        uuid branch_id FK
+        uuid service_line_id FK
+        uuid price_list_id FK
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
+    }
     branches {
         uuid id PK
         text name
@@ -36,8 +45,10 @@ erDiagram
         timestamptz last_modified_utc
         text sync_status
         bool is_active
-        uuid price_list_id FK "nullable"
         varchar code UK
+        varchar address "nullable"
+        varchar email "nullable"
+        varchar phone "nullable"
     }
     cash_withdrawals {
         uuid id PK
@@ -347,6 +358,7 @@ erDiagram
 
     branches ||--o{ attendances : "branch_id"
     branches ||--o{ audit_logs : "branch_id"
+    branches ||--o{ branch_service_lines : "branch_id"
     branches |o--o{ promotions : "branch_id"
     branches ||--o{ shifts : "branch_id"
     branches ||--o{ tickets : "branch_id"
@@ -362,7 +374,7 @@ erDiagram
     modifiers ||--o{ garment_modifiers : "modifier_id"
     modifiers ||--o{ modifier_service_lines : "modifier_id"
     modifiers ||--o{ product_modifiers : "modifier_id"
-    price_lists |o--o{ branches : "price_list_id"
+    price_lists ||--o{ branch_service_lines : "price_list_id"
     price_lists ||--o{ price_list_items : "price_list_id"
     products ||--o{ garments : "product_id"
     products ||--o{ price_list_items : "product_id"
@@ -371,6 +383,7 @@ erDiagram
     promotions ||--o{ coupons : "promotion_id"
     promotions ||--o{ promotion_targets : "promotion_id"
     promotions ||--o{ ticket_discounts : "promotion_id"
+    service_lines ||--o{ branch_service_lines : "service_line_id"
     service_lines ||--o{ modifier_service_lines : "service_line_id"
     service_lines ||--o{ products : "service_line_id"
     service_lines |o--o{ promotion_targets : "service_line_id"

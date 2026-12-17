@@ -1,15 +1,15 @@
 # Price lists
 
 ## What it does
-Mercadotecnia and Admin set the price of every product in **Lista A** ([ADR 0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)), here or in the product pop-up of [Productos](catalog-admin.md). The other lists follow it by a fixed amount: **Lista AA +$10, Lista B −$10, Lista C −$20** ([ADR 0016](../decisions/0016-price-lists-follow-list-a.md)). Each branch sells from one list, so branches in different zones charge different prices. Branch staff can never create items or type a price ([ADR 0011](../decisions/0011-only-marketing-controls-catalog-and-prices.md), [0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)). All prices include IVA ([ADR 0010](../decisions/0010-prices-include-iva.md)).
+Mercadotecnia and Admin set the price of every product in **Lista A** ([ADR 0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)), here or in the product pop-up of [Productos](catalog-admin.md). The other lists follow it by a fixed amount: **Lista AA +$10, Lista B −$10, Lista C −$20** ([ADR 0016](../decisions/0016-price-lists-follow-list-a.md)). Each branch sells **each of its services from one list** ([ADR 0020](../decisions/0020-price-list-per-branch-service.md)), so branches in different zones charge different prices. Branch staff can never create items or type a price ([ADR 0011](../decisions/0011-only-marketing-controls-catalog-and-prices.md), [0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)). All prices include IVA ([ADR 0010](../decisions/0010-prices-include-iva.md)).
 
 ## Rules
 
 **What a branch sells** (`PriceListService.GetBranchCatalogAsync`)
-1. Only **active products that have a price in the branch's list**. Anything else is not offered.
+1. Only **active products of the services the branch offers** that have a price in **that service's list** in the branch. Anything else is not offered, and the ticket server refuses it.
 2. The price is the **latest one already in effect**. A price scheduled for a future date applies only once that moment arrives.
-3. Each branch sees the prices of **its own** list.
-4. A branch without a list sells nothing, and the catalog asks staff to contact Marketing.
+3. Each branch sees, for each service, the prices of the list it chose for that service.
+4. A branch without services sells nothing, and the catalog asks staff to contact Marketing.
 
 **Lists that follow list A** (`PriceTiers`, ADR 0016)
 5. Each list has a **tier**: A, AA, B or C. Only one active list per tier (unique index).
@@ -33,7 +33,7 @@ Mercadotecnia and Admin set the price of every product in **Lista A** ([ADR 0017
 - Percentage extras (Almidón, Urgente…) apply to the branch's list price, so they follow the list. A fixed-amount extra costs the same in every list (question for the client).
 - If there is no active list A, the other lists have no prices and their branches sell nothing.
 - Two price changes for the same product at the exact same instant would violate the unique index. This is practically impossible from the screen.
-- Sample data: development databases load Marketing's 2026 lists (A, AA, B, C) and put every branch on Lista A, plus a Marketing user "Mercadotecnia" with PIN 5678 ([real catalog](real-catalog.md)). Sample data is **never** loaded in production.
+- Sample data: development databases load Marketing's 2026 lists (A, AA, B, C) and give every branch every active service from Lista A, plus a Marketing user "Mercadotecnia" with PIN 5678 ([real catalog](real-catalog.md)). Sample data is **never** loaded in production.
 
 ## Code
 - Rules: [`PriceListService`](../../src/SevenPos.Core/Catalog/PriceListService.cs), [`TaxCalculator`](../../src/SevenPos.Core/Catalog/TaxCalculator.cs)
@@ -42,7 +42,7 @@ Mercadotecnia and Admin set the price of every product in **Lista A** ([ADR 0017
 - Screens: [`BranchCatalog.razor`](../../src/SevenPos.UI/Catalog/BranchCatalog.razor) (branch prices with IVA), [`Prices.razor`](../../src/SevenPos.UI/Catalog/Prices.razor) (Admin and Mercadotecnia)
 
 ## Not built yet
-- Creating or renaming price lists. Assigning a branch its list is built: Admin → Precios → Sucursales ([real catalog](real-catalog.md)).
+- Creating or renaming price lists. A branch's services and lists are set in Operación › Sucursales (Admin) or in Precios › Sucursales › Editar (Admin and Mercadotecnia).
 - Creating and deactivating products: built in [catalog admin](catalog-admin.md).
 
 ## Open questions

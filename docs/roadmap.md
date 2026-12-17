@@ -85,7 +85,7 @@ Answers received are recorded in [specs](specs/README.md) with the client's orig
 
 ### Answered (2026-11-26) → [answers](specs/2026-11-26-client-answers.md)
 - **Taxes:** prices already include 16% IVA; the system only breaks it down ([ADR 0010](decisions/0010-prices-include-iva.md)).
-- **Missing price:** a product without a price in the branch's list is not sold. Only Marketing creates items and sets prices ([ADR 0011](decisions/0011-only-marketing-controls-catalog-and-prices.md)).
+- **Missing price:** a product whose service the branch doesn't offer, or without a price in that service's list in the branch, is not sold. Only Marketing creates items and sets prices ([ADR 0011](decisions/0011-only-marketing-controls-catalog-and-prices.md)).
 - **Cash withdrawals:** shown in the shift close, which states how much cash to deposit the next day.
 - **Garment status history:** records ticket, guest and garment label per change. Detailed explanation pending.
 
