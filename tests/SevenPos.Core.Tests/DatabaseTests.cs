@@ -140,7 +140,8 @@ public class DatabaseTests : IDisposable
 
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => _db.SaveChangesAsync());
         var postgresError = Assert.IsType<PostgresException>(error.InnerException);
-        Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, postgresError.SqlState); // 23503
+        // PostgreSQL 18 reports ON DELETE RESTRICT as 23001; older versions as 23503.
+        Assert.Contains(postgresError.SqlState, new[] { PostgresErrorCodes.RestrictViolation, PostgresErrorCodes.ForeignKeyViolation });
     }
 
     [Fact]
