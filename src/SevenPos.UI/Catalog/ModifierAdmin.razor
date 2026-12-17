@@ -10,13 +10,12 @@
 
 <PageTitle>Modificadores · 7Pos</PageTitle>
 
-<header class="page-head">
-    <h1><Icon Name="sliders" Size="26" /> Modificadores</h1>
+<PageHeader Title="Modificadores" Icon="sliders">
     @if (Session.IsCatalogEditor)
     {
         <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nuevo modificador</button>
     }
-</header>
+</PageHeader>
 
 @if (!Session.IsCatalogEditor)
 {

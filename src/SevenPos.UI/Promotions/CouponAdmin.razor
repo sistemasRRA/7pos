@@ -9,7 +9,7 @@
 
 <PageTitle>Cupones · 7Pos</PageTitle>
 
-<h1 class="title"><Icon Name="percent" Size="26" /> Promociones y cupones</h1>
+<PageHeader Title="Promociones y cupones" Icon="percent" />
 <PromotionTabs>
     @if (Session.IsCatalogEditor)
     {
@@ -47,7 +47,7 @@ else
     else
     {
         var rows = FilteredRows.ToList();
-        <div class="filters card">
+        <FilterBar Count="@($"{rows.Count} de {_list.Rows.Count}")">
             <label class="field search">Buscar
                 <span class="input-icon">
                     <Icon Name="search" Size="18" />
@@ -72,8 +72,8 @@ else
                     }
                 </select>
             </label>
-            <span class="count">@rows.Count de @_list.Rows.Count</span>
-        </div>
+            
+        </FilterBar>
 
         @if (rows.Count == 0)
         {

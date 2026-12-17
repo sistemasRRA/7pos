@@ -8,13 +8,12 @@
 
 <PageTitle>Productos · 7Pos</PageTitle>
 
-<header class="page-head">
-    <h1><Icon Name="shirt" Size="26" /> Productos</h1>
+<PageHeader Title="Productos" Icon="shirt">
     @if (Session.IsCatalogEditor)
     {
         <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nuevo producto</button>
     }
-</header>
+</PageHeader>
 
 @if (!Session.IsCatalogEditor)
 {
@@ -22,7 +21,7 @@
 }
 else
 {
-    <div class="filters card">
+    <FilterBar Count="@(_list is null ? null : $"{_list.Rows.Count} de {_list.Total}")">
         <label class="field search">Buscar
             <span class="input-icon">
                 <Icon Name="search" Size="18" />
@@ -47,11 +46,7 @@ else
                 }
             </select>
         </label>
-        @if (_list is not null)
-        {
-            <span class="count">@_list.Rows.Count de @_list.Total</span>
-        }
-    </div>
+    </FilterBar>
 
     @if (_message is not null) { <p class="success" role="status"><span>@_message</span></p> }
 

@@ -1,5 +1,4 @@
-.notice { padding: .8rem 1rem; border-radius: 8px; background: #fff4e5; color: #7a4a00; }
-.hint { color: #667; margin: .4rem 0 1rem; }
+.hint { color: var(--color-text-muted); margin: .4rem 0 1rem; }
 
 
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }

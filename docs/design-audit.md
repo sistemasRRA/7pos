@@ -92,9 +92,12 @@ Keep these and copy them:
 The demo data has a service named **"meep"** and a product **"pantalon de mujer"** in lowercase, among products written in capitals. Clean it before showing the app to the client, so it doesn't look like a design problem.
 
 ## Suggested order
+Progress: step 1 ✅ (`feature/design-shared`).
+
 Each step is one branch from `dev`, done when it is merged ([CLAUDE.md](../CLAUDE.md)).
 
-1. **`feature/design-shared`:** C11 (touch sizes), C1 (one button style; tokens instead of raw colors), C5 (one page header), C7 (Limpiar as secondary), C4 (a one-row filter bar as a shared component), and the Paginator ready to drop in. Every older page gets better without being redesigned yet.
+1. ✅ **`feature/design-shared`:** C11 (touch sizes), C1 (one button style; tokens instead of raw colors), C5 (one page header), C7 (Limpiar as secondary), C4 (a one-row filter bar as a shared component), and the Paginator ready to drop in. Every older page gets better without being redesigned yet.
+   Done: `PageHeader` on every page; `FilterBar` on Productos, Promociones, Cupones and Usuarios; the old local buttons and messages removed (one look everywhere; "Realizar depósito" is now secondary, so Caja has one main button at the top); everything to tap is 44px, the Paginator included. Left for the screen branches: the raw colors in the older pages' layout styles, and the three big search forms (Consulta, Entregas, Inventario), which become a `FilterBar` in their own branch.
 2. **`feature/design-caja`:** Caja Efectivo and Tarjetas. It is the busiest older page, and the red "Diferencia" before counting is the most confusing thing in the app.
 3. **`feature/design-tickets`:** Consulta de tickets and Entregas: one search field, paging, rows that open the ticket.
 4. **`feature/design-prendas`:** Control prendas and Inventario.

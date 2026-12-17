@@ -1,7 +1,4 @@
 /* Operaciones › Caja / Turnos. Buttons, fields, cards and messages: components.css. */
-.page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-5); }
-.page-head h1 { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
-.page-head h1 ::deep .icon { color: var(--color-primary); }
 .hint { margin: var(--space-3) 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 .success, .error { margin: 0 0 var(--space-4); }
 .report { padding: var(--space-5); margin-bottom: var(--space-4); }

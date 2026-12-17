@@ -1,0 +1,24 @@
+@* The top of every page: the icon and the title on the left, and the page's actions (its one main button, a branch
+   chooser, the steps of Nueva venta) on the right. It wraps under the title on narrow screens (docs/design.md). *@
+
+<header class="page-head">
+    <h1>
+        @if (Icon is not null)
+        {
+            <Icon Name="@Icon" Size="26" />
+        }
+        @Title
+    </h1>
+    @if (ChildContent is not null)
+    {
+        <div class="actions">@ChildContent</div>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    /// <summary>The same icon as the page's item in the side menu.</summary>
+    [Parameter] public string? Icon { get; set; }
+    /// <summary>What goes on the right: the main button, a selector…</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

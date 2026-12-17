@@ -12,13 +12,12 @@
 
 <PageTitle>Historial de cortes · 7Pos</PageTitle>
 
-<header class="page-head">
-    <h1><Icon Name="rotate-ccw" Size="26" /> Historial de cortes</h1>
+<PageHeader Title="Historial de cortes" Icon="rotate-ccw">
     @if (_branchId is { } branchId)
     {
         <CashBranchSelect Value="branchId" ValueChanged="BranchChangedAsync" />
     }
-</header>
+</PageHeader>
 
 @if (Session.CurrentUser?.Role == UserRole.Marketing)
 {

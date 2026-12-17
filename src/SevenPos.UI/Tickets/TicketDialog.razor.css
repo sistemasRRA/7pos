@@ -1,5 +1,5 @@
 h3 { font-size: .95rem; margin: 1.1rem 0 .5rem; color: #333; }
-.hint { color: #667; margin: 0; }
+.hint { color: var(--color-text-muted); margin: 0; }
 .code { font-family: ui-monospace, monospace; }
 
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
@@ -27,7 +27,6 @@ h3 { font-size: .95rem; margin: 1.1rem 0 .5rem; color: #333; }
 
 .invoice { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 1rem;
            border: 1px solid #d5e3ef; border-radius: 12px; color: #445; }
-.primary { background: #1a75a8; color: #fff; border: 0; border-radius: 8px; padding: .6rem 1rem; font-size: .95rem; cursor: pointer; white-space: nowrap; }
 
 .actions { display: flex; justify-content: flex-end; margin-top: 1rem; }
 .pay { background: #8fbf2f; color: #fff; border-radius: 8px; padding: .7rem 1.2rem; font-weight: bold; text-decoration: none; }

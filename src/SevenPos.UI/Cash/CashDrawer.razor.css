@@ -1,10 +1,5 @@
-.notice { padding: .8rem 1rem; border-radius: 8px; background: #fff4e5; color: #7a4a00; }
-.success { padding: .6rem .8rem; border-radius: 8px; background: #e7f5e1; color: #2f5a12; }
-.error { padding: .6rem .8rem; border-radius: 8px; background: #fdecec; color: #8a1c1c; }
-.hint { color: #667; margin: .2rem 0 0; }
+.hint { color: var(--color-text-muted); margin: .2rem 0 0; }
 .report { background: #fff; border: 1px solid #dde3ee; border-radius: 12px; padding: 1.2rem; }
 .open { display: flex; align-items: flex-end; gap: .7rem; flex-wrap: wrap; margin-top: .8rem; }
 .open label { display: flex; flex-direction: column; gap: .3rem; font-weight: bold; }
 .open input { padding: .5rem .7rem; font-size: 1.1rem; border: 1px solid #ccd; border-radius: 8px; font-weight: normal; }
-.primary { background: #8db92e; color: #fff; border: 0; border-radius: 8px; padding: .55rem 1.1rem; font-weight: bold; cursor: pointer; font-size: .95rem; }
-.primary:disabled { opacity: .5; cursor: default; }

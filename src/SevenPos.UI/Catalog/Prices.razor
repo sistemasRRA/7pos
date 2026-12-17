@@ -8,7 +8,7 @@
 
 <PageTitle>Precios · 7Pos</PageTitle>
 
-<h1>Listas de precios</h1>
+<PageHeader Title="Listas de precios" Icon="tag" />
 
 @if (!Session.IsCatalogEditor)
 {
@@ -46,8 +46,8 @@ else
     <p class="hint">Precios con IVA incluido. Un cambio nunca borra el precio anterior: queda en el historial.</p>
     @if (Derived)
     {
-        <p class="notice">Esta lista sigue a la Lista A: <strong>@PriceTiers.Describe(SelectedList!.Tier)</strong> en cada prenda.
-            Para cambiar un precio, cámbialo en la Lista A.</p>
+        <p class="notice"><span>Esta lista sigue a la Lista A: <strong>@PriceTiers.Describe(SelectedList!.Tier)</strong> en cada prenda.
+            Para cambiar un precio, cámbialo en la Lista A.</span></p>
     }
 
     <div class="layout">

@@ -10,13 +10,12 @@
 
 <PageTitle>Sucursales · 7Pos</PageTitle>
 
-<header class="page-head">
-    <h1><Icon Name="store" Size="26" /> Sucursales</h1>
+<PageHeader Title="Sucursales" Icon="store">
     @if (IsAdmin)
     {
         <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nueva sucursal</button>
     }
-</header>
+</PageHeader>
 
 @if (!IsAdmin)
 {

@@ -14,8 +14,7 @@
 
 <PageTitle>Nueva venta · 7Pos</PageTitle>
 
-<div class="page-head">
-    <h1>Nueva venta</h1>
+<PageHeader Title="Nueva venta" Icon="cart">
     @if (_created is null && Session.CurrentUser?.Role != UserRole.Marketing)
     {
         <ol class="stepper" aria-label="Pasos">
@@ -28,7 +27,7 @@
             }
         </ol>
     }
-</div>
+</PageHeader>
 
 @if (Session.CurrentUser?.Role == UserRole.Marketing)
 {

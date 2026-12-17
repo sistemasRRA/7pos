@@ -9,13 +9,12 @@
 
 <PageTitle>Dashboard · 7Pos</PageTitle>
 
-<header class="page-head">
-    <h1><Icon Name="layout-dashboard" Size="26" /> Dashboard</h1>
+<PageHeader Title="Dashboard" Icon="layout-dashboard">
     @if (_branchId is { } branchId)
     {
         <CashBranchSelect Value="branchId" ValueChanged="BranchChangedAsync" IncludeMarketing="true" />
     }
-</header>
+</PageHeader>
 
 @if (_report is not { } d)
 {

@@ -1,0 +1,17 @@
+@* The filters above a list, in one row: the search first and widest, then the selects and checks, then how many rows
+   are shown ("12 de 137"). It wraps on narrow screens, the search taking a whole line. Put each field in a
+   <label class="field"> (components.css); give the search field the class "search". *@
+
+<div class="filter-bar card" role="search">
+    @ChildContent
+    @if (Count is not null)
+    {
+        <span class="count" aria-live="polite">@Count</span>
+    }
+</div>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>How many rows the filters leave, e.g. "12 de 137".</summary>
+    [Parameter] public string? Count { get; set; }
+}

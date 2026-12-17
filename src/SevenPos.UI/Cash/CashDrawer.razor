@@ -11,7 +11,7 @@
 
 <PageTitle>Caja · 7Pos</PageTitle>
 
-<h1>Caja</h1>
+<PageHeader Title="Caja" Icon="wallet" />
 
 @if (Session.CurrentUser?.Role == UserRole.Marketing)
 {
@@ -45,7 +45,7 @@ else if (_open is null)
 else
 {
     <CashTabs>
-        <button type="button" class="primary" @onclick="() => _depositing = true">Realizar depósito</button>
+        <button type="button" class="secondary" @onclick="() => _depositing = true"><Icon Name="banknote" Size="18" /> Realizar depósito</button>
     </CashTabs>
 
     <Panel Title="Caja abierta">
