@@ -85,6 +85,10 @@
                         }
                     </div>
                 }
+                @if (Notice is not null)
+                {
+                    <p class="notice discount-notice" role="status"><span>@Notice</span></p>
+                }
                 <Totals Total="Total" Pieces="Lines.Sum(l => l.Quantity)"
                         Discounts="@Discounts.Select(d => (d.Promotion.Name, d.Amount)).ToList()" />
             }
@@ -116,6 +120,8 @@
     [Parameter] public DiscountIssue? CouponIssue { get; set; }
     /// <summary>Shows the coupon field. Null removes the coupon.</summary>
     [Parameter] public EventCallback<string?> OnCouponChanged { get; set; }
+    /// <summary>What the last choice removed, e.g. "Se quitó el cupón TEST2: no se combina con meep."</summary>
+    [Parameter] public string? Notice { get; set; }
 
     private string _code = "";
 

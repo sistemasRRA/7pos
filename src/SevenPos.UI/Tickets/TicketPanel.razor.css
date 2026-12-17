@@ -21,6 +21,7 @@ footer ::deep .totals { max-width: none; border-top: none; }
 .coupon-applied.bad { background: var(--color-danger-soft); color: var(--color-danger); }
 .coupon-applied .link { margin-left: auto; }
 .coupon .error { margin: 0; }
+.discount-notice { margin: var(--space-2) 0 0; font-size: var(--text-sm); }
 
 /* Today's promotions, selected by the cashier (spec 2026-12-16). */
 .promotions { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding: 0; border: none; min-width: 0; }

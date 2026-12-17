@@ -101,7 +101,7 @@ else if (_step == Step.Garments)
                 <TicketPanel Guest="_guest!" Lines="_lines" OnRemove="RemoveLine"
                              OnChangeGuest="() => _step = Step.Guest" OnContinue="() => _step = Step.Confirm"
                              Options="Options" SelectedIds="_selected" OnTogglePromotion="TogglePromotionAsync"
-                             Discounts="Discounts" Coupon="@_coupon" CouponIssue="_preview?.CouponIssue" OnCouponChanged="SetCouponAsync" />
+                             Discounts="Discounts" Coupon="@_coupon" CouponIssue="_preview?.CouponIssue" OnCouponChanged="SetCouponAsync" Notice="@_discountNotice" />
             </aside>
         </div>
 
@@ -139,7 +139,7 @@ else
         <aside class="side">
             <TicketPanel Guest="_guest!" Lines="_lines"
                          Options="Options" SelectedIds="_selected" OnTogglePromotion="TogglePromotionAsync"
-                             Discounts="Discounts" Coupon="@_coupon" CouponIssue="_preview?.CouponIssue" OnCouponChanged="SetCouponAsync" />
+                             Discounts="Discounts" Coupon="@_coupon" CouponIssue="_preview?.CouponIssue" OnCouponChanged="SetCouponAsync" Notice="@_discountNotice" />
         </aside>
     </div>
 }
@@ -158,6 +158,8 @@ else
     /// <summary>The coupon the cashier typed (upper case), and the discounts the ticket gets now with it.</summary>
     private string? _coupon;
     private PromotionPreview? _preview;
+    /// <summary>What the cashier's last choice removed because it doesn't combine (shown under the coupon).</summary>
+    private string? _discountNotice;
 
     /// <summary>The promotions the cashier selected for the customer (spec 2026-12-16).</summary>
     private readonly HashSet<Guid> _selected = [];
@@ -193,6 +195,7 @@ else
     {
         _guest = guest;
         _step = Step.Garments;
+        _discountNotice = null;
         _shiftOpen = await ShiftService.GetOpenShiftAsync(Session.CurrentUser!.BranchId) is not null;
         if (_catalog is null && Session.CurrentUser is { } user)
             _catalog = await PriceListService.GetBranchCatalogAsync(user.BranchId);
@@ -203,33 +206,56 @@ else
     private async Task AddGarment(TicketLine line)
     {
         _lines.Add(line);
-        _current = null;
+        (_current, _discountNotice) = (null, null);
         await RefreshDiscountsAsync();
     }
 
     private async Task RemoveLine(TicketLine line)
     {
         _lines.Remove(line);
+        _discountNotice = null;
         await RefreshDiscountsAsync();
     }
 
+    /// <summary>
+    /// The coupon is one more choice: if it gives something to these garments, it replaces the selected promotions
+    /// it doesn't combine with (the last choice wins, as when ticking a promotion), and the ticket says so.
+    /// </summary>
     private async Task SetCouponAsync(string? code)
     {
         _coupon = string.IsNullOrEmpty(code) ? null : code;
+        _discountNotice = null;
         if (_error == TicketError.CouponNotValid) ClearError();
+        await RefreshDiscountsAsync();
+        if (_coupon is null || _preview?.CouponOption is not { Issue: null } coupon) return;
+        var removed = Options.Where(o => _selected.Contains(o.Promotion.Id) && !PromotionCalculator.CanCombine(o.Promotion, coupon.Promotion)).ToList();
+        if (removed.Count == 0) return;
+        _selected.ExceptWith(removed.Select(o => o.Promotion.Id));
+        _discountNotice = removed.Count == 1
+            ? $"Se quitó la promoción {removed[0].Promotion.Name}: no se combina con el cupón {_coupon}."
+            : $"Se quitaron las promociones {string.Join(", ", removed.Select(o => o.Promotion.Name))}: no se combinan con el cupón {_coupon}.";
+        if (_error == TicketError.PromotionNotValid) ClearError();
         await RefreshDiscountsAsync();
     }
 
     /// <summary>
     /// A combinable promotion adds to the other combinable ones; a non-combinable one replaces every other selection.
+    /// The coupon counts as a selection: one it doesn't combine with is removed, and the ticket says so.
     /// </summary>
     private async Task TogglePromotionAsync(Promotion promotion)
     {
+        _discountNotice = null;
         if (!_selected.Remove(promotion.Id))
         {
             if (!promotion.Combinable) _selected.Clear();
             else _selected.RemoveWhere(id => Options.Any(o => o.Promotion.Id == id && !o.Promotion.Combinable));
             _selected.Add(promotion.Id);
+            if (_coupon is not null && _preview?.CouponOption is { } coupon && !PromotionCalculator.CanCombine(promotion, coupon.Promotion))
+            {
+                _discountNotice = $"Se quitó el cupón {_coupon}: no se combina con {promotion.Name}.";
+                _coupon = null;
+                if (_error == TicketError.CouponNotValid) ClearError();
+            }
         }
         if (_error == TicketError.PromotionNotValid) ClearError();
         await RefreshDiscountsAsync();
@@ -304,7 +330,7 @@ else
         _guest = null;
         _lines.Clear();
         _current = null;
-        _coupon = null;
+        (_coupon, _discountNotice) = (null, null);
         _selected.Clear();
         _preview = null;
         ClearError();
