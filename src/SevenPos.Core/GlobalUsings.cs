@@ -9,3 +9,4 @@ global using SevenPos.Core.Tickets;
 global using SevenPos.Core.Invoicing;
 global using SevenPos.Core.Promotions;
 global using SevenPos.Core.Reports;
+global using SevenPos.Core.Settings;

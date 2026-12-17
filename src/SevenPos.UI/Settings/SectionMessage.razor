@@ -1,0 +1,12 @@
+@* The result of a section's last save, under it: green when saved, red with the reason when refused. *@
+
+@if (Message is { } m)
+{
+    <p class="@(m.Ok ? "success" : "error")" role="@(m.Ok ? "status" : "alert")"><span>@m.Text</span></p>
+}
+
+@code {
+    public record Result(bool Ok, string Text);
+
+    [Parameter] public Result? Message { get; set; }
+}

@@ -24,7 +24,8 @@ One file per business area, written **when the feature is built** (not before). 
 | [Catalog admin](catalog-admin.md) (Servicios, Productos and Modificadores, for Admin and Mercadotecnia) | Built (Texturas next) |
 | [Promotions and coupons](promotions.md) (Promociones, Cupones, discounts in Nueva venta) | Built (client questions open) |
 | [Dashboard](dashboard.md) (a branch's figures from day 1, today, four charts, the latest tickets) | Built (client questions open) |
-| [Side menu](navigation.md) (top bar, icon menu, drawer on small screens; Dashboard link; Prendas, Operaciones and Admin groups) | Built (Tickets, Config. Caja not yet) |
+| [Config. Caja](config-caja.md) (per branch: logo, business details, printers, contracts per service, markers, with a ticket preview) | Part 1 built (printing and email notifications next) |
+| [Side menu](navigation.md) (top bar, icon menu, drawer on small screens; Dashboard link; Prendas, Operaciones and Admin groups; Configuración for the Admin) | Built (Tickets not yet) |
 | Garment lifecycle | On hold: waiting for the client ([questions](../specs/2026-11-27-garment-lifecycle-questions.md)) |
 
 Use this outline for new feature docs:

@@ -1,9 +1,10 @@
 @* Layout for every screen that needs a logged-in user. Without a session it sends the user to /login.
-   Top bar (7Clean logo, the section's name, the user menu) and a side menu with the sections Ventas and
-   Navegación. In Navegación, the group Admin opens to show the pages of the user's role (branch staff get a
-   Catálogo link instead). In Ventas, the group Prendas opens to show Control prendas, Entregas and Inventario prendas, In Navegación, the group Operaciones (branch staff) shows Caja / Turnos and Historial de cortes. On small screens the menu is a drawer opened from the top bar. Items without a page yet
-   (Tickets, Operación, Config. Caja) stay hidden until they are built (docs/roadmap.md).
-   Design: docs/design.md. *@
+   Top bar (7Clean logo, the section's name, the user menu) and a side menu with the sections Ventas, Navegación
+   and, for an Admin, Configuración (Config. Caja). In Navegación, the group Admin opens to show the pages of the
+   user's role (branch staff get a Catálogo link instead) and the group Operaciones (branch staff) shows Caja / Turnos
+   and Historial de cortes. In Ventas, the group Prendas opens to show Control prendas, Entregas and Inventario prendas.
+   On small screens the menu is a drawer opened from the top bar. Items without a page yet (Tickets) stay hidden
+   until they are built (docs/roadmap.md). Design: docs/design.md. *@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject PosSession Session
@@ -80,6 +81,13 @@
                         <li><MenuLink Item="CatalogItem" Active="CatalogItem.IsActive(_path)" /></li>
                     }
                 </ul>
+                @if (user.Role == UserRole.Admin)
+                {
+                    <p class="group">Configuración</p>
+                    <ul>
+                        <li><MenuLink Item="CashSettingsItem" Active="CashSettingsItem.IsActive(_path)" /></li>
+                    </ul>
+                }
             </nav>
         </aside>
         <div class="scrim" @onclick="() => _menuOpen = false" aria-hidden="true"></div>
@@ -124,6 +132,8 @@
 
     /// <summary>The branch's figures, for everyone (docs/features/dashboard.md).</summary>
     private static readonly MenuItem DashboardItem = new("Dashboard", "dashboard", "layout-dashboard", Exact: ["dashboard"]);
+    /// <summary>Configuración › Config. Caja: the ticket, printers and contracts of each branch, Admin only (docs/features/config-caja.md).</summary>
+    private static readonly MenuItem CashSettingsItem = new("Config. Caja", "settings/cash-register", "printer", Prefixes: ["settings/cash-register"]);
 
     private static readonly MenuItem Services = new("Servicios", "admin/services", "layers", Prefixes: ["admin/services"]);
     private static readonly MenuItem Products = new("Productos", "admin/products", "shirt", Prefixes: ["admin/products"]);
@@ -154,7 +164,7 @@
 
     /// <summary>The top bar shows the section's name, like the reference.</summary>
     private string SectionName =>
-        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Append(DashboardItem).Concat(OperationsItems).Concat(AdminSections.SelectMany(s => s.Items)).Append(CatalogItem)
+        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Append(DashboardItem).Concat(OperationsItems).Append(CashSettingsItem).Concat(AdminSections.SelectMany(s => s.Items)).Append(CatalogItem)
             .FirstOrDefault(i => i.IsActive(_path))?.Label ?? "";
 
     protected override void OnInitialized()

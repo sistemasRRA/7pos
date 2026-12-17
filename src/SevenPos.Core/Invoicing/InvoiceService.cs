@@ -41,6 +41,12 @@ public partial class InvoiceService(IDbContextFactory<PosDbContext> dbFactory, T
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 
+    /// <summary>An RFC as typed, without spaces or dashes and upper case: " sec-861203 ab1 " → "SEC861203AB1".</summary>
+    public static string NormalizeRfc(string? rfc) => RfcSeparators().Replace(rfc ?? "", "").ToUpperInvariant();
+
+    /// <summary>A normalized RFC with the shape the SAT gives (see <see cref="RfcPattern"/>).</summary>
+    public static bool IsValidRfc(string rfc) => RfcPattern().IsMatch(rfc);
+
     /// <summary>
     /// Records the invoice request of a ticket. Only when the ticket is paid in full: the customer
     /// asks at the moment they pay everything, or any time after.
@@ -122,7 +128,7 @@ public partial class InvoiceService(IDbContextFactory<PosDbContext> dbFactory, T
     private static InvoiceError? Clean(InvoiceData data, out InvoiceData clean)
     {
         clean = new InvoiceData(
-            RfcSeparators().Replace(data.Rfc ?? "", "").ToUpperInvariant(),
+            NormalizeRfc(data.Rfc),
             (data.PostalCode ?? "").Trim(),
             Spaces().Replace(data.LegalName ?? "", " ").Trim().ToUpperInvariant(),
             (data.TaxRegime ?? "").Trim(),

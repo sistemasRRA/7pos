@@ -1453,6 +1453,175 @@ namespace SevenPos.Core.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SevenPos.Core.Settings.Contract", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("body");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime>("LastModifiedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified_utc");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sync_status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_contracts");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_contracts_branch_id");
+
+                    b.ToTable("contracts", (string)null);
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Settings.ContractServiceLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime>("LastModifiedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified_utc");
+
+                    b.Property<Guid>("ServiceLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_line_id");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sync_status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_contract_service_lines");
+
+                    b.HasIndex("ServiceLineId")
+                        .HasDatabaseName("ix_contract_service_lines_service_line_id");
+
+                    b.HasIndex("ContractId", "ServiceLineId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_contract_service_lines_contract_id_service_line_id");
+
+                    b.ToTable("contract_service_lines", (string)null);
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Settings.TicketSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("BusinessName")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("business_name");
+
+                    b.Property<string>("Footer")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("footer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("LabelPrinter")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("label_printer");
+
+                    b.Property<string>("LabelPrinterName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("label_printer_name");
+
+                    b.Property<DateTime>("LastModifiedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified_utc");
+
+                    b.Property<byte[]>("Logo")
+                        .HasColumnType("bytea")
+                        .HasColumnName("logo");
+
+                    b.Property<string>("LogoContentType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("logo_content_type");
+
+                    b.Property<bool>("PrintGarmentLabels")
+                        .HasColumnType("boolean")
+                        .HasColumnName("print_garment_labels");
+
+                    b.Property<string>("Rfc")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)")
+                        .HasColumnName("rfc");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sync_status");
+
+                    b.Property<string>("TicketPrinter")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("ticket_printer");
+
+                    b.Property<string>("TicketPrinterName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("ticket_printer_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ticket_settings");
+
+                    b.HasIndex("BranchId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ticket_settings_branch_id");
+
+                    b.ToTable("ticket_settings", (string)null);
+                });
+
             modelBuilder.Entity("SevenPos.Core.Tickets.Garment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2318,6 +2487,51 @@ namespace SevenPos.Core.Data.Migrations
                         .HasConstraintName("fk_promotion_targets_service_lines_service_line_id");
                 });
 
+            modelBuilder.Entity("SevenPos.Core.Settings.Contract", b =>
+                {
+                    b.HasOne("SevenPos.Core.Organization.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_contracts_branches_branch_id");
+
+                    b.Navigation("Branch");
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Settings.ContractServiceLine", b =>
+                {
+                    b.HasOne("SevenPos.Core.Settings.Contract", "Contract")
+                        .WithMany("Services")
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_contract_service_lines_contracts_contract_id");
+
+                    b.HasOne("SevenPos.Core.Catalog.ServiceLine", "ServiceLine")
+                        .WithMany()
+                        .HasForeignKey("ServiceLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_contract_service_lines_service_lines_service_line_id");
+
+                    b.Navigation("Contract");
+
+                    b.Navigation("ServiceLine");
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Settings.TicketSettings", b =>
+                {
+                    b.HasOne("SevenPos.Core.Organization.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ticket_settings_branches_branch_id");
+
+                    b.Navigation("Branch");
+                });
+
             modelBuilder.Entity("SevenPos.Core.Tickets.Garment", b =>
                 {
                     b.HasOne("SevenPos.Core.Catalog.Product", "Product")
@@ -2492,6 +2706,11 @@ namespace SevenPos.Core.Data.Migrations
             modelBuilder.Entity("SevenPos.Core.Promotions.Promotion", b =>
                 {
                     b.Navigation("Targets");
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Settings.Contract", b =>
+                {
+                    b.Navigation("Services");
                 });
 
             modelBuilder.Entity("SevenPos.Core.Tickets.Garment", b =>

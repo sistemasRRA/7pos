@@ -78,6 +78,9 @@ The client documents are in Spanish; the code is in English. Use this table to t
 | PUE | SAT método de pago "pago en una sola exhibición". Every 7Pos invoice is PUE, because it is requested only when the ticket is paid in full | |
 | Desglose de IVA | Showing the IVA contained in a price that already includes it (never adding it) | [ADR 0010](decisions/0010-prices-include-iva.md) |
 | Marcador | The garment's label ID, printed and scanned | `Garment.Code` |
+| Config. Caja | Per-branch settings of the printed ticket, printers and contracts | `TicketSettings`, page `CashRegisterConfig` |
+| Contrato | Text printed on tickets of its services | `Contract` |
+| Pie de ticket | The ticket's last line | `TicketSettings.Footer` |
 | Folio | Internal sequential ticket number per branch | `Ticket.Folio` |
 | Número de orden | The code the customer receives (8 characters, no look-alikes) | `Ticket.PublicOrderId` |
 | Captura / wizard de captura | Creating a ticket at the counter, step by step | `TicketService`, `/tickets/new` |

@@ -1,0 +1,465 @@
+@page "/settings/cash-register"
+@layout PosLayout
+@using Microsoft.AspNetCore.Components.Forms
+@inject TicketSettingsService SettingsService
+@inject PosSession Session
+@inject TimeProvider Clock
+
+@* Configuración › Config. Caja: what the printed ticket of a branch says (logo, business details, footer, contracts per
+   service), its printers and whether it prints a marker per garment, with a preview. Admin only, for any branch.
+   Printing itself and the tab Notificaciones Caja come in their own branches. Rules: docs/features/config-caja.md.
+   Each section saves on its own; its Guardar turns blue only when the section has changes, so the page has one
+   primary button at a time. *@
+
+<PageTitle>Config. Caja · 7Pos</PageTitle>
+
+<PageHeader Title="Config. Caja" Icon="printer">
+    @if (IsAdmin && _branchId is { } branchId)
+    {
+        <CashBranchSelect Value="branchId" ValueChanged="BranchChangedAsync" />
+    }
+</PageHeader>
+
+@if (!IsAdmin)
+{
+    <p class="notice">Solo un administrador puede ver esta pantalla.</p>
+}
+else if (_settings is null)
+{
+    <p>@(_loading ? "Cargando…" : "No se pudo cargar la configuración.")</p>
+}
+else
+{
+    <div class="layout">
+        <div class="sections">
+            <section class="card section" aria-labelledby="logo-title">
+                <h2 id="logo-title"><Icon Name="image" Size="20" /> Logo del ticket</h2>
+                <div class="logo-box">
+                    @if (LogoDataUrl is { } logo)
+                    {
+                        <img src="@logo" alt="Logo actual del ticket" />
+                    }
+                    else
+                    {
+                        <span class="hint">Sin logo. El ticket empieza con el nombre del negocio.</span>
+                    }
+                </div>
+                <div class="actions">
+                    <label class="upload @(_busy ? "disabled" : null)">
+                        <Icon Name="upload" Size="18" /> @(LogoDataUrl is null ? "Subir logo" : "Cambiar logo")
+                        <InputFile OnChange="UploadLogoAsync" accept=".png,.jpg,.jpeg,image/png,image/jpeg" disabled="@_busy" />
+                    </label>
+                    @if (LogoDataUrl is not null)
+                    {
+                        <button type="button" class="secondary" disabled="@_busy" @onclick="RemoveLogoAsync"><Icon Name="trash" Size="18" /> Quitar logo</button>
+                    }
+                </div>
+                <p class="hint">PNG o JPG de máximo @(TicketSettingsService.MaxLogoBytes / 1024) KB. La impresora lo imprime en blanco y negro.</p>
+                <SectionMessage Message="@Message(LogoKey)" />
+            </section>
+
+            <section class="card section" aria-labelledby="business-title">
+                <h2 id="business-title"><Icon Name="store" Size="20" /> Datos del negocio</h2>
+                <form class="form" @onsubmit="SaveBusinessAsync">
+                    <div class="two">
+                        <label class="field">Nombre *
+                            <input class="input" @bind="_name" @bind:event="oninput" maxlength="@TicketSettingsService.MaxBusinessNameLength" placeholder="Ej. 7Clean" />
+                        </label>
+                        <label class="field">RFC
+                            <input class="input mono" @bind="_rfc" @bind:event="oninput" maxlength="16" placeholder="Ej. SEC861203AB1" autocomplete="off" spellcheck="false" />
+                        </label>
+                    </div>
+                    <label class="field">Dirección
+                        <input class="input" @bind="_address" @bind:event="oninput" maxlength="@BranchService.MaxAddressLength" placeholder="Calle, colonia, CP, ciudad" />
+                    </label>
+                    <div class="two">
+                        <label class="field">Teléfono
+                            <input class="input" type="tel" @bind="_phone" @bind:event="oninput" maxlength="@BranchService.MaxPhoneLength" placeholder="Ej. 81 1234 5678" />
+                        </label>
+                        <label class="field">Pie de ticket
+                            <input class="input" @bind="_footer" @bind:event="oninput" maxlength="@TicketSettingsService.MaxFooterLength" placeholder="Ej. Gracias por su preferencia" />
+                        </label>
+                    </div>
+                    <p class="hint">La dirección y el teléfono son los de la sucursal: también cambian en Sucursales.</p>
+                    <SectionMessage Message="@Message(BusinessKey)" />
+                    <div class="actions">
+                        <button type="submit" class="@SaveClass(BusinessDirty)" disabled="@(_busy || !BusinessDirty)">Guardar datos</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="card section" aria-labelledby="printers-title">
+                <h2 id="printers-title"><Icon Name="printer" Size="20" /> Impresoras</h2>
+                <form class="form" @onsubmit="SavePrintersAsync">
+                    <div class="two">
+                        <label class="field">Perfil del ticket
+                            <select class="input" @bind="_ticketPrinter">
+                                <option value="@TicketPrinterProfile.EpsonTmT20">EPSON TM-T20 / ticket 80 mm</option>
+                            </select>
+                            <span class="hint">ESC/POS · 42 columnas · con logo</span>
+                        </label>
+                        <label class="field">Perfil del marcador
+                            <select class="input" @bind="_labelPrinter">
+                                <option value="@LabelPrinterProfile.XprinterXpT453B">Xprinter XP-T453B / etiquetas TSPL</option>
+                            </select>
+                            <span class="hint">TSPL · etiqueta de 100 × 25 mm</span>
+                        </label>
+                    </div>
+                    <div class="two">
+                        <label class="field">Nombre de la impresora de tickets
+                            <input class="input" @bind="_ticketPrinterName" @bind:event="oninput" maxlength="@TicketSettingsService.MaxPrinterNameLength" placeholder="Ej. EPSON TM-T20III Receipt" />
+                        </label>
+                        <label class="field">Nombre de la impresora de marcadores
+                            <input class="input" @bind="_labelPrinterName" @bind:event="oninput" maxlength="@TicketSettingsService.MaxPrinterNameLength" placeholder="Ej. Xprinter XP-T453B" />
+                        </label>
+                    </div>
+                    <p class="hint">Escribe el nombre exacto con el que la impresora está instalada en la computadora de la sucursal. Conectar e imprimir pruebas llega con la impresión de tickets.</p>
+                    <SectionMessage Message="@Message(PrintersKey)" />
+                    <div class="actions">
+                        <button type="submit" class="@SaveClass(PrintersDirty)" disabled="@(_busy || !PrintersDirty)">Guardar impresoras</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="card section" aria-labelledby="contracts-title">
+                <div class="section-head">
+                    <h2 id="contracts-title"><Icon Name="file-text" Size="20" /> Contratos</h2>
+                    <button type="button" class="secondary" disabled="@(_busy || _contracts.Any(c => c.Id is null))" @onclick="AddContract"><Icon Name="plus" Size="18" /> Nuevo contrato</button>
+                </div>
+                <p class="hint">Cada contrato se imprime en los tickets que llevan alguno de sus servicios. Un servicio va en un solo contrato.</p>
+
+                @if (_contracts.Count == 0)
+                {
+                    <p class="empty">Esta sucursal todavía no tiene contratos. Con <strong>Nuevo contrato</strong> agregas el primero.</p>
+                }
+                @foreach (var contract in _contracts)
+                {
+                    <article class="contract @(contract.Id is null ? "new" : null)" @key="contract">
+                        <label class="field">Título *
+                            <input class="input" @bind="contract.Title" @bind:event="oninput" maxlength="@TicketSettingsService.MaxContractTitleLength" placeholder="Ej. Contrato de Lavandería" />
+                        </label>
+                        <label class="field">Texto *
+                            <textarea class="input" rows="6" @bind="contract.Body" @bind:event="oninput" maxlength="@TicketSettingsService.MaxContractBodyLength" placeholder="El texto que se imprime en el ticket"></textarea>
+                        </label>
+                        <div class="field">
+                            <span id="services-@contract.Key">Servicios aplicables <small class="hint">(@contract.Services.Count seleccionado@(contract.Services.Count == 1 ? "" : "s"))</small></span>
+                            <div class="chips" role="group" aria-labelledby="services-@contract.Key">
+                                @foreach (var service in _settings.Services)
+                                {
+                                    var owner = OwnerOf(service.Id, contract);
+                                    <CheckChip Label="@service.Name" On="contract.Services.Contains(service.Id)" Disabled="owner is not null"
+                                               Title="@(owner is null ? null : $"Ya está en «{owner}»")" OnToggle="() => Toggle(contract, service.Id)" />
+                                }
+                            </div>
+                        </div>
+                        <SectionMessage Message="@contract.Message" />
+                        <div class="actions">
+                            @if (contract.Id is null)
+                            {
+                                <button type="button" class="secondary" disabled="@_busy" @onclick="() => _contracts.Remove(contract)">Cancelar</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="danger" disabled="@_busy" @onclick="() => _deleting = contract"><Icon Name="trash" Size="18" /> Eliminar</button>
+                            }
+                            <button type="button" class="@SaveClass(contract.IsDirty)" disabled="@(_busy || !contract.IsDirty)" @onclick="() => SaveContractAsync(contract)">Guardar contrato</button>
+                        </div>
+                    </article>
+                }
+            </section>
+
+            <section class="card section" aria-labelledby="labels-title">
+                <h2 id="labels-title"><Icon Name="tag" Size="20" /> Marcadores</h2>
+                <label class="switch-row">
+                    <input type="checkbox" class="switch" checked="@_settings.PrintGarmentLabels" disabled="@_busy" @onchange="SetLabelsAsync" />
+                    <span>
+                        <strong>Imprimir marcadores por prenda</strong>
+                        <span class="hint">Un marcador por cada prenda del ticket, con el nombre del cliente, el folio y el servicio.</span>
+                    </span>
+                </label>
+                <SectionMessage Message="@Message(LabelsKey)" />
+            </section>
+        </div>
+
+        <aside class="preview-col">
+            <TicketPreview Business="PreviewBusiness" LogoDataUrl="@LogoDataUrl" BranchName="@_settings.BranchName"
+                           CashierName="@(Session.CurrentUser?.Name ?? "")" TicketPrinterName="@_ticketPrinterName"
+                           PrintGarmentLabels="_settings.PrintGarmentLabels" Service="@PreviewService.Name"
+                           Contracts="PreviewContracts" NowUtc="Clock.GetUtcNow().UtcDateTime" />
+        </aside>
+    </div>
+}
+
+@if (_deleting is { } deleting)
+{
+    <Modal Title="Eliminar contrato" OnClose="() => _deleting = null">
+        <p>¿Eliminar <strong>@deleting.SavedTitle</strong>? Ya no se imprimirá en los tickets de esta sucursal y sus servicios quedan libres para otro contrato.</p>
+        <footer class="modal-actions">
+            <button type="button" class="secondary" @onclick="() => _deleting = null">Cancelar</button>
+            <button type="button" class="danger" disabled="@_busy" @onclick="DeleteContractAsync"><Icon Name="trash" Size="18" /> Eliminar</button>
+        </footer>
+    </Modal>
+}
+
+@code {
+    private const string LogoKey = "logo", BusinessKey = "business", PrintersKey = "printers", LabelsKey = "labels";
+
+    private Guid? _branchId;
+    private CashRegisterSettings? _settings;
+    private bool _loading, _busy;
+    /// <summary>The last result of each section, shown under it: (true, text) for success, (false, text) for an error.</summary>
+    private readonly Dictionary<string, SectionMessage.Result> _messages = [];
+
+    private string _name = "", _rfc = "", _address = "", _phone = "", _footer = "";
+    private TicketPrinterProfile _ticketPrinter;
+    private LabelPrinterProfile _labelPrinter;
+    private string _ticketPrinterName = "", _labelPrinterName = "";
+    private List<ContractDraft> _contracts = [];
+    private ContractDraft? _deleting;
+
+    private bool IsAdmin => Session.CurrentUser?.Role == UserRole.Admin;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.CurrentUser is not { Role: UserRole.Admin } user) return;
+        _branchId = user.BranchId;
+        await LoadAsync();
+    }
+
+    private async Task BranchChangedAsync(Guid branchId)
+    {
+        _branchId = branchId;
+        _messages.Clear();
+        await LoadAsync();
+    }
+
+    /// <summary>Loads the branch's settings and resets every form to them.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        await ReloadAsync();
+        ResetBusiness();
+        ResetPrinters();
+        _contracts = _settings?.Contracts.Select(ContractDraft.From).ToList() ?? [];
+        _loading = false;
+    }
+
+    private async Task ReloadAsync()
+    {
+        _settings = await SettingsService.GetAsync(Session.CurrentUser!.Id, _branchId!.Value);
+        LogoDataUrl = _settings?.Logo is { } logo ? $"data:{_settings.LogoContentType};base64,{Convert.ToBase64String(logo)}" : null;
+    }
+
+    // ---------- Logo ----------
+
+    /// <summary>The logo as a data URL for &lt;img&gt;, built once per load (the image is sent inline, not from a file).</summary>
+    private string? LogoDataUrl { get; set; }
+
+    /// <summary>The file is read in chunks over the connection; a file over the limit is refused before reading it.</summary>
+    private async Task UploadLogoAsync(InputFileChangeEventArgs e)
+    {
+        if (e.File.Size > TicketSettingsService.MaxLogoBytes)
+        {
+            Show(LogoKey, false, Error(TicketSettingsError.LogoTooLarge));
+            return;
+        }
+        await RunAsync(LogoKey, "Logo guardado.", async () =>
+        {
+            using var stream = new MemoryStream();
+            await e.File.OpenReadStream(TicketSettingsService.MaxLogoBytes).CopyToAsync(stream);
+            return await SettingsService.SetLogoAsync(Session.CurrentUser!.Id, _branchId!.Value, stream.ToArray());
+        });
+    }
+
+    private Task RemoveLogoAsync() =>
+        RunAsync(LogoKey, "Logo quitado.", () => SettingsService.RemoveLogoAsync(Session.CurrentUser!.Id, _branchId!.Value));
+
+    // ---------- Datos del negocio ----------
+
+    private BusinessDetails FormBusiness => new(_name, _rfc, _address, _phone, _footer);
+    /// <summary>The preview shows the form as typed, saved or not.</summary>
+    private BusinessDetails PreviewBusiness => FormBusiness with { Rfc = _rfc.Trim(), Address = _address.Trim(), Phone = _phone.Trim(), Footer = _footer.Trim() };
+
+    private bool BusinessDirty => _settings is { } s &&
+        (Differs(_name, s.Business.Name) || Differs(_rfc, s.Business.Rfc) || Differs(_address, s.Business.Address)
+         || Differs(_phone, s.Business.Phone) || Differs(_footer, s.Business.Footer));
+
+    private void ResetBusiness()
+    {
+        if (_settings?.Business is not { } b) return;
+        (_name, _rfc, _address, _phone, _footer) = (b.Name, b.Rfc ?? "", b.Address ?? "", b.Phone ?? "", b.Footer ?? "");
+    }
+
+    private async Task SaveBusinessAsync()
+    {
+        if (await RunAsync(BusinessKey, "Datos guardados.", () => SettingsService.SaveBusinessAsync(Session.CurrentUser!.Id, _branchId!.Value, FormBusiness)))
+            ResetBusiness();
+    }
+
+    // ---------- Impresoras ----------
+
+    private bool PrintersDirty => _settings?.Printers is { } p &&
+        (_ticketPrinter != p.TicketPrinter || _labelPrinter != p.LabelPrinter
+         || Differs(_ticketPrinterName, p.TicketPrinterName) || Differs(_labelPrinterName, p.LabelPrinterName));
+
+    private void ResetPrinters()
+    {
+        if (_settings?.Printers is not { } p) return;
+        (_ticketPrinter, _ticketPrinterName, _labelPrinter, _labelPrinterName) = (p.TicketPrinter, p.TicketPrinterName ?? "", p.LabelPrinter, p.LabelPrinterName ?? "");
+    }
+
+    private async Task SavePrintersAsync()
+    {
+        var printers = new PrinterSettings(_ticketPrinter, _ticketPrinterName, _labelPrinter, _labelPrinterName);
+        if (await RunAsync(PrintersKey, "Impresoras guardadas.", () => SettingsService.SavePrintersAsync(Session.CurrentUser!.Id, _branchId!.Value, printers)))
+            ResetPrinters();
+    }
+
+    // ---------- Contratos ----------
+
+    /// <summary>A contract card: what is typed, and what was saved (null for a new one) to know if it changed.</summary>
+    private sealed class ContractDraft
+    {
+        public Guid? Id { get; set; }
+        public string Title { get; set; } = "";
+        public string Body { get; set; } = "";
+        public HashSet<Guid> Services { get; set; } = [];
+        public ContractView? Saved { get; set; }
+        public SectionMessage.Result? Message { get; set; }
+        /// <summary>A stable id for the labels of a card that is not saved yet.</summary>
+        public Guid Key { get; } = Guid.NewGuid();
+        public string SavedTitle => Saved?.Title ?? Title;
+
+        public bool IsDirty => Saved is null
+            ? Title.Trim().Length > 0 || Body.Trim().Length > 0
+            : Differs(Title, Saved.Title) || Differs(Body, Saved.Body) || !Services.SetEquals(Saved.ServiceLineIds);
+
+        public static ContractDraft From(ContractView view) =>
+            new() { Id = view.Id, Title = view.Title, Body = view.Body, Services = [.. view.ServiceLineIds], Saved = view };
+    }
+
+    private void AddContract() => _contracts.Insert(0, new ContractDraft());
+
+    private static void Toggle(ContractDraft contract, Guid serviceId)
+    {
+        if (!contract.Services.Remove(serviceId)) contract.Services.Add(serviceId);
+    }
+
+    /// <summary>The saved contract of the branch that already has the service, other than this one; its chip is disabled.</summary>
+    private string? OwnerOf(Guid serviceId, ContractDraft contract) =>
+        _contracts.FirstOrDefault(c => c != contract && c.Saved is { } saved && saved.ServiceLineIds.Contains(serviceId))?.Saved!.Title;
+
+    private async Task SaveContractAsync(ContractDraft contract)
+    {
+        _busy = true;
+        var input = new ContractInput(contract.Title, contract.Body, contract.Services.ToList());
+        var userId = Session.CurrentUser!.Id;
+        TicketSettingsError? error;
+        if (contract.Id is { } id)
+        {
+            error = await SettingsService.UpdateContractAsync(userId, id, input);
+        }
+        else
+        {
+            var created = await SettingsService.CreateContractAsync(userId, _branchId!.Value, input);
+            error = created.Error;
+            if (created.Contract is { } view) contract.Id = view.Id;
+        }
+
+        if (error is null)
+        {
+            await ReloadAsync();
+            if (_settings?.Contracts.FirstOrDefault(c => c.Id == contract.Id) is { } saved)
+            {
+                (contract.Title, contract.Body, contract.Services, contract.Saved) = (saved.Title, saved.Body, [.. saved.ServiceLineIds], saved);
+            }
+            contract.Message = new(true, "Contrato guardado.");
+        }
+        else
+        {
+            contract.Message = new(false, Error(error.Value));
+        }
+        _busy = false;
+    }
+
+    private async Task DeleteContractAsync()
+    {
+        if (_deleting is not { Id: { } id } contract) return;
+        _busy = true;
+        var error = await SettingsService.DeleteContractAsync(Session.CurrentUser!.Id, id);
+        if (error is null)
+        {
+            _contracts.Remove(contract);
+            await ReloadAsync();
+        }
+        else
+        {
+            contract.Message = new(false, Error(error.Value));
+        }
+        _deleting = null;
+        _busy = false;
+    }
+
+    // ---------- Marcadores ----------
+
+    private Task SetLabelsAsync(ChangeEventArgs e)
+    {
+        var on = e.Value is true;
+        return RunAsync(LabelsKey, on ? "Marcadores activados." : "Marcadores desactivados.",
+            () => SettingsService.SetPrintGarmentLabelsAsync(Session.CurrentUser!.Id, _branchId!.Value, on));
+    }
+
+    // ---------- Preview ----------
+
+    /// <summary>The example ticket's service: the first service with a contract, else the first service.</summary>
+    private ServiceOption PreviewService =>
+        _settings!.Services.FirstOrDefault(s => _contracts.Any(c => c.Services.Contains(s.Id)))
+        ?? _settings.Services.FirstOrDefault()
+        ?? new ServiceOption(Guid.Empty, "Tintorería");
+
+    private IReadOnlyList<string> PreviewContracts =>
+        _contracts.Where(c => c.Services.Contains(PreviewService.Id) && c.Body.Trim().Length > 0).Select(c => c.Body.Trim()).ToList();
+
+    // ---------- Shared ----------
+
+    private static string SaveClass(bool dirty) => dirty ? "primary" : "secondary";
+
+    /// <summary>Compares what is typed with what is saved, as the service would store it (trimmed, empty is null).</summary>
+    private static bool Differs(string typed, string? saved) => typed.Trim() != (saved ?? "");
+
+    /// <summary>Runs a change, reloads the settings and shows the result under the section. True when it was saved.</summary>
+    private async Task<bool> RunAsync(string section, string success, Func<Task<TicketSettingsError?>> change)
+    {
+        _busy = true;
+        var error = await change();
+        if (error is null) await ReloadAsync();
+        Show(section, error is null, error is null ? success : Error(error.Value));
+        _busy = false;
+        return error is null;
+    }
+
+    private void Show(string section, bool ok, string text) => _messages[section] = new(ok, text);
+
+    private SectionMessage.Result? Message(string section) => _messages.GetValueOrDefault(section);
+
+    private static string Error(TicketSettingsError error) => error switch
+    {
+        TicketSettingsError.NotAllowed => "Solo un administrador puede cambiar la configuración.",
+        TicketSettingsError.BranchNotFound => "La sucursal ya no existe.",
+        TicketSettingsError.InvalidBusinessName => $"El nombre debe tener entre 2 y {TicketSettingsService.MaxBusinessNameLength} caracteres.",
+        TicketSettingsError.InvalidRfc => "El RFC no es válido. Ejemplo: SEC861203AB1 (12 o 13 caracteres).",
+        TicketSettingsError.InvalidAddress => $"La dirección puede tener hasta {BranchService.MaxAddressLength} caracteres.",
+        TicketSettingsError.InvalidPhone => "El teléfono debe tener entre 10 y 15 dígitos.",
+        TicketSettingsError.InvalidFooter => $"El pie de ticket puede tener hasta {TicketSettingsService.MaxFooterLength} caracteres.",
+        TicketSettingsError.InvalidLogo => "El logo debe ser una imagen PNG o JPG.",
+        TicketSettingsError.LogoTooLarge => $"El logo pesa más de {TicketSettingsService.MaxLogoBytes / 1024} KB. Reduce la imagen e inténtalo de nuevo.",
+        TicketSettingsError.InvalidPrinterName => $"El nombre de la impresora puede tener hasta {TicketSettingsService.MaxPrinterNameLength} caracteres.",
+        TicketSettingsError.ContractNotFound => "El contrato ya no existe. Recarga la página.",
+        TicketSettingsError.InvalidContractTitle => $"El título debe tener entre 3 y {TicketSettingsService.MaxContractTitleLength} caracteres.",
+        TicketSettingsError.InvalidContractBody => $"Escribe el texto del contrato (hasta {TicketSettingsService.MaxContractBodyLength} caracteres).",
+        TicketSettingsError.DuplicateContractTitle => "Ya hay un contrato con ese título en esta sucursal.",
+        TicketSettingsError.ServiceNotFound => "Uno de los servicios ya no está activo. Recarga la página.",
+        TicketSettingsError.ServiceInOtherContract => "Uno de los servicios ya está en otro contrato de esta sucursal.",
+        _ => "No se pudo guardar.",
+    };
+}
