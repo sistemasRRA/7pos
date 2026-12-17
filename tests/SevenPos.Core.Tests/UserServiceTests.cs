@@ -154,6 +154,27 @@ public class UserServiceTests : IDisposable
         Assert.Equal(UserError.NotAllowed, result.Error);
     }
 
+    [Fact]
+    public async Task Create_SavesPhoneAndEmail_Trimmed_EmailLowerCase_EmptyAsNull()
+    {
+        var result = await _users.CreateAsync(_admin.Id, new UserInput("Beto", UserRole.Cashier, _centro.Id, " 55 1234 5678 ", " Beto@7Clean.mx "), "4321");
+        var other = await _users.CreateAsync(_admin.Id, new UserInput("Lalo", UserRole.Cashier, _centro.Id, "  ", ""), "4321");
+
+        var beto = await ReloadAsync(result.User!.Id);
+        Assert.Equal(("55 1234 5678", "beto@7clean.mx"), (beto.Phone, beto.Email));
+        var lalo = await ReloadAsync(other.User!.Id);
+        Assert.Equal(((string?)null, (string?)null), (lalo.Phone, lalo.Email));
+    }
+
+    [Theory]
+    [InlineData("12345", null, UserError.InvalidPhone)]
+    [InlineData("55 1234 5678 ext", null, UserError.InvalidPhone)]
+    [InlineData(null, "beto@", UserError.InvalidEmail)]
+    public async Task Create_WithAnInvalidPhoneOrEmail_IsRefused(string? phone, string? email, UserError expected)
+    {
+        Assert.Equal(expected, (await _users.CreateAsync(_admin.Id, new UserInput("Beto", UserRole.Cashier, _centro.Id, phone, email), "4321")).Error);
+    }
+
     // ---------- Editing ----------
 
     [Fact]
@@ -189,6 +210,47 @@ public class UserServiceTests : IDisposable
     public async Task Update_AnUnknownUser_IsReported()
     {
         Assert.Equal(UserError.UserNotFound, await _users.UpdateAsync(_admin.Id, Guid.NewGuid(), new UserInput("X Y", UserRole.Cashier, _centro.Id)));
+    }
+
+    [Fact]
+    public async Task Update_ChangesPhoneAndEmail()
+    {
+        var beto = await CreateAsync("Beto");
+
+        Assert.Null(await _users.UpdateAsync(_admin.Id, beto.Id, new UserInput("Beto", UserRole.Cashier, _centro.Id, "+52 55 9876 5432", "beto@7clean.mx")));
+
+        var saved = await ReloadAsync(beto.Id);
+        Assert.Equal(("+52 55 9876 5432", "beto@7clean.mx"), (saved.Phone, saved.Email));
+        Assert.Single(await AuditAsync("USER_UPDATED"));
+    }
+
+    // ---------- Searching (Usuarios › Buscar) ----------
+
+    [Theory]
+    [InlineData("magallan", true)]        // accents and case don't matter
+    [InlineData("UBIK", true)]
+    [InlineData("5598", true)]            // phone digits, whatever the spaces
+    [InlineData("55 98 37", true)]
+    [InlineData("ubik.m@", true)]         // part of the email
+    [InlineData("7clean", true)]
+    [InlineData("", true)]                // nothing typed: everyone
+    [InlineData("   ", true)]
+    [InlineData("perez", false)]
+    [InlineData("1111", false)]
+    public void Matches_ByNamePhoneOrEmail(string search, bool expected)
+    {
+        var user = new User { Name = "Ubik Magallán", PinHash = "x", Phone = "55 9837 8810", Email = "ubik.m@7clean.mx" };
+
+        Assert.Equal(expected, UserService.Matches(user, search));
+    }
+
+    [Fact]
+    public void Matches_AUserWithoutPhoneOrEmail_ByName()
+    {
+        var user = new User { Name = "Carla", PinHash = "x" };
+
+        Assert.True(UserService.Matches(user, "car"));
+        Assert.False(UserService.Matches(user, "55"));
     }
 
     // ---------- PIN and lock ----------

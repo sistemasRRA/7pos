@@ -18,5 +18,6 @@ The original requirement documents from the client. They are **inputs, not the s
 | [2026-12-11-catalog-admin.md](2026-12-11-catalog-admin.md) | Catalog admin from reference screens: Servicios, Productos, shared Modificadores and Texturas, with questions |
 | [2026-12-15-promotions-and-coupons.md](2026-12-15-promotions-and-coupons.md) | Promociones and Cupones from reference screens, the Admin sections, and Precios on hold, with questions |
 | [2026-12-16-choosing-promotions.md](2026-12-16-choosing-promotions.md) | The cashier selects promotions or types a code in Nueva venta; each promotion once per customer, with questions |
+| [2026-12-17-operations.md](2026-12-17-operations.md) | Operación: Sucursales with a price list per service, Usuarios by branch with search, and Monedas, with questions on paying in other currencies |
 
 When the client sends a new version, add it here with a date or revision number. Do not overwrite the old one, because decisions refer to specific versions.

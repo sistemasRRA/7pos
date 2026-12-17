@@ -26,8 +26,8 @@ public class PriceListServiceTests : IDisposable
     public PriceListServiceTests()
     {
         _prices = new PriceListService(_database, _clock);
-        _northBranch = new Branch { Name = "Norte 1", Code = "N1", PriceListId = _listA.Id };
-        _southBranch = new Branch { Name = "Sur 1", Code = "S1", PriceListId = _listB.Id };
+        _northBranch = new Branch { Name = "Norte 1", Code = "N1", Services = TestBranches.Selling(_listA, _line) };
+        _southBranch = new Branch { Name = "Sur 1", Code = "S1", Services = TestBranches.Selling(_listB, _line) };
         _branchWithoutList = new Branch { Name = "Nueva", Code = "NVA" };
         _extras = new ModifierGroup { Name = "Extras", SortOrder = 1 };
         _shirt = new Product { ServiceLineId = _line.Id, Name = "Camisa", BasePrice = 50, CategoryId = _shirts.Id };
@@ -113,7 +113,7 @@ public class PriceListServiceTests : IDisposable
     {
         // Client: A is the normal price, AA +$10, B −$10, C −$20.
         var (listAA, listC) = (new PriceList { Name = "Lista AA", Tier = PriceTier.AA }, new PriceList { Name = "Lista C", Tier = PriceTier.C });
-        var (branchAA, branchC) = (new Branch { Name = "AA 1", Code = "AA1", PriceListId = listAA.Id }, new Branch { Name = "C 1", Code = "C1", PriceListId = listC.Id });
+        var (branchAA, branchC) = (new Branch { Name = "AA 1", Code = "AA1", Services = TestBranches.Selling(listAA, _line) }, new Branch { Name = "C 1", Code = "C1", Services = TestBranches.Selling(listC, _line) });
         await using (var db = _database.CreateDbContext())
         {
             db.PriceLists.AddRange(listAA, listC);
@@ -420,30 +420,85 @@ public class PriceListServiceTests : IDisposable
         Assert.Equal(["Lista A", "Lista B"], lists.Select(l => l.Name));
     }
 
-    // ---------- Which list (area) each branch sells from ----------
+    // ---------- Which services each branch offers, and the list of each (ADR 0020) ----------
+
+    /// <summary>A second service, Planchado, with one product priced in list A at $30.</summary>
+    private async Task<(ServiceLine Ironing, Product Shirt)> AddIroningAsync()
+    {
+        var ironing = new ServiceLine { Name = "Planchado", SortOrder = 2 };
+        var shirt = new Product { ServiceLineId = ironing.Id, Name = "Camisa planchada", BasePrice = 30, CategoryId = _shirts.Id };
+        await using (var db = _database.CreateDbContext())
+        {
+            db.ServiceLines.Add(ironing);
+            db.Products.Add(shirt);
+            await db.SaveChangesAsync();
+        }
+        AddPrice(_listA, shirt, 30, Now.AddDays(-1));
+        return (ironing, shirt);
+    }
+
+    private static string Names(IEnumerable<CatalogEntry> catalog) => string.Join(", ", catalog.Select(e => $"{e.Product.Name} {e.Price:0}"));
 
     [Fact]
-    public async Task Branches_ListsActiveBranches_WithTheirList()
+    public async Task Catalog_PricesEachServiceFromItsOwnList()
+    {
+        var (ironing, _) = await AddIroningAsync();
+        AddPrice(_listA, _shirt, 50, Now.AddDays(-1));
+        AddPrice(_listB, _shirt, 40, Now.AddDays(-1));
+
+        // Norte 1: Tintorería from list B, Planchado from list A.
+        Assert.Null(await _prices.SetBranchServicesAsync(_marketing.Id, _northBranch.Id, [new(_line.Id, _listB.Id), new(ironing.Id, _listA.Id)]));
+
+        Assert.Equal("Camisa 40, Camisa planchada 30", Names(await _prices.GetBranchCatalogAsync(_northBranch.Id)));
+    }
+
+    [Fact]
+    public async Task Catalog_LeavesOutTheServicesTheBranchDoesNotOffer()
+    {
+        await AddIroningAsync();
+        AddPrice(_listA, _shirt, 50, Now.AddDays(-1));
+
+        // Norte 1 offers only Tintorería: the Planchado product has a list A price, but is not sold there.
+        Assert.Equal("Camisa 50", Names(await _prices.GetBranchCatalogAsync(_northBranch.Id)));
+    }
+
+    [Fact]
+    public async Task Branches_ListsActiveBranches_WithEachServiceAndItsList()
     {
         var branches = await _prices.GetBranchesAsync();
 
-        Assert.Equal(["Norte 1/Lista A", "Nueva/", "Sur 1/Lista B"],
-            branches.Select(b => $"{b.Name}/{b.PriceList?.Name}"));
+        Assert.Equal(["Norte 1/Tintorería → Lista A", "Nueva/", "Sur 1/Tintorería → Lista B"],
+            branches.Select(b => $"{b.Name}/{string.Join(", ", b.Services.Select(s => $"{s.ServiceLine!.Name} → {s.PriceList!.Name}"))}"));
     }
 
     [Fact]
-    public async Task AssignList_ByMarketing_ChangesWhatTheBranchSells()
+    public async Task SetServices_AddsChangesAndRemoves_SoTheBranchHasExactlyThoseServices()
     {
-        AddPrice(_listA, _shirt, 55, Now.AddDays(-1));
+        var (ironing, _) = await AddIroningAsync();
 
-        var result = await _prices.AssignBranchListAsync(_marketing.Id, _northBranch.Id, _listB.Id);
+        Assert.Null(await _prices.SetBranchServicesAsync(_marketing.Id, _northBranch.Id, [new(ironing.Id, _listB.Id)]));
 
-        Assert.Null(result);
-        Assert.Equal(45m, (await _prices.GetBranchCatalogAsync(_northBranch.Id)).Single().Price);
+        await using var db = _database.CreateDbContext();
+        var active = await db.BranchServiceLines.Where(s => s.BranchId == _northBranch.Id && s.IsActive)
+            .Select(s => new { s.ServiceLineId, s.PriceListId }).ToListAsync();
+        Assert.Equal([new { ServiceLineId = ironing.Id, PriceListId = _listB.Id }], active);
+        // Tintorería is not deleted, only deactivated (sync, ADR 0003).
+        Assert.False((await db.BranchServiceLines.SingleAsync(s => s.BranchId == _northBranch.Id && s.ServiceLineId == _line.Id)).IsActive);
     }
 
     [Fact]
-    public async Task AssignList_ByAdmin_IsAllowed()   // ADR 0017
+    public async Task SetServices_SameServiceAgain_ReusesItsRow()
+    {
+        Assert.Null(await _prices.SetBranchServicesAsync(_marketing.Id, _northBranch.Id, []));
+        Assert.Null(await _prices.SetBranchServicesAsync(_marketing.Id, _northBranch.Id, [new(_line.Id, _listB.Id)]));
+
+        await using var db = _database.CreateDbContext();
+        var rows = await db.BranchServiceLines.Where(s => s.BranchId == _northBranch.Id).ToListAsync();
+        Assert.Equal((_listB.Id, true), (rows.Single().PriceListId, rows.Single().IsActive));
+    }
+
+    [Fact]
+    public async Task SetServices_ByAdmin_IsAllowed()   // ADR 0017
     {
         await using (var db = _database.CreateDbContext())
         {
@@ -451,45 +506,48 @@ public class PriceListServiceTests : IDisposable
             await db.SaveChangesAsync();
         }
 
-        Assert.Null(await _prices.AssignBranchListAsync(_cashier.Id, _northBranch.Id, _listB.Id));
+        Assert.Null(await _prices.SetBranchServicesAsync(_cashier.Id, _northBranch.Id, [new(_line.Id, _listB.Id)]));
     }
 
     [Fact]
-    public async Task AssignList_ByBranchStaff_IsRefused()
+    public async Task SetServices_ByBranchStaff_IsRefused()
     {
-        Assert.Equal(BranchListError.NotAllowed, await _prices.AssignBranchListAsync(_cashier.Id, _northBranch.Id, _listB.Id));
+        AddPrice(_listA, _shirt, 50, Now.AddDays(-1));
 
-        await using var db = _database.CreateDbContext();
-        Assert.Equal(_listA.Id, (await db.Branches.SingleAsync(b => b.Id == _northBranch.Id)).PriceListId);
+        Assert.Equal(BranchListError.NotAllowed, await _prices.SetBranchServicesAsync(_cashier.Id, _northBranch.Id, []));
+
+        Assert.Equal("Camisa 50", Names(await _prices.GetBranchCatalogAsync(_northBranch.Id)));
     }
 
     [Fact]
-    public async Task AssignList_UnknownBranchOrInactiveList_IsRefused()
+    public async Task SetServices_UnknownBranchServiceOrInactiveList_OrAServiceTwice_IsRefused()
     {
         var closed = new PriceList { Name = "Lista vieja", IsActive = false };
+        var oldLine = new ServiceLine { Name = "Lavado viejo", IsActive = false };
         await using (var db = _database.CreateDbContext())
         {
             db.PriceLists.Add(closed);
+            db.ServiceLines.Add(oldLine);
             await db.SaveChangesAsync();
         }
 
-        Assert.Equal(BranchListError.BranchNotFound, await _prices.AssignBranchListAsync(_marketing.Id, Guid.NewGuid(), _listB.Id));
-        Assert.Equal(BranchListError.PriceListNotFound, await _prices.AssignBranchListAsync(_marketing.Id, _northBranch.Id, closed.Id));
+        Assert.Equal(BranchListError.BranchNotFound, await _prices.SetBranchServicesAsync(_marketing.Id, Guid.NewGuid(), []));
+        Assert.Equal(BranchListError.PriceListNotFound, await _prices.SetBranchServicesAsync(_marketing.Id, _northBranch.Id, [new(_line.Id, closed.Id)]));
+        Assert.Equal(BranchListError.ServiceNotFound, await _prices.SetBranchServicesAsync(_marketing.Id, _northBranch.Id, [new(oldLine.Id, _listA.Id)]));
+        Assert.Equal(BranchListError.DuplicateService,
+            await _prices.SetBranchServicesAsync(_marketing.Id, _northBranch.Id, [new(_line.Id, _listA.Id), new(_line.Id, _listB.Id)]));
     }
 
     [Fact]
-    public async Task AssignList_IsAudited_WithTheOldAndNewList()
+    public async Task SetServices_IsAudited_WithTheOldAndNewServices_OnlyWhenSomethingChanged()
     {
-        await _prices.AssignBranchListAsync(_marketing.Id, _branchWithoutList.Id, _listA.Id);
-        await _prices.AssignBranchListAsync(_marketing.Id, _branchWithoutList.Id, _listB.Id);
+        await _prices.SetBranchServicesAsync(_marketing.Id, _northBranch.Id, [new(_line.Id, _listB.Id)]);
+        await _prices.SetBranchServicesAsync(_marketing.Id, _northBranch.Id, [new(_line.Id, _listB.Id)]);
 
         await using var db = _database.CreateDbContext();
-        var changes = await db.AuditLogs.Where(a => a.Action == "BRANCH_PRICE_LIST_CHANGED").ToListAsync();
-        Assert.Equal(2, changes.Count);
-        var last = changes.Single(a => a.OldValue is not null);
-        Assert.Equal(_marketing.Id, last.UserId);
-        Assert.Equal(_branchWithoutList.Id, last.BranchId);
-        Assert.Contains("Lista A", last.OldValue);
-        Assert.Contains("Lista B", last.NewValue);
+        var change = await db.AuditLogs.SingleAsync(a => a.Action == "BRANCH_SERVICES_CHANGED");
+        Assert.Equal((_marketing.Id, _northBranch.Id), (change.UserId, change.BranchId));
+        static string Services(string? json) => System.Text.Json.JsonDocument.Parse(json!).RootElement.GetProperty("services").GetString()!;
+        Assert.Equal(("Tintorería → Lista A", "Tintorería → Lista B"), (Services(change.OldValue), Services(change.NewValue)));
     }
 }

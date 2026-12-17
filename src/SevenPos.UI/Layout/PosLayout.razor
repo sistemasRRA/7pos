@@ -1,7 +1,7 @@
 @* Layout for every screen that needs a logged-in user. Without a session it sends the user to /login.
    Top bar (7Clean logo, the section's name, the user menu) and a side menu with the sections Ventas and
    Navegación. In Navegación, the group Admin opens to show the pages of the user's role (branch staff get a
-   Catálogo link instead). In Ventas, the group Prendas opens to show Control prendas, Entregas and Inventario prendas. On small screens the menu is a drawer opened from the top bar. Items without a page yet
+   Catálogo link instead). In Ventas, the group Prendas opens to show Control prendas, Entregas and Inventario prendas, In Navegación, the group Operaciones (branch staff) shows Caja / Turnos and Historial de cortes. On small screens the menu is a drawer opened from the top bar. Items without a page yet
    (Tickets, Operación, Config. Caja) stay hidden until they are built (docs/roadmap.md).
    Design: docs/design.md. *@
 @inherits LayoutComponentBase
@@ -66,6 +66,10 @@
                 }
                 <p class="group">Navegación</p>
                 <ul>
+                    @if (user.Role != UserRole.Marketing)
+                    {
+                        <li><MenuGroup Label="Operaciones" Icon="clock" Items="OperationsItems" Path="@_path" /></li>
+                    }
                     @if (AdminSections.Count > 0)
                     {
                         <li><MenuGroup Label="Admin" Icon="settings" Sections="AdminSections" Path="@_path" /></li>
@@ -107,6 +111,15 @@
         new("Pagos", "pay", "card", Prefixes: ["pay", "receivables"]),
         new("Caja", "cash", "wallet", Prefixes: ["cash"]),
     ];
+    /// <summary>
+    /// The group "Operaciones" (branch staff): the open shift with Corte X and Corte Z, and the closed shifts.
+    /// Counting, deposits and withdrawals stay in Ventas › Caja.
+    /// </summary>
+    private static readonly MenuItem[] OperationsItems =
+    [
+        new("Caja / Turnos", "shifts", "clock", Exact: ["shifts"]),
+        new("Historial de cortes", "shifts/history", "rotate-ccw", Prefixes: ["shifts/history"]),
+    ];
 
     private static readonly MenuItem Services = new("Servicios", "admin/services", "layers", Prefixes: ["admin/services"]);
     private static readonly MenuItem Products = new("Productos", "admin/products", "shirt", Prefixes: ["admin/products"]);
@@ -116,16 +129,17 @@
     private static readonly MenuItem Coupons = new("Cupones", "admin/coupons", "ticket", Prefixes: ["admin/coupons"]);
     private static readonly MenuItem Users = new("Usuarios", "admin/users", "user", Prefixes: ["admin/users"]);
     private static readonly MenuItem Branches = new("Sucursales", "admin/branches", "store", Prefixes: ["admin/branches"]);
+    private static readonly MenuItem Currencies = new("Monedas", "admin/currencies", "coins", Prefixes: ["admin/currencies"]);
     /// <summary>Branch staff see the catalog read-only, as a single link.</summary>
     private static readonly MenuItem CatalogItem = new("Catálogo", "admin/catalog", "grid", Exact: [""], Prefixes: ["admin/catalog"]);
 
     /// <summary>
     /// The Admin group: the catalog and the promotions for their editors (Admin and Mercadotecnia, ADR 0017 and 0019),
-    /// users and branches for Admin.
+    /// users, branches and currencies for Admin.
     /// </summary>
     private IReadOnlyList<MenuSection> AdminSections => Session.CurrentUser?.Role switch
     {
-        UserRole.Admin => [CatalogSection, CommercialSection, new("Operación", [Users, Branches])],
+        UserRole.Admin => [CatalogSection, CommercialSection, new("Operación", [Users, Branches, Currencies])],
         UserRole.Marketing => [CatalogSection, CommercialSection],
         _ => [],
     };
@@ -136,7 +150,7 @@
 
     /// <summary>The top bar shows the section's name, like the reference.</summary>
     private string SectionName =>
-        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Concat(AdminSections.SelectMany(s => s.Items)).Append(CatalogItem)
+        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Concat(OperationsItems).Concat(AdminSections.SelectMany(s => s.Items)).Append(CatalogItem)
             .FirstOrDefault(i => i.IsActive(_path))?.Label ?? "";
 
     protected override void OnInitialized()

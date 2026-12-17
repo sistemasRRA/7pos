@@ -1,7 +1,7 @@
 # Real catalog (2026 price lists)
 
 ## What it does
-Loads Marketing's 2026 price lists into the POS and sells them the way the client works: products belong to a **service line** (Tintorería, Planchado, 7PLUS…), and the extras are **groups** shown **in the step order** of the lists (1 Tamaño, 2 Textil, 3 Suciedad, 4 Relleno, 5 Espesor, 6 Almidón, 7 Extra, 8 Urgente), one option or none per group. Each branch sells from the list (A, AA, B, C) of the **area where it is located**, and Marketing sets that list per branch. AA, B and C are list A +$10, −$10 and −$20 ([ADR 0016](../decisions/0016-price-lists-follow-list-a.md)).
+Loads Marketing's 2026 price lists into the POS and sells them the way the client works: products belong to a **service line** (Tintorería, Planchado, 7PLUS…), and the extras are **groups** shown **in the step order** of the lists (1 Tamaño, 2 Textil, 3 Suciedad, 4 Relleno, 5 Espesor, 6 Almidón, 7 Extra, 8 Urgente), one option or none per group. Each branch sells each of its services from a list (A, AA, B, C), usually the one of the **area where it is located**, set per branch and service ([ADR 0020](../decisions/0020-price-list-per-branch-service.md)). AA, B and C are list A +$10, −$10 and −$20 ([ADR 0016](../decisions/0016-price-lists-follow-list-a.md)).
 
 Source: [client answers, third round](../specs/2026-11-26-modifier-groups-and-full-list-a.md) and the transcribed CSVs in [docs/specs](../specs/README.md).
 
@@ -25,7 +25,7 @@ Source: [client answers, third round](../specs/2026-11-26-modifier-groups-and-fu
 11. `Import2026Async` loads the lines whose data is ready: **Tintorería, Planchado and 7PLUS** (136 products, 8 groups, 21 options, 136 prices). It skips 3 rows: the two "Política de calidad" items ($0) and the second Planchado SUDADERA ($79).
 
 **Areas** (`PriceListService.AssignBranchListAsync`)
-12. Only Admin and Mercadotecnia set a branch's list ([ADR 0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)), from **Admin › Precios › Sucursales**. Changes are audited as `BRANCH_PRICE_LIST_CHANGED` with the old and new list.
+12. Only Admin and Mercadotecnia set a branch's services and lists ([ADR 0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)), in **Operación › Sucursales** or **Precios › Sucursales**. Changes are audited as `BRANCH_SERVICES_CHANGED` with the old and new services (before ADR 0020: `BRANCH_PRICE_LIST_CHANGED`).
 
 ## Edge cases
 - **Branches on lists AA, B or C** sell every line: Planchado and 7PLUS, which the PDFs price only in list A, follow the rule too (client, 2026-12-10).
@@ -43,7 +43,7 @@ Source: [client answers, third round](../specs/2026-11-26-modifier-groups-and-fu
 - **Sastrería, 7shoes and Lavandería** (waiting for the client, see below).
 - Services, products, modifiers and which options each product offers are edited in [catalog admin](catalog-admin.md).
 - Importing a new price list file from the app (today the 2026 lists load as sample data in Development only).
-- Real branches in production: they need their list assigned (Admin › Precios › Sucursales) and their code set.
+- Real branches in production: they need their services and lists (Operación › Sucursales) and their code set.
 
 ## Open questions (on hold)
 See the [third round](../specs/2026-11-26-modifier-groups-and-full-list-a.md#questions-found-in-the-full-list-on-hold): which groups each product really gets (today: all of its line), Sastrería "jr 205%", the duplicated SUDADERA, 7shoes charges, Lavandería by the kilo, and which branch uses which list. (Prices of Planchado and 7PLUS in AA, B and C: answered, they follow the rule.)

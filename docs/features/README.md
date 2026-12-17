@@ -10,19 +10,20 @@ One file per business area, written **when the feature is built** (not before). 
 | [Price lists](price-lists.md) (per zone, IVA breakdown) | Built |
 | [Ticket capture wizard](ticket-wizard.md) | Built (no discounts yet) |
 | [Real catalog](real-catalog.md) (service lines, groups in step order, 2026 lists, branch areas) | Built for Tintorería, Planchado, 7PLUS |
-| [Shifts / Caja](shifts.md) (Efectivo and Tarjetas tabs, counts, deposits, withdrawals, Corte Z) | Built (Corte X and the deposit formula wait for the client) |
+| [Shifts / Caja](shifts.md) (Efectivo and Tarjetas tabs, counts, deposits, withdrawals, Corte Z) | Built (the deposit formula waits for the client) |
 | [Payments](payments.md) (advance, settlement, Cobrar page) | Built for cash and card |
-| [Users and branches admin](user-admin.md) (and the terminal's branch) | Built |
+| [Users and branches admin](user-admin.md) (users by branch with search, branches with a price list per service) | Built |
+| [Currencies](currencies.md) (Monedas: exchange rates, the total converted in Cobrar) | Built (recording foreign payments ⏸) |
 | [Accounts receivable](receivables.md) (Por cobrar, receivables in the Corte Z) | Built (cancellation with double approval on hold) |
 | [Consulta de tickets](tickets.md) (search with totals, ticket view) | Built (printing not yet; delivery is in Entregas) |
 | [Control prendas](garment-control.md) (each garment Recepción → Lavado → Armado, with history) | Built (ticket status from garments ⏸) |
 | [Inventario de prendas](garment-inventory.md) (garments in the branch by stage, service and label) | Built (report file and branch selector not yet) |
-| [Cierres de caja](shift-closures.md) (closures log, Corte Z report to view, print and save) | Built |
+| [Historial de cortes](shift-closures.md) (closed shifts by pages, Corte Z report to view, print and save; Corte X) | Built |
 | [Entregas](deliveries.md) (tickets to hand over, confirmation dialog) | Built, with Confirmar entrega |
 | [Invoice requests](invoicing.md) (factura at the end of the ticket, or later) | Built: records the request; accounting issues the CFDI |
 | [Catalog admin](catalog-admin.md) (Servicios, Productos and Modificadores, for Admin and Mercadotecnia) | Built (Texturas next) |
 | [Promotions and coupons](promotions.md) (Promociones, Cupones, discounts in Nueva venta) | Built (client questions open) |
-| [Side menu](navigation.md) (top bar, icon menu, drawer on small screens; Prendas and Admin groups) | Built (Tickets, Operación, Config. Caja not yet) |
+| [Side menu](navigation.md) (top bar, icon menu, drawer on small screens; Prendas, Operaciones and Admin groups) | Built (Tickets, Config. Caja not yet) |
 | Garment lifecycle | On hold: waiting for the client ([questions](../specs/2026-11-27-garment-lifecycle-questions.md)) |
 
 Use this outline for new feature docs:

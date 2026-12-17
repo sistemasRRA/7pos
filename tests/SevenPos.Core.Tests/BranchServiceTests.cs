@@ -14,13 +14,15 @@ public class BranchServiceTests : IDisposable
     private readonly BranchService _branches;
 
     private readonly PriceList _listA = new() { Name = "Lista A" };
+    private readonly ServiceLine _dryCleaning = new() { Name = "Tintorería", SortOrder = 1 };
+    private readonly ServiceLine _ironing = new() { Name = "Planchado", SortOrder = 2 };
     private readonly Branch _centro;
     private readonly User _admin, _manager, _cashier, _marketing, _formerAdmin;
 
     public BranchServiceTests()
     {
         _branches = new BranchService(_database, _clock);
-        _centro = new Branch { Name = "Centro", Code = "CEN", PriceListId = _listA.Id };
+        _centro = new Branch { Name = "Centro", Code = "CEN", Services = TestBranches.Selling(_listA, _dryCleaning, _ironing) };
         _admin = NewUser("Ana", UserRole.Admin);
         _manager = NewUser("Mario", UserRole.Manager);
         _cashier = NewUser("Carla", UserRole.Cashier);
@@ -30,6 +32,7 @@ public class BranchServiceTests : IDisposable
 
         using var db = _database.CreateDbContext();
         db.PriceLists.Add(_listA);
+        db.ServiceLines.AddRange(_dryCleaning, _ironing);
         db.Branches.Add(_centro);
         db.Users.AddRange(_admin, _manager, _cashier, _marketing, _formerAdmin);
         db.SaveChanges();
@@ -41,7 +44,7 @@ public class BranchServiceTests : IDisposable
 
     private async Task<Branch> CreateAsync(string name = "Norte", string code = "NTE")
     {
-        var result = await _branches.CreateAsync(_admin.Id, name, code);
+        var result = await _branches.CreateAsync(_admin.Id, code, new(name));
         Assert.Null(result.Error);
         return result.Branch!;
     }
@@ -61,32 +64,45 @@ public class BranchServiceTests : IDisposable
     // ---------- Listing ----------
 
     [Fact]
-    public async Task GetAll_ShowsEveryBranch_WithItsListAndActiveUsers()
+    public async Task GetAll_ShowsEveryBranch_WithItsServicesListsAndActiveUsers()
     {
         await CreateAsync("Norte", "NTE");
 
         var all = await _branches.GetAllAsync();
 
         Assert.Equal(["Centro", "Norte"], all.Select(b => b.Branch.Name));
-        Assert.Equal("Lista A", all[0].PriceListName);
+        Assert.Equal(["Tintorería → Lista A", "Planchado → Lista A"], all[0].Services.Select(s => $"{s.Service} → {s.PriceList}"));
         Assert.Equal(4, all[0].ActiveUsers); // the inactive admin does not count
-        Assert.Null(all[1].PriceListName);
+        Assert.Empty(all[1].Services);
         Assert.Equal(0, all[1].ActiveUsers);
     }
 
     // ---------- Creating ----------
 
     [Fact]
-    public async Task Create_AddsAnActiveBranch_WithoutAPriceList()
+    public async Task Create_AddsAnActiveBranch_WithoutServices()
     {
         var branch = await CreateAsync("  Sucursal Norte  ", " nte-1 ");
 
-        var saved = await ReloadAsync(branch.Id);
+        await using var db = _database.CreateDbContext();
+        var saved = await db.Branches.Include(b => b.Services).SingleAsync(b => b.Id == branch.Id);
         Assert.Equal("Sucursal Norte", saved.Name);
         Assert.Equal("NTE-1", saved.Code);
         Assert.True(saved.IsActive);
-        Assert.Null(saved.PriceListId); // only Marketing assigns lists (ADR 0011)
+        Assert.Empty(saved.Services); // it sells nothing until it gets services and lists (ADR 0020)
         Assert.Single(await AuditAsync("BRANCH_CREATED"));
+    }
+
+    [Fact]
+    public async Task Create_SavesAddressPhoneAndEmails()
+    {
+        var result = await _branches.CreateAsync(_admin.Id, "LEO",
+            new("Leones", "gerente@7clean.mx; dueno@7clean.mx", "  Calz. de los Leones 165, CDMX ", " 55 5664 5074 ", " Leones@7clean.mx "));
+
+        Assert.Null(result.Error);
+        var saved = await ReloadAsync(result.Branch!.Id);
+        Assert.Equal(("Calz. de los Leones 165, CDMX", "55 5664 5074", "leones@7clean.mx", "gerente@7clean.mx,dueno@7clean.mx"),
+            (saved.Address, saved.Phone, saved.Email, saved.AlertEmails));
     }
 
     [Theory]
@@ -98,7 +114,7 @@ public class BranchServiceTests : IDisposable
     {
         var user = who switch { "manager" => _manager, "cashier" => _cashier, "marketing" => _marketing, _ => _formerAdmin };
 
-        Assert.Equal(BranchError.NotAllowed, (await _branches.CreateAsync(user.Id, "Norte", "NTE")).Error);
+        Assert.Equal(BranchError.NotAllowed, (await _branches.CreateAsync(user.Id, "NTE", new("Norte"))).Error);
     }
 
     [Theory]
@@ -107,7 +123,7 @@ public class BranchServiceTests : IDisposable
     [InlineData("A")]
     public async Task Create_WithoutAProperName_IsRefused(string name)
     {
-        Assert.Equal(BranchError.InvalidName, (await _branches.CreateAsync(_admin.Id, name, "NTE")).Error);
+        Assert.Equal(BranchError.InvalidName, (await _branches.CreateAsync(_admin.Id, "NTE", new(name))).Error);
     }
 
     [Theory]
@@ -119,14 +135,14 @@ public class BranchServiceTests : IDisposable
     [InlineData("NT/1")]
     public async Task Create_WithAnInvalidCode_IsRefused(string code)
     {
-        Assert.Equal(BranchError.InvalidCode, (await _branches.CreateAsync(_admin.Id, "Norte", code)).Error);
+        Assert.Equal(BranchError.InvalidCode, (await _branches.CreateAsync(_admin.Id, code, new("Norte"))).Error);
     }
 
     [Fact]
     public async Task Create_WithACodeOrNameAlreadyUsed_IsRefused()
     {
-        Assert.Equal(BranchError.DuplicateCode, (await _branches.CreateAsync(_admin.Id, "Otra", "cen")).Error);
-        Assert.Equal(BranchError.DuplicateName, (await _branches.CreateAsync(_admin.Id, "centro", "CEN2")).Error);
+        Assert.Equal(BranchError.DuplicateCode, (await _branches.CreateAsync(_admin.Id, "cen", new("Otra"))).Error);
+        Assert.Equal(BranchError.DuplicateName, (await _branches.CreateAsync(_admin.Id, "CEN2", new("centro"))).Error);
     }
 
     // ---------- Editing ----------
@@ -134,7 +150,7 @@ public class BranchServiceTests : IDisposable
     [Fact]
     public async Task Update_ChangesTheNameAndAlertEmails_ButNeverTheCode()
     {
-        var error = await _branches.UpdateAsync(_admin.Id, _centro.Id, "Centro Histórico", " gerente@7clean.mx ,  dueno@7clean.mx ");
+        var error = await _branches.UpdateAsync(_admin.Id, _centro.Id, new("Centro Histórico", " gerente@7clean.mx ,  dueno@7clean.mx "));
 
         Assert.Null(error);
         var saved = await ReloadAsync(_centro.Id);
@@ -147,9 +163,9 @@ public class BranchServiceTests : IDisposable
     [Fact]
     public async Task Update_WithEmptyAlertEmails_ClearsThem()
     {
-        await _branches.UpdateAsync(_admin.Id, _centro.Id, "Centro", "a@7clean.mx");
+        await _branches.UpdateAsync(_admin.Id, _centro.Id, new("Centro", "a@7clean.mx"));
 
-        Assert.Null(await _branches.UpdateAsync(_admin.Id, _centro.Id, "Centro", "  "));
+        Assert.Null(await _branches.UpdateAsync(_admin.Id, _centro.Id, new("Centro", "  ")));
         Assert.Null((await ReloadAsync(_centro.Id)).AlertEmails);
     }
 
@@ -158,7 +174,34 @@ public class BranchServiceTests : IDisposable
     [InlineData("a@b.mx,b@b.mx,c@b.mx,d@b.mx,e@b.mx,f@b.mx")] // more than 5
     public async Task Update_WithInvalidAlertEmails_IsRefused(string emails)
     {
-        Assert.Equal(BranchError.InvalidAlertEmails, await _branches.UpdateAsync(_admin.Id, _centro.Id, "Centro", emails));
+        Assert.Equal(BranchError.InvalidAlertEmails, await _branches.UpdateAsync(_admin.Id, _centro.Id, new("Centro", emails)));
+    }
+
+    [Fact]
+    public async Task Update_ChangesAddressPhoneAndEmail_AndEmptyClearsThem()
+    {
+        Assert.Null(await _branches.UpdateAsync(_admin.Id, _centro.Id, new("Centro", null, "Madero 1", "+52 (55) 1234-5678", "centro@7clean.mx")));
+        var saved = await ReloadAsync(_centro.Id);
+        Assert.Equal(("Madero 1", "+52 (55) 1234-5678", "centro@7clean.mx"), (saved.Address, saved.Phone, saved.Email));
+
+        Assert.Null(await _branches.UpdateAsync(_admin.Id, _centro.Id, new("Centro", null, " ", "", null)));
+        saved = await ReloadAsync(_centro.Id);
+        Assert.Equal(((string?)null, (string?)null, (string?)null), (saved.Address, saved.Phone, saved.Email));
+    }
+
+    [Theory]
+    [InlineData("12345", null, BranchError.InvalidPhone)]               // fewer than 10 digits
+    [InlineData("55 5664 5074 ext 3", null, BranchError.InvalidPhone)]  // letters
+    [InlineData(null, "no-es-correo", BranchError.InvalidEmail)]
+    public async Task Update_WithAnInvalidPhoneOrEmail_IsRefused(string? phone, string? email, BranchError expected)
+    {
+        Assert.Equal(expected, await _branches.UpdateAsync(_admin.Id, _centro.Id, new("Centro", null, null, phone, email)));
+    }
+
+    [Fact]
+    public async Task Update_WithAnAddressLongerThan200_IsRefused()
+    {
+        Assert.Equal(BranchError.InvalidAddress, await _branches.UpdateAsync(_admin.Id, _centro.Id, new("Centro", null, new string('a', 201))));
     }
 
     [Fact]
@@ -166,13 +209,13 @@ public class BranchServiceTests : IDisposable
     {
         await CreateAsync("Norte", "NTE");
 
-        Assert.Equal(BranchError.DuplicateName, await _branches.UpdateAsync(_admin.Id, _centro.Id, "NORTE", null));
+        Assert.Equal(BranchError.DuplicateName, await _branches.UpdateAsync(_admin.Id, _centro.Id, new("NORTE", null)));
     }
 
     [Fact]
     public async Task Update_ByACashier_IsRefused()
     {
-        Assert.Equal(BranchError.NotAllowed, await _branches.UpdateAsync(_cashier.Id, _centro.Id, "Centro", null));
+        Assert.Equal(BranchError.NotAllowed, await _branches.UpdateAsync(_cashier.Id, _centro.Id, new("Centro", null)));
     }
 
     // ---------- Deactivating ----------
@@ -213,7 +256,7 @@ public class BranchServiceTests : IDisposable
     [Fact]
     public async Task AnUnknownBranch_IsReported()
     {
-        Assert.Equal(BranchError.BranchNotFound, await _branches.UpdateAsync(_admin.Id, Guid.NewGuid(), "X", null));
+        Assert.Equal(BranchError.BranchNotFound, await _branches.UpdateAsync(_admin.Id, Guid.NewGuid(), new("X", null)));
         Assert.Equal(BranchError.BranchNotFound, await _branches.SetActiveAsync(_admin.Id, Guid.NewGuid(), false));
     }
 }

@@ -61,7 +61,7 @@ The desktop shell is needed for what a browser cannot do: work fully offline, re
 
 ## How a request flows (example: pricing a garment)
 
-1. `Catalog/BranchCatalog.razor` asks `PriceListService.GetBranchCatalogAsync` for what the branch sells, with its list prices.
+1. `Catalog/BranchCatalog.razor` asks `PriceListService.GetBranchCatalogAsync` for what the branch sells: the products of its services, each priced from that service's list.
 2. The cashier picks a product (`Tickets/ProductPicker.razor`) and picks its extras in a side panel, with every modifier group shown at once in step order (`Tickets/GarmentCapture.razor`).
 3. The component calls `PriceCalculator.Calculate(listPrice, modifiers)` in Core.
 4. The calculator applies the modifiers in step order, every percentage on the list price, and returns the total and each charge.
@@ -92,7 +92,7 @@ SevenPos.Core/
 ├── Guests/        Guest, GuestAddress, PhoneNumber, GuestService
 ├── Tickets/       Ticket, Garment, GarmentModifier, TicketDiscount, TicketService, GarmentInventoryService
 ├── Promotions/    Promotion, PromotionTarget, Coupon, PromotionCalculator, PromotionService, PromotionAdminService
-├── Cash/          Shift, Payment, CashWithdrawal, Deposit, BillCount, CardCount, ShiftService, ShiftReportService, PaymentService, ReceivablesService
+├── Cash/          Shift, Payment, CashWithdrawal, Deposit, BillCount, CardCount, Currency, ShiftService, ShiftReportService, PaymentService, ReceivablesService, CurrencyService
 ├── Invoicing/     InvoiceRequest, CfdiCatalog, InvoiceService
 ├── Data/          PosDbContext, PosDatabase, SeedData, Migrations
 └── GlobalUsings.cs  imports every area's namespace once for the whole project
@@ -111,12 +111,12 @@ SevenPos.UI/
 ├── Tickets/   TicketOverview (page /tickets), TicketSearchForm, Deliveries (page /deliveries), DeliveryDialog, Inventory (page /inventory), TicketDialog, StatusBadge, TicketWizard (page /tickets/new), TicketDetails, GarmentCapture, ProductPicker, TicketPanel, LineList, Totals, TicketLine, CategoryIcons
 ├── Guests/    GuestSearch (page /guests), GuestPicker, GuestForm, GuestCard
 ├── Catalog/   BranchCatalog (pages / and /admin/catalog), Prices (pages /admin/prices and /prices), ServiceAdmin (page /admin/services), ProductAdmin (page /admin/products), ModifierAdmin (page /admin/modifiers), CatalogMessages
-├── Cash/      CashDrawer (pages /cash and /cash/cards: CashTab, CardTab, DepositDialog, CloseShiftDialog, BillCounter, CardCounter), CashClosures (page /cash/closures), CorteReport, CashTabs, PaymentTabs, CollectPayment (page /pay), Receivables (page /receivables), PaymentForm, PaymentList, Withdrawals
+├── Cash/      CashDrawer (pages /cash and /cash/cards: CashTab, CardTab, DepositDialog, CloseShiftDialog, BillCounter, CardCounter), CashShifts (page /shifts, Caja / Turnos), CashClosures (page /shifts/history, Historial de cortes), CorteReport, CorteXDialog, CashBranchSelect, CashTabs, PaymentTabs, CollectPayment (page /pay), Receivables (page /receivables), CurrencyAdmin (page /admin/currencies), PaymentForm, PaymentList, Withdrawals
 ├── Promotions/  PromotionAdmin (page /admin/promotions), CouponAdmin (page /admin/coupons), PromotionText
 ├── Login/     PinLogin (page /login), PinPad, TerminalBranchStore
 ├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), PinFields
 ├── Invoicing/ InvoiceRequestForm, InvoiceRequestSummary
-├── Shared/    Modal, Panel, SidePanel, StatRow, StatCard, TabBar, Icon (+ Icons): generic components that belong to no area
+├── Shared/    Modal, Panel, SidePanel, StatRow, StatCard, TabBar, Paginator, Icon (+ Icons): generic components that belong to no area
 ├── Layout/    PosLayout (top bar and side menu), MenuItem, MenuLink, MenuGroup, BlankLayout
 ├── Display.cs how values are shown (money, dates, extras)
 ├── wwwroot/   tokens.css and base.css (design tokens and base styles, docs/design.md), fonts/, brand/, download.js

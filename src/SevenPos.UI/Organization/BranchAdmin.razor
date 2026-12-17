@@ -1,16 +1,24 @@
 @page "/admin/branches"
 @layout PosLayout
 @inject BranchService BranchService
+@inject PriceListService PriceListService
+@inject CatalogAdminService CatalogService
 @inject PosSession Session
 
-@* Admin: create, edit and deactivate branches. Price lists are assigned in Admin › Precios › Sucursales.
-   Rules: docs/features/user-admin.md. *@
+@* Admin › Operación › Sucursales: the branches with their contact, services and price lists (ADR 0020), users and
+   status. A two-step pop-up creates and edits them: 1 Datos, 2 Servicios. Rules: docs/features/user-admin.md. *@
 
 <PageTitle>Sucursales · 7Pos</PageTitle>
 
-<h1>Sucursales</h1>
+<header class="page-head">
+    <h1><Icon Name="store" Size="26" /> Sucursales</h1>
+    @if (IsAdmin)
+    {
+        <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nueva sucursal</button>
+    }
+</header>
 
-@if (Session.CurrentUser?.Role != UserRole.Admin)
+@if (!IsAdmin)
 {
     <p class="notice">Solo un administrador puede ver esta pantalla.</p>
 }
@@ -20,129 +28,278 @@ else if (_branches is null)
 }
 else
 {
-    @if (_message is not null) { <p class="success" role="status">@_message</p> }
-    @if (_error is { } error) { <p class="error" role="alert">@ErrorMessage(error)</p> }
+    <StatRow>
+        <StatCard Label="Total" Value="@_branches.Count.ToString()" />
+        <StatCard Label="Activas" Value="@_branches.Count(b => b.Branch.IsActive).ToString()" Tone="green" />
+    </StatRow>
 
-    <table class="list">
-        <thead><tr><th>Sucursal</th><th>Código</th><th>Lista de precios</th><th>Usuarios activos</th><th>Estado</th><th></th></tr></thead>
-        <tbody>
-            @foreach (var row in _branches)
+    @if (_message is not null) { <p class="success" role="status"><span>@_message</span></p> }
+
+    <div class="table-card card">
+        <table class="table">
+            <thead>
+                <tr><th>ID</th><th>Nombre</th><th>Dirección</th><th>Servicios</th><th class="num">Usuarios</th><th>Estado</th><th class="actions-col">Acciones</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _branches)
+                {
+                    var branch = row.Branch;
+                    <tr class="@(branch.IsActive ? "" : "inactive")">
+                        <td><span class="mono">@branch.Code</span></td>
+                        <td class="name">
+                            <strong>@branch.Name</strong>
+                            @if (branch.Phone is not null) { <span class="sub">@branch.Phone</span> }
+                            @if (branch.Email is not null) { <span class="sub">@branch.Email</span> }
+                        </td>
+                        <td class="address">@(branch.Address ?? "—")</td>
+                        <td>
+                            @if (row.Services.Count == 0)
+                            {
+                                <span class="badge badge-warning">Sin servicios: no vende</span>
+                            }
+                            else
+                            {
+                                <ul class="service-chips">
+                                    @foreach (var service in row.Services)
+                                    {
+                                        <li><span class="badge badge-neutral">@service.Service</span> <span class="list-name">→ @service.PriceList</span></li>
+                                    }
+                                </ul>
+                            }
+                        </td>
+                        <td class="num">@row.ActiveUsers</td>
+                        <td><span class="badge @(branch.IsActive ? "badge-success" : "badge-danger")">@(branch.IsActive ? "Activa" : "Inactiva")</span></td>
+                        <td class="actions-col"><div class="row-actions">
+                            <button type="button" class="icon-only" title="Editar" aria-label="Editar @branch.Name" @onclick="() => StartEdit(row)"><Icon Name="pencil" Size="18" /></button>
+                            @if (branch.IsActive)
+                            {
+                                <button type="button" class="icon-only danger-hover" title="Desactivar" aria-label="Desactivar @branch.Name" @onclick="() => StartDeactivate(branch)"><Icon Name="trash" Size="18" /></button>
+                            }
+                            else
+                            {
+                                <button type="button" class="icon-only" title="Reactivar" aria-label="Reactivar @branch.Name" disabled="@_busy" @onclick="() => ReactivateAsync(branch)"><Icon Name="rotate-ccw" Size="18" /></button>
+                            }
+                        </div></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (_editing)
+{
+    <Modal Title="@(_editingId is null ? "Nueva sucursal" : $"Editar {_originalName}")" OnClose="Close">
+        <ol class="steps" aria-label="Pasos">
+            <li class="@(_step == 1 ? "current" : "done")"><span>1</span> Datos</li>
+            <li class="@(_step == 2 ? "current" : "")"><span>2</span> Servicios</li>
+        </ol>
+        <form class="form" @onsubmit="NextOrSaveAsync">
+            @if (_step == 1)
             {
-                <tr class="@(row.Branch.IsActive ? "" : "inactive")">
-                    <td>@row.Branch.Name</td>
-                    <td class="code">@row.Branch.Code</td>
-                    <td>@(row.PriceListName ?? "Sin lista (se asigna en Precios)")</td>
-                    <td>@row.ActiveUsers</td>
-                    <td>@(row.Branch.IsActive ? "Activa" : "Inactiva")</td>
-                    <td class="actions">
-                        <button type="button" class="link" @onclick="() => StartEdit(row.Branch)">Editar</button>
-                        <button type="button" class="link" @onclick="() => SetActiveAsync(row.Branch, !row.Branch.IsActive)">
-                            @(row.Branch.IsActive ? "Desactivar" : "Reactivar")
-                        </button>
-                    </td>
-                </tr>
+                <label class="field">Nombre *
+                    <input class="input" @bind="_name" @bind:event="oninput" maxlength="60" placeholder="Ej. Satélite" autofocus />
+                </label>
+                @if (_editingId is null)
+                {
+                    <label class="field">Código *
+                        <input class="input mono code" @bind="_code" @bind:event="oninput" maxlength="10" placeholder="Ej. SAT" autocomplete="off" spellcheck="false" />
+                    </label>
+                    <p class="hint">De 2 a 10 letras o números. Va impreso en las etiquetas de las prendas y no se puede cambiar.</p>
+                }
+                else
+                {
+                    <p class="hint">Código <strong class="mono">@_code</strong>: no se puede cambiar porque va impreso en las etiquetas.</p>
+                }
+                <label class="field">Dirección
+                    <input class="input" @bind="_address" maxlength="@BranchService.MaxAddressLength" placeholder="Calle, colonia, CP, ciudad" />
+                </label>
+                <div class="two">
+                    <label class="field">Teléfono
+                        <input class="input" type="tel" inputmode="tel" @bind="_phone" maxlength="@BranchService.MaxPhoneLength" placeholder="55 1234 5678" />
+                    </label>
+                    <label class="field">Correo de la sucursal
+                        <input class="input" type="email" @bind="_email" maxlength="@BranchService.MaxEmailLength" placeholder="sucursal@7clean.mx" />
+                    </label>
+                </div>
+                <label class="field">Correos de notificaciones <small>(hasta @BranchService.MaxAlertEmails, separados por ; o ,)</small>
+                    <input class="input" @bind="_alertEmails" placeholder="gerente@7clean.mx; dueno@7clean.mx" />
+                </label>
             }
-        </tbody>
-    </table>
+            else
+            {
+                <BranchServicesEditor Services="_services" Lists="_lists" Chosen="_chosen" />
+            }
 
-    @if (_editing is not null)
-    {
-        <form class="panel" @onsubmit="SaveEditAsync">
-            <h2>Editar @_editing.Name</h2>
-            <p class="hint">Código <strong class="code">@_editing.Code</strong>: no se puede cambiar porque va impreso en las etiquetas.</p>
-            <label>Nombre <input @bind="_name" maxlength="60" required /></label>
-            <label>Correos para alertas y cortes (hasta @BranchService.MaxAlertEmails, separados por coma)
-                <input @bind="_emails" placeholder="gerente@7clean.mx, dueno@7clean.mx" />
-            </label>
-            <div class="choices">
-                <button type="button" class="secondary" @onclick="() => _editing = null">Cancelar</button>
-                <button type="submit" class="primary" disabled="@_saving">Guardar</button>
-            </div>
+            @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+            <footer class="modal-actions">
+                @if (_step == 1)
+                {
+                    <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+                    <button type="submit" class="primary" disabled="@(!StepOneFilled)">Siguiente <Icon Name="arrow-right" Size="18" /></button>
+                }
+                else
+                {
+                    <button type="button" class="secondary" @onclick="() => (_step, _error) = (1, null)"><Icon Name="arrow-left" Size="18" /> Atrás</button>
+                    <button type="submit" class="primary" disabled="@_busy">Guardar</button>
+                }
+            </footer>
         </form>
-    }
-    else
-    {
-        <form class="panel" @onsubmit="CreateAsync">
-            <h2>Nueva sucursal</h2>
-            <label>Nombre <input @bind="_name" maxlength="60" placeholder="Ej. Sucursal Norte" required /></label>
-            <label>Código (2 a 10 letras o números; va impreso en las etiquetas y no se puede cambiar)
-                <input @bind="_code" maxlength="10" placeholder="Ej. NTE" class="code" required />
-            </label>
-            <p class="hint">La sucursal empieza sin lista de precios: Mercadotecnia se la asigna en Precios → Sucursales.</p>
-            <button type="submit" class="primary" disabled="@_saving">Crear sucursal</button>
-        </form>
-    }
+    </Modal>
+}
+
+@if (_deactivating is { } target)
+{
+    <Modal Title="Desactivar sucursal" OnClose="Close">
+        <p>¿Desactivar <strong>@target.Name</strong>? Ya no se podrá entrar ni vender en ella. Sus tickets anteriores se conservan.</p>
+        @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+        <footer class="modal-actions">
+            <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+            <button type="button" class="danger" disabled="@_busy" @onclick="DeactivateAsync">Desactivar</button>
+        </footer>
+    </Modal>
 }
 
 @code {
     private List<BranchOverview>? _branches;
-    private Branch? _editing;
-    private string _name = "";
-    private string _code = "";
-    private string? _emails;
-    private bool _saving;
-    private string? _message;
-    private BranchError? _error;
+    private List<ServiceRow> _services = [];
+    private List<PriceList> _lists = [];
 
+    private bool _editing;
+    private int _step = 1;
+    private Guid? _editingId;
+    private string _originalName = "", _name = "", _code = "";
+    private string? _address, _phone, _email, _alertEmails;
+    /// <summary>Service id → price list id, edited by BranchServicesEditor.</summary>
+    private Dictionary<Guid, Guid> _chosen = [];
+
+    private Branch? _deactivating;
+    private string? _error, _message;
+    private bool _busy;
+
+    private bool IsAdmin => Session.CurrentUser?.Role == UserRole.Admin;
     private Guid AdminId => Session.CurrentUser!.Id;
+    private bool StepOneFilled => !string.IsNullOrWhiteSpace(_name) && (_editingId is not null || !string.IsNullOrWhiteSpace(_code));
 
     protected override async Task OnInitializedAsync()
     {
-        if (Session.CurrentUser?.Role == UserRole.Admin) await LoadAsync();
+        if (!IsAdmin) return;
+        _services = await CatalogService.GetServicesAsync();
+        _lists = await PriceListService.GetPriceListsAsync();
+        await LoadAsync();
     }
 
     private async Task LoadAsync() => _branches = await BranchService.GetAllAsync();
 
-    private void StartEdit(Branch branch)
+    private void StartNew()
     {
-        _editing = branch;
-        _name = branch.Name;
-        _emails = branch.AlertEmails?.Replace(",", ", ");
-        _message = null;
-        _error = null;
+        (_editing, _step, _editingId, _originalName, _name, _code, _error, _message) = (true, 1, null, "", "", "", null, null);
+        (_address, _phone, _email, _alertEmails, _chosen) = (null, null, null, null, []);
     }
 
-    private async Task CreateAsync()
+    private void StartEdit(BranchOverview row)
     {
-        var name = _name.Trim();
-        await RunAsync(async () => (await BranchService.CreateAsync(AdminId, _name, _code)).Error,
-            $"Sucursal {name} creada. Pide a Mercadotecnia que le asigne su lista de precios.",
-            () => { _name = ""; _code = ""; });
+        var branch = row.Branch;
+        (_editing, _step, _editingId, _originalName, _name, _code, _error, _message) = (true, 1, branch.Id, branch.Name, branch.Name, branch.Code, null, null);
+        (_address, _phone, _email, _alertEmails) = (branch.Address, branch.Phone, branch.Email, branch.AlertEmails?.Replace(",", "; "));
+        _chosen = row.Services.ToDictionary(s => s.ServiceLineId, s => s.PriceListId);
     }
 
-    private async Task SaveEditAsync() =>
-        await RunAsync(() => BranchService.UpdateAsync(AdminId, _editing!.Id, _name, _emails),
-            "Cambios guardados.", () => { _editing = null; _name = ""; _emails = null; });
+    private void StartDeactivate(Branch branch) => (_deactivating, _error, _message) = (branch, null, null);
+    private void Close() => (_editing, _deactivating, _error) = (false, null, null);
 
-    private async Task SetActiveAsync(Branch branch, bool active) =>
-        await RunAsync(() => BranchService.SetActiveAsync(AdminId, branch.Id, active),
-            active ? $"{branch.Name} está activa otra vez." : $"{branch.Name} quedó desactivada.", () => { });
-
-    private async Task RunAsync(Func<Task<BranchError?>> action, string success, Action onSuccess)
+    private async Task NextOrSaveAsync()
     {
-        _saving = true;
-        _message = null;
-        _error = await action();
-        if (_error is null)
+        if (_step == 1)
         {
-            _message = success;
-            onSuccess();
+            if (StepOneFilled) (_step, _error) = (2, null);
+            return;
         }
-        await LoadAsync();
-        _saving = false;
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var details = new BranchDetails(_name, _alertEmails, _address, _phone, _email);
+            var id = _editingId;
+            if (id is null)
+            {
+                var created = await BranchService.CreateAsync(AdminId, _code, details);
+                if (created.Error is { } createError) { ShowStepOneError(createError); return; }
+                id = _editingId = created.Branch!.Id;   // a retry after a services error edits it instead of creating it again
+            }
+            else if (await BranchService.UpdateAsync(AdminId, id.Value, details) is { } updateError)
+            {
+                ShowStepOneError(updateError);
+                return;
+            }
+
+            var services = _chosen.Select(c => new BranchServiceInput(c.Key, c.Value)).ToList();
+            if (await PriceListService.SetBranchServicesAsync(AdminId, id.Value, services) is { } servicesError)
+            {
+                _error = ServicesError(servicesError);
+                await LoadAsync();
+                return;
+            }
+            _message = _originalName.Length == 0 ? $"Sucursal {_name.Trim()} creada." : $"Sucursal {_name.Trim()} guardada.";
+            Close();
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    /// <summary>The data of step 1 was refused: back to it, with the reason.</summary>
+    private void ShowStepOneError(BranchError error) => (_step, _error) = (1, ErrorMessage(error));
+
+    private async Task DeactivateAsync()
+    {
+        if (_deactivating is not { } target || _busy) return;
+        _busy = true;
+        try
+        {
+            if (await BranchService.SetActiveAsync(AdminId, target.Id, false) is { } error) { _error = ErrorMessage(error); return; }
+            _message = $"{target.Name} quedó desactivada.";
+            Close();
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task ReactivateAsync(Branch branch)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var error = await BranchService.SetActiveAsync(AdminId, branch.Id, true);
+            _message = error is null ? $"{branch.Name} está activa otra vez." : ErrorMessage(error.Value);
+            await LoadAsync();
+        }
+        finally { _busy = false; }
     }
 
     private static string ErrorMessage(BranchError error) => error switch
     {
         BranchError.NotAllowed => "Solo un administrador puede hacer esto.",
-        BranchError.BranchNotFound => "Esa sucursal ya no existe.",
+        BranchError.BranchNotFound => "Esa sucursal ya no existe. Cierra y vuelve a cargar.",
         BranchError.InvalidName => "Escribe un nombre de 2 a 60 caracteres.",
         BranchError.InvalidCode => "El código debe tener de 2 a 10 letras (sin acentos), números o guiones.",
         BranchError.DuplicateName => "Ya hay una sucursal con ese nombre.",
         BranchError.DuplicateCode => "Ya hay una sucursal con ese código.",
-        BranchError.InvalidAlertEmails => $"Revisa los correos: hasta {BranchService.MaxAlertEmails}, separados por coma.",
+        BranchError.InvalidAddress => $"La dirección puede tener hasta {BranchService.MaxAddressLength} caracteres.",
+        BranchError.InvalidPhone => "Escribe un teléfono de 10 a 15 dígitos (puede llevar espacios, guiones, paréntesis y +).",
+        BranchError.InvalidEmail => "Revisa el correo de la sucursal.",
+        BranchError.InvalidAlertEmails => $"Revisa los correos de notificaciones: hasta {BranchService.MaxAlertEmails}, separados por ; o ,.",
         BranchError.HasActiveUsers => "La sucursal tiene usuarios activos. Desactívalos o cámbialos de sucursal primero.",
         BranchError.HasOpenShift => "La sucursal tiene la caja abierta. Ciérrala primero.",
         _ => "No se pudo guardar.",
+    };
+
+    private static string ServicesError(BranchListError error) => error switch
+    {
+        BranchListError.NotAllowed => "Solo el Administrador y Mercadotecnia cambian los servicios y listas.",
+        BranchListError.BranchNotFound => "Esa sucursal ya no existe o está desactivada.",
+        BranchListError.PriceListNotFound => "Una lista de precios elegida ya no existe. Cierra y vuelve a abrir.",
+        BranchListError.ServiceNotFound => "Un servicio elegido ya no existe. Cierra y vuelve a abrir.",
+        _ => "Un servicio está repetido. Cierra y vuelve a abrir.",
     };
 }

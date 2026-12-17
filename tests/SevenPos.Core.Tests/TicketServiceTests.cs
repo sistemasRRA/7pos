@@ -33,8 +33,8 @@ public class TicketServiceTests : IDisposable
     {
         _tickets = new TicketService(_database, new PriceListService(_database, _clock), _clock);
 
-        _branch = new Branch { Name = "Norte 1", Code = "N1", PriceListId = _north.Id };
-        _otherBranch = new Branch { Name = "Norte 2", Code = "N2", PriceListId = _north.Id };
+        _branch = new Branch { Name = "Norte 1", Code = "N1", Services = TestBranches.Selling(_north, _line) };
+        _otherBranch = new Branch { Name = "Norte 2", Code = "N2", Services = TestBranches.Selling(_north, _line) };
         _starchGroup = new ModifierGroup { Name = "Almidón", SortOrder = 6 };
         _extraGroup = new ModifierGroup { Name = "Extra", SortOrder = 7 };
         _urgentGroup = new ModifierGroup { Name = "Urgente", SortOrder = 8 };
@@ -304,6 +304,25 @@ public class TicketServiceTests : IDisposable
     public async Task Create_ProductWithoutABranchPrice_IsRefused()
     {
         Assert.Equal(TicketError.ProductNotAvailable, (await CreateAsync(Garment(_unpriced))).Error);
+    }
+
+    [Fact]
+    public async Task Create_ProductOfAServiceTheBranchDoesNotOffer_IsRefused_EvenWithAPriceInItsList()   // ADR 0020
+    {
+        var ironing = new ServiceLine { Name = "Planchado" };
+        var ironedShirt = new Product { ServiceLineId = ironing.Id, Name = "Camisa planchada", BasePrice = 30, CategoryId = _shirts.Id };
+        await using (var db = _database.CreateDbContext())
+        {
+            db.ServiceLines.Add(ironing);
+            db.Products.Add(ironedShirt);
+            db.PriceListItems.Add(new PriceListItem
+            {
+                PriceListId = _north.Id, ProductId = ironedShirt.Id, Price = 30, EffectiveFromUtc = Now.AddDays(-1), SetByUserId = _marketing.Id,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(TicketError.ProductNotAvailable, (await CreateAsync(Garment(ironedShirt))).Error);
     }
 
     [Fact]

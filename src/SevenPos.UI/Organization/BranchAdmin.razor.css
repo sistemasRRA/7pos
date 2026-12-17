@@ -1,22 +1,37 @@
-h2 { font-size: 1.1rem; margin: 0; }
-.hint { color: #667; margin: 0; }
-.notice { padding: .8rem 1rem; border-radius: 8px; background: #fff4e5; color: #7a4a00; }
-.success { padding: .6rem .8rem; border-radius: 8px; background: #e7f5e1; color: #2f5a12; }
-.error { padding: .6rem .8rem; border-radius: 8px; background: #fdecec; color: #8a1c1c; }
+/* Admin › Sucursales. Buttons, fields, tables, badges and messages: components.css. */
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-5); }
+.page-head h1 { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
+.page-head h1 ::deep .icon { color: var(--color-primary); }
+.success { margin: var(--space-4) 0 0; }
+.table-card { margin-top: var(--space-5); }
+.name { min-width: 160px; }
+.sub { display: block; color: var(--color-text-muted); font-size: var(--text-xs); }
+.address { min-width: 180px; max-width: 320px; }
+.inactive td { color: var(--color-text-subtle); }
+.service-chips { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.service-chips li { white-space: nowrap; }
+.list-name { color: var(--color-text-muted); font-size: var(--text-xs); }
+.badge { white-space: nowrap; }
+.actions-col { width: 1%; white-space: nowrap; }
+.row-actions { display: flex; gap: var(--space-2); }
 
-.list { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
-.list th, .list td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid #eef; }
-.list .inactive td { color: #99a; }
-.actions { white-space: nowrap; }
-.code { font-family: ui-monospace, monospace; text-transform: uppercase; }
+.steps { display: flex; gap: var(--space-5); margin: 0 0 var(--space-4); padding: 0; list-style: none; font-size: var(--text-sm); color: var(--color-text-muted); }
+.steps li { display: flex; align-items: center; gap: var(--space-2); }
+.steps span { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--color-border-strong); border-radius: 50%; font-size: var(--text-xs); font-weight: var(--weight-semibold); }
+.steps .current { color: var(--color-primary-strong); font-weight: var(--weight-semibold); }
+.steps .current span { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
+.steps .done span { border-color: var(--color-primary); color: var(--color-primary); }
 
-.panel { display: flex; flex-direction: column; gap: .7rem; max-width: 520px; margin: 1.2rem 0; padding: 1rem 1.2rem;
-         border: 1px solid #ccd; border-radius: 10px; }
-label { display: flex; flex-direction: column; gap: .3rem; font-weight: bold; }
-input, select { padding: .5rem .7rem; font-size: 1rem; border: 1px solid #ccd; border-radius: 8px; font-weight: normal; }
+.form { display: grid; gap: var(--space-4); }
+.form .hint { margin: calc(-1 * var(--space-2)) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+.field small { color: var(--color-text-muted); font-weight: var(--weight-regular); }
+.code { text-transform: uppercase; }
+.code::placeholder { text-transform: none; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.form .error { margin: 0; }
+.modal-actions { display: flex; justify-content: flex-end; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.modal-actions .secondary { margin-right: auto; }
 
-.choices { display: flex; gap: .6rem; }
-.primary { align-self: flex-start; background: #1a75a8; color: #fff; border: 0; border-radius: 8px; padding: .7rem 1.2rem; font-size: 1rem; cursor: pointer; }
-.primary:disabled { background: #9bb8cc; cursor: default; }
-.secondary { background: #fff; border: 1px solid #ccd; border-radius: 8px; padding: .7rem 1.2rem; font-size: 1rem; cursor: pointer; }
-.link { background: none; border: 0; color: #1a75a8; text-decoration: underline; cursor: pointer; padding: 0 .4rem; font-size: 1rem; }
+@media (max-width: 600px) {
+    .two { grid-template-columns: minmax(0, 1fr); }
+}

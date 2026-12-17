@@ -2,6 +2,7 @@
 @page "/prices"
 @layout PosLayout
 @inject PriceListService PriceListService
+@inject CatalogAdminService CatalogService
 @inject PosSession Session
 @inject TimeProvider Clock
 
@@ -119,29 +120,43 @@ else
 
     <section class="branches">
         <h2>Sucursales</h2>
-        <p class="hint">Cada sucursal vende con la lista de la zona donde está.</p>
+        <p class="hint">Cada sucursal vende sus servicios, cada uno con la lista de precios de su zona.</p>
         <table>
-            <thead><tr><th>Sucursal</th><th>Lista</th></tr></thead>
+            <thead><tr><th>Sucursal</th><th>Servicios y listas</th><th></th></tr></thead>
             <tbody>
                 @foreach (var branch in _branches ?? [])
                 {
                     <tr>
                         <td>@branch.Name <span class="code">@branch.Code</span></td>
                         <td>
-                            <select value="@branch.PriceListId" @onchange="e => AssignAsync(branch, e)" aria-label="Lista de @branch.Name">
-                                @if (branch.PriceListId is null) { <option value="">Sin lista</option> }
-                                @foreach (var list in _lists)
-                                {
-                                    <option value="@list.Id">@ListLabel(list)</option>
-                                }
-                            </select>
+                            @if (branch.Services.Count == 0)
+                            {
+                                <span class="none">Sin servicios: no vende</span>
+                            }
+                            else
+                            {
+                                @string.Join(", ", branch.Services.Select(s => $"{s.ServiceLine!.Name} → {s.PriceList!.Name}"))
+                            }
                         </td>
+                        <td><button type="button" class="secondary" @onclick="() => StartBranch(branch)">Editar</button></td>
                     </tr>
                 }
             </tbody>
         </table>
         @if (_branchMessage is not null) { <p class="ok" role="status">@_branchMessage</p> }
     </section>
+
+    @if (_branchEditing is { } editing)
+    {
+        <Modal Title="@($"Servicios de {editing.Name}")" OnClose="() => _branchEditing = null">
+            <BranchServicesEditor Services="_services" Lists="_lists" Chosen="_chosen" />
+            @if (_branchError is not null) { <p class="error" role="alert"><span>@_branchError</span></p> }
+            <footer class="modal-actions">
+                <button type="button" class="secondary" @onclick="() => _branchEditing = null">Cancelar</button>
+                <button type="button" class="primary" disabled="@_busy" @onclick="SaveBranchAsync">Guardar</button>
+            </footer>
+        </Modal>
+    }
 }
 
 @code {
@@ -149,6 +164,11 @@ else
     private Guid _listId;
     private string? _lineFilter, _branchMessage;
     private List<Branch>? _branches;
+    private List<ServiceRow> _services = [];
+    private Branch? _branchEditing;
+    /// <summary>Service id → price list id of the branch being edited.</summary>
+    private Dictionary<Guid, Guid> _chosen = [];
+    private string? _branchError;
     private List<ListPrice>? _rows;
     private ListPrice? _editing;
     private List<PriceHistoryEntry>? _history;
@@ -161,14 +181,14 @@ else
     /// <summary>AA, B and C: list A plus a fixed amount, shown read-only (ADR 0016).</summary>
     private bool Derived => SelectedList is { } list && PriceTiers.IsDerived(list.Tier);
 
-    private static string ListLabel(PriceList list) =>
-        PriceTiers.IsDerived(list.Tier) ? $"{list.Name} ({PriceTiers.Describe(list.Tier)})" : list.Name;
+    private static string ListLabel(PriceList list) => BranchServicesEditor.Label(list);
 
     protected override async Task OnInitializedAsync()
     {
         if (!Session.IsCatalogEditor) return;
         _lists = await PriceListService.GetPriceListsAsync();
         _branches = await PriceListService.GetBranchesAsync();
+        _services = await CatalogService.GetServicesAsync();
         if (_lists.Count > 0)
         {
             _listId = (_lists.FirstOrDefault(l => l.Tier == PriceTier.A) ?? _lists[0]).Id;
@@ -176,14 +196,29 @@ else
         }
     }
 
-    private async Task AssignAsync(Branch branch, ChangeEventArgs e)
+    private void StartBranch(Branch branch)
     {
-        if (!Guid.TryParse(e.Value as string, out var listId)) return;
-        var error = await PriceListService.AssignBranchListAsync(Session.CurrentUser!.Id, branch.Id, listId);
-        _branches = await PriceListService.GetBranchesAsync();
-        _branchMessage = error is null
-            ? $"{branch.Name} ahora vende con {ListLabel(_lists!.Single(l => l.Id == listId))}."
-            : "No se pudo cambiar la lista. Recarga la página e inténtalo de nuevo.";
+        (_branchEditing, _branchError, _branchMessage) = (branch, null, null);
+        _chosen = branch.Services.ToDictionary(s => s.ServiceLineId, s => s.PriceListId);
+    }
+
+    private async Task SaveBranchAsync()
+    {
+        if (_branchEditing is not { } branch || _busy) return;
+        _busy = true;
+        try
+        {
+            var services = _chosen.Select(c => new BranchServiceInput(c.Key, c.Value)).ToList();
+            if (await PriceListService.SetBranchServicesAsync(Session.CurrentUser!.Id, branch.Id, services) is not null)
+            {
+                _branchError = "No se pudieron guardar los servicios. Cierra, recarga la página e inténtalo de nuevo.";
+                return;
+            }
+            _branchMessage = $"Servicios de {branch.Name} guardados.";
+            _branchEditing = null;
+            _branches = await PriceListService.GetBranchesAsync();
+        }
+        finally { _busy = false; }
     }
 
     private async Task OnListChangedAsync(ChangeEventArgs e)

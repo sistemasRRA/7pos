@@ -22,6 +22,7 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
     public DbSet<ProductModifier> ProductModifiers => Set<ProductModifier>();
     public DbSet<PriceList> PriceLists => Set<PriceList>();
     public DbSet<PriceListItem> PriceListItems => Set<PriceListItem>();
+    public DbSet<BranchServiceLine> BranchServiceLines => Set<BranchServiceLine>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<Garment> Garments => Set<Garment>();
     public DbSet<GarmentModifier> GarmentModifiers => Set<GarmentModifier>();
@@ -31,6 +32,7 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
     public DbSet<TicketDiscount> TicketDiscounts => Set<TicketDiscount>();
     public DbSet<GarmentStatusChange> GarmentStatusChanges => Set<GarmentStatusChange>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Currency> Currencies => Set<Currency>();
     public DbSet<InvoiceRequest> InvoiceRequests => Set<InvoiceRequest>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
@@ -42,8 +44,21 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<Currency>().HasIndex(x => x.Code).IsUnique();
+        b.Entity<Currency>().Property(x => x.Code).HasMaxLength(3);
+        b.Entity<Currency>().Property(x => x.Name).HasMaxLength(CurrencyService.MaxNameLength);
+        b.Entity<Currency>().Property(x => x.Symbol).HasMaxLength(CurrencyService.MaxSymbolLength);
+        b.Entity<Currency>().Property(x => x.Rate).HasPrecision(12, 4);
+
         b.Entity<Branch>().HasIndex(x => x.Code).IsUnique();
         b.Entity<Branch>().Property(x => x.Code).HasMaxLength(10);
+        b.Entity<Branch>().Property(x => x.Address).HasMaxLength(BranchService.MaxAddressLength);
+        b.Entity<Branch>().Property(x => x.Phone).HasMaxLength(BranchService.MaxPhoneLength);
+        b.Entity<Branch>().Property(x => x.Email).HasMaxLength(BranchService.MaxEmailLength);
+        b.Entity<User>().Property(x => x.Phone).HasMaxLength(ContactRules.MaxPhoneLength);
+        b.Entity<User>().Property(x => x.Email).HasMaxLength(ContactRules.MaxEmailLength);
+        // One active row per branch and service (ADR 0020).
+        b.Entity<BranchServiceLine>().HasIndex(x => new { x.BranchId, x.ServiceLineId }).IsUnique().HasFilter("is_active");
         b.Entity<Guest>().HasIndex(x => x.Phone).IsUnique();
         // Rows created before this column existed get the migration time, not year 1.
         b.Entity<Guest>().Property(x => x.CreatedAtUtc).HasDefaultValueSql("now()");

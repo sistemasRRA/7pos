@@ -35,3 +35,4 @@ Statuses: **Proposed** → **Accepted** → (optionally) **Superseded by NNNN**.
 | [0017](0017-admin-and-marketing-edit-the-catalog.md) | Admin and Marketing edit the catalog and prices | Accepted |
 | [0018](0018-shared-modifiers.md) | Shared modifiers | Accepted |
 | [0019](0019-promotions-and-coupons.md) | Promotions and coupons | Accepted |
+| [0020](0020-price-list-per-branch-service.md) | A price list per service in each branch | Accepted |

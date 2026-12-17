@@ -40,6 +40,9 @@ Phase 1 as specified is large for one developer, so it is split:
 22. ✅ Catalog admin: an **Admin** group in the side menu, **Servicios**, **Productos** (search, filters, a pop-up to create and edit, with the modifiers each product offers) and shared **Modificadores** with the services they apply to, for Admin and Mercadotecnia ([feature doc](features/catalog-admin.md), [ADR 0017](decisions/0017-admin-and-marketing-edit-the-catalog.md), [ADR 0018](decisions/0018-shared-modifiers.md)). Next: **Texturas** ([spec](specs/2026-12-11-catalog-admin.md)).
 23. ✅ Promotions and coupons (1b, first part): **Promociones** with five types (2×1, % general, Volumen %, Volumen precio fijo, Cupón) for the whole ticket, some services or some products, with dates, days, branch and a **Combinable** switch; **Cupones y Códigos** with expiry and maximum uses; in Nueva venta the cashier **selects** today's promotions or types a coupon, each customer gets each promotion **once**, and Cobrar charges the total after discounts ([spec 2026-12-16](specs/2026-12-16-choosing-promotions.md)); the Admin group gets the sections Catálogo, Comercial and Operación ([feature doc](features/promotions.md), [ADR 0019](decisions/0019-promotions-and-coupons.md), [spec](specs/2026-12-15-promotions-and-coupons.md)). Six client questions are open. In the same branch as step 22.
    ⏸ **Precios, "personal change":** the developer asked that Precios also mark, with an icon, a list whose price was changed by hand; on hold by the developer's decision (2026-12-15, [spec](specs/2026-12-15-promotions-and-coupons.md)).
+24. ✅ Operación (Admin only): **Sucursales** with address, phone, email and the services each one sells, with a **price list per service** (Tintorería → Lista AA, [ADR 0020](decisions/0020-price-list-per-branch-service.md)); **Usuarios** shown by branch, with phone, email and a search by name, phone or email; **Monedas**, one list of currencies with manual exchange rates, and Cobrar shows the amount converted ([user admin](features/user-admin.md), [currencies](features/currencies.md), [spec](specs/2026-12-17-operations.md)).
+   ⏸ **Paying in another currency:** the payment is still recorded in pesos; six client questions are open (change, drawer and Corte, cards, the rate, rounding, invoices).
+25. ✅ Operaciones (same branch as step 24): an **Operaciones** group under Navegación with **Caja / Turnos** (cards Tickets, Venta, Cobrado, Efectivo; the open shift with its breakdown; **Corte X**, a printable partial summary that leaves the shift open; **Corte Z — Cerrar turno**) and **Historial de cortes** (20 per page with page numbers); an Admin chooses the branch on both pages. Ventas › Caja stays as it was (Efectivo and Tarjetas) ([shift closures](features/shift-closures.md), [shifts](features/shifts.md)).
 
 ## Menu sections (2026-12-10)
 
@@ -54,12 +57,12 @@ The reference menu is the plan for what is left of Phase 1. One row per item; an
 | Control prendas | ✅ Built (step 8) | Who may step back ⏸, when a garment enters ⏸ ([questions](specs/2026-12-11-control-prendas.md)) |
 | Inventario prendas | ✅ Built (steps 14, 8) | Generar reporte, branch selector |
 | Pagos | ✅ Built (steps 7, 10) | Payment links; cancellation with double approval ⏸ |
-| Caja | ✅ Built (steps 6, 15, 16) | Corte X, the deposit formula, Generar último archivo |
-| Admin | ✅ Built (steps 3, 9, 17, 22, 23) | Texturas (next branch); creating price lists; Precios "personal change" ⏸ |
-| Operación | ❓ Not built | What it is (question C) |
+| Caja | ✅ Built (steps 6, 15, 16, 25) | The deposit formula, Generar último archivo |
+| Admin | ✅ Built (steps 3, 9, 17, 22, 23, 24) | Texturas (next branch); creating price lists; Precios "personal change" ⏸ |
+| Operación | ✅ Built in the Admin group (step 24) | Recording payments in another currency ⏸ |
 | Config. Caja | ❓ Not built | What is configured (question D) |
 
-Suggested order: **Config. Caja**, **Tickets** and **Operación** as their answers arrive. While they wait, finish the "What is missing" of the built sections.
+Suggested order: **Config. Caja** and **Tickets** as their answers arrive. While they wait, finish the "What is missing" of the built sections.
 
 **Removed for now** (developer's decision, 2026-12-10): **CRM, Logística, BOH, RRHH, Dashboard and Checador** are not in the menu and not planned for Phase 1. Logística and BOH were already Phase 2. The Clientes page (`/guests`) still works, but it is out of the menu; customers are searched and registered in Nueva venta.
 
@@ -67,7 +70,7 @@ Questions for the menu (Spanish, ready to send):
 
 > A. En el menú aparecen "Tickets" y "Consulta de tickets". ¿Qué muestra "Tickets"? ¿Son los tickets del día o del turno, una lista de trabajo para el cajero, u otra cosa?
 > B. "Control prendas": ¿aquí se cambian los estatus de cada prenda (lavado, planchado, ensamblado…)? ¿Quién lo usa: la sucursal, la planta o los dos?
-> C. "Operación": ¿qué pantallas o reportes incluye?
+> ~~C. "Operación": ¿qué pantallas o reportes incluye?~~ Answered by the developer (2026-12-17): Sucursales, Usuarios and Monedas.
 > D. "Config. Caja": ¿qué se configura? Por ejemplo: fondo inicial sugerido, terminales y marcas de tarjeta, denominaciones, impresora de tickets.
 
 **1b · Promotions and coupons:** ✅ rule-based promotions, coupons and ticket discounts (step 23). Still to come: campaigns, several branches per promotion, coupons for one customer, depending on the client's answers.
@@ -85,7 +88,7 @@ Answers received are recorded in [specs](specs/README.md) with the client's orig
 
 ### Answered (2026-11-26) → [answers](specs/2026-11-26-client-answers.md)
 - **Taxes:** prices already include 16% IVA; the system only breaks it down ([ADR 0010](decisions/0010-prices-include-iva.md)).
-- **Missing price:** a product without a price in the branch's list is not sold. Only Marketing creates items and sets prices ([ADR 0011](decisions/0011-only-marketing-controls-catalog-and-prices.md)).
+- **Missing price:** a product whose service the branch doesn't offer, or without a price in that service's list in the branch, is not sold. Only Marketing creates items and sets prices ([ADR 0011](decisions/0011-only-marketing-controls-catalog-and-prices.md)).
 - **Cash withdrawals:** shown in the shift close, which states how much cash to deposit the next day.
 - **Garment status history:** records ticket, guest and garment label per change. Detailed explanation pending.
 

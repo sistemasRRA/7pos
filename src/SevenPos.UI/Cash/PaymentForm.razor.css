@@ -59,3 +59,9 @@ h3 { margin: 0; font-size: var(--text-base); font-weight: var(--weight-semibold)
 @media (max-width: 640px) {
     .payment { padding: var(--space-4); }
 }
+
+/* "Moneda": the amount in another currency, for reference (docs/features/currencies.md). */
+.currency { display: grid; gap: var(--space-2); justify-items: start; }
+.converted { display: grid; gap: var(--space-1); margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-muted); width: 100%; }
+.converted-amount { font-size: var(--text-xl); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; color: var(--color-primary-strong); }
+.converted .sub { font-size: var(--text-sm); color: var(--color-text-muted); }

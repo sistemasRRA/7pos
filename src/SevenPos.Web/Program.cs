@@ -28,6 +28,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<GuestService>();
 builder.Services.AddScoped<PriceListService>();
+builder.Services.AddScoped<CurrencyService>();
 builder.Services.AddScoped<CatalogAdminService>();
 builder.Services.AddScoped<ModifierAdminService>();
 builder.Services.AddScoped<TicketService>();

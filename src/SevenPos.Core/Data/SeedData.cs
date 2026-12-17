@@ -12,13 +12,26 @@ public static class SeedData
     /// <summary>The line the first sample catalog lived in (and where the migration put older catalogs).</summary>
     private const string OldSampleLine = "General";
 
-    /// <summary>Sample PINs: Admin 1234, Mercadotecnia 5678. Catalog: Marketing's 2026 lists; every branch sells from Lista A.</summary>
+    /// <summary>Sample PINs: Admin 1234, Mercadotecnia 5678. Catalog: Marketing's 2026 lists; every branch sells from Lista A. A sample dollar.</summary>
     public static async Task LoadAsync(IDbContextFactory<PosDbContext> dbFactory, TimeProvider clock)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         await LoadBranchAndAdminAsync(db);
         await EnsureMarketingUserAsync(db);
         await EnsureCatalog2026Async(db, new CatalogImporter(dbFactory, clock));
+        await EnsureSampleCurrencyAsync(db, clock);
+    }
+
+    /// <summary>A dollar with a sample rate, so Cobrar shows the "Moneda" choice. Once: if the Admin deactivates it, it stays off.</summary>
+    private static async Task EnsureSampleCurrencyAsync(PosDbContext db, TimeProvider clock)
+    {
+        if (await db.Currencies.AnyAsync()) return;
+        db.Currencies.Add(new Currency
+        {
+            Code = "USD", Name = "Dólar estadounidense", Symbol = "US$", Rate = 17.92m,
+            RateUpdatedAtUtc = clock.GetUtcNow().UtcDateTime,
+        });
+        await db.SaveChangesAsync();
     }
 
     private static async Task LoadBranchAndAdminAsync(PosDbContext db)
@@ -71,8 +84,14 @@ public static class SeedData
         var marketing = await db.Users.FirstAsync(u => u.Role == UserRole.Marketing);
         await importer.Import2026Async(marketing.Id);
 
+        // A branch's services from retired lines or lists stop; a branch left with none sells every service from list A.
         var listA = await db.PriceLists.SingleAsync(l => l.Name == "Lista A");
-        await db.Branches.ForEachAsync(b => b.PriceListId = listA.Id);
+        await db.BranchServiceLines.Where(s => s.IsActive && (!s.ServiceLine!.IsActive || !s.PriceList!.IsActive))
+            .ForEachAsync(s => s.IsActive = false);
+        await db.SaveChangesAsync();
+        var lines = await db.ServiceLines.Where(l => l.IsActive).Select(l => l.Id).ToListAsync();
+        foreach (var branch in await db.Branches.Where(b => !b.Services.Any(s => s.IsActive)).ToListAsync())
+            db.BranchServiceLines.AddRange(lines.Select(line => new BranchServiceLine { BranchId = branch.Id, ServiceLineId = line, PriceListId = listA.Id }));
         await db.SaveChangesAsync();
     }
 }

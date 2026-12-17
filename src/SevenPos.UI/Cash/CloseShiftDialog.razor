@@ -1,10 +1,11 @@
 @inject ShiftService ShiftService
 @inject PosSession Session
 
-@* "Cerrar caja (Corte Z)": the counts on screen against what is expected, then the close. The counts on
+@* "Corte Z — Cierre de turno": the counts on screen against what is expected, then the close. The counts on
    screen are saved first, so the close uses exactly what the cashier sees here. *@
 
-<Modal Title="Cerrar caja (Corte Z)" OnClose="() => OnClose.InvokeAsync()">
+<Modal Title="Corte Z — Cierre de turno" OnClose="() => OnClose.InvokeAsync()">
+    <p class="warning" role="note"><Icon Name="wallet" Size="18" /> Esta acción cierra el turno definitivamente.</p>
     <table class="check">
         <thead><tr><th></th><th class="money">Contado</th><th class="money">Esperado</th><th class="money">Diferencia</th></tr></thead>
         <tbody>
@@ -26,7 +27,7 @@
     @if (_error is not null) { <p class="error" role="alert">@_error</p> }
     <footer>
         <button type="button" class="secondary" disabled="@_saving" @onclick="() => OnClose.InvokeAsync()">Cancelar</button>
-        <button type="button" class="primary" disabled="@_saving" @onclick="CloseAsync">@(_saving ? "Cerrando…" : "Cerrar caja")</button>
+        <button type="button" class="primary" disabled="@_saving" @onclick="CloseAsync">@(_saving ? "Cerrando…" : "Cerrar turno")</button>
     </footer>
 </Modal>
 
