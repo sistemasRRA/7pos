@@ -48,6 +48,8 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         b.Entity<Branch>().Property(x => x.Address).HasMaxLength(BranchService.MaxAddressLength);
         b.Entity<Branch>().Property(x => x.Phone).HasMaxLength(BranchService.MaxPhoneLength);
         b.Entity<Branch>().Property(x => x.Email).HasMaxLength(BranchService.MaxEmailLength);
+        b.Entity<User>().Property(x => x.Phone).HasMaxLength(ContactRules.MaxPhoneLength);
+        b.Entity<User>().Property(x => x.Email).HasMaxLength(ContactRules.MaxEmailLength);
         // One active row per branch and service (ADR 0020).
         b.Entity<BranchServiceLine>().HasIndex(x => new { x.BranchId, x.ServiceLineId }).IsUnique().HasFilter("is_active");
         b.Entity<Guest>().HasIndex(x => x.Phone).IsUnique();

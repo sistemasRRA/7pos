@@ -29,19 +29,14 @@ public partial class BranchService(IDbContextFactory<PosDbContext> dbFactory, Ti
 {
     public const int MaxAlertEmails = 5;
     public const int MaxAddressLength = 200;
-    public const int MaxPhoneLength = 30;
-    public const int MaxEmailLength = 120;
+    public const int MaxPhoneLength = ContactRules.MaxPhoneLength;
+    public const int MaxEmailLength = ContactRules.MaxEmailLength;
 
     /// <summary>Printed at the start of every garment label: 2–10 capital letters, digits or "-".</summary>
     [GeneratedRegex("^[A-Z0-9-]{2,10}$")]
     private static partial Regex CodePattern();
 
-    [GeneratedRegex(@"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$")]
-    private static partial Regex EmailPattern();
 
-    /// <summary>Digits with optional spaces, dashes, parentheses and a leading "+"; 10 to 15 digits are checked apart.</summary>
-    [GeneratedRegex(@"^\+?[0-9 ()-]+$")]
-    private static partial Regex PhonePattern();
 
     /// <summary>Every branch, active first, then by name, with its active services in service order.</summary>
     public async Task<List<BranchOverview>> GetAllAsync()
@@ -116,20 +111,17 @@ public partial class BranchService(IDbContextFactory<PosDbContext> dbFactory, Ti
     /// <summary>Trims everything, empty optional fields become null, the email goes lower case; the first rule broken, if any.</summary>
     private static BranchError? Normalize(BranchDetails details, out BranchDetails clean)
     {
-        static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         clean = details with
         {
             Name = details.Name.Trim(),
-            Address = Optional(details.Address),
-            Phone = Optional(details.Phone),
-            Email = Optional(details.Email)?.ToLowerInvariant(),
+            Address = ContactRules.Optional(details.Address),
+            Phone = ContactRules.Optional(details.Phone),
+            Email = ContactRules.Optional(details.Email)?.ToLowerInvariant(),
         };
         if (!IsValidName(clean.Name)) return BranchError.InvalidName;
         if (clean.Address is { Length: > MaxAddressLength }) return BranchError.InvalidAddress;
-        if (clean.Phone is { } phone && !(phone.Length <= MaxPhoneLength && PhonePattern().IsMatch(phone)
-                                          && phone.Count(char.IsAsciiDigit) is >= 10 and <= 15))
-            return BranchError.InvalidPhone;
-        if (clean.Email is { } email && !(email.Length <= MaxEmailLength && EmailPattern().IsMatch(email))) return BranchError.InvalidEmail;
+        if (clean.Phone is { } phone && !ContactRules.IsValidPhone(phone)) return BranchError.InvalidPhone;
+        if (clean.Email is { } email && !ContactRules.IsValidEmail(email)) return BranchError.InvalidEmail;
         if (!TryNormalizeEmails(details.AlertEmails, out var alertEmails)) return BranchError.InvalidAlertEmails;
         clean = clean with { AlertEmails = alertEmails };
         return null;
@@ -175,7 +167,7 @@ public partial class BranchService(IDbContextFactory<PosDbContext> dbFactory, Ti
         normalized = null;
         if (string.IsNullOrWhiteSpace(input)) return true;
         var emails = input.Split([',', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (emails.Length > MaxAlertEmails || !emails.All(e => EmailPattern().IsMatch(e))) return false;
+        if (emails.Length > MaxAlertEmails || !emails.All(e => ContactRules.EmailPattern().IsMatch(e))) return false;
         normalized = string.Join(",", emails);
         return true;
     }

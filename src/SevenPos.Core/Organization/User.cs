@@ -8,6 +8,9 @@ public class User : SyncEntity
     public required string Name { get; set; }
     public required string PinHash { get; set; }
     public UserRole Role { get; set; } = UserRole.Cashier;
+    /// <summary>Optional contact, for Usuarios › Buscar. The email is stored lower case.</summary>
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
     public Guid BranchId { get; set; }
     public Branch? Branch { get; set; }
 

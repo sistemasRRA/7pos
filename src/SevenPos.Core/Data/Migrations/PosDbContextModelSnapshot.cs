@@ -1153,6 +1153,11 @@ namespace SevenPos.Core.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("branch_id");
 
+                    b.Property<string>("Email")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("email");
+
                     b.Property<int>("FailedPinAttempts")
                         .HasColumnType("integer")
                         .HasColumnName("failed_pin_attempts");
@@ -1173,6 +1178,11 @@ namespace SevenPos.Core.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("name");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phone");
 
                     b.Property<string>("PinHash")
                         .IsRequired()

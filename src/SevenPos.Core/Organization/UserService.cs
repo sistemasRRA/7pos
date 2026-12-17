@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using SevenPos.Core.Data;
 
@@ -6,11 +7,11 @@ namespace SevenPos.Core.Organization;
 public enum UserError
 {
     NotAllowed, UserNotFound, BranchNotFound, InvalidName, InvalidPin, DuplicateName,
-    CannotChangeOwnRole, CannotDeactivateSelf,
+    CannotChangeOwnRole, CannotDeactivateSelf, InvalidPhone, InvalidEmail,
 }
 
-/// <summary>What an Admin edits on a user. The PIN is set separately and never shown back.</summary>
-public record UserInput(string Name, UserRole Role, Guid BranchId);
+/// <summary>What an Admin edits on a user. The PIN is set separately and never shown back. Phone and Email are optional.</summary>
+public record UserInput(string Name, UserRole Role, Guid BranchId, string? Phone = null, string? Email = null);
 
 public record UserCreation(User? User, UserError? Error);
 
@@ -20,6 +21,33 @@ public class UserService(IDbContextFactory<PosDbContext> dbFactory, TimeProvider
     public const int PinLength = 4;
 
     public static bool IsValidPin(string pin) => pin.Length == PinLength && pin.All(char.IsAsciiDigit);
+
+    /// <summary>
+    /// Usuarios › Buscar: part of the name or email (ignoring case and accents), or the digits of the phone whatever
+    /// the spaces ("5598" finds "55 9837 8810"). Nothing typed matches everyone.
+    /// </summary>
+    public static bool Matches(User user, string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search)) return true;
+        var text = search.Trim();
+        var compare = CultureInfo.InvariantCulture.CompareInfo;
+        const CompareOptions loose = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+        if (compare.IndexOf(user.Name, text, loose) >= 0) return true;
+        if (user.Email is { } email && compare.IndexOf(email, text, loose) >= 0) return true;
+        var digits = new string(text.Where(char.IsAsciiDigit).ToArray());
+        return digits.Length > 0 && digits.Length == text.Count(c => !char.IsWhiteSpace(c) && c is not ('-' or '(' or ')' or '+'))
+               && user.Phone is { } phone && new string(phone.Where(char.IsAsciiDigit).ToArray()).Contains(digits);
+    }
+
+    /// <summary>Trims the phone and email (email lower case, empty as null); the rule broken, if any.</summary>
+    private static UserError? NormalizeContact(UserInput input, out string? phone, out string? email)
+    {
+        phone = ContactRules.Optional(input.Phone);
+        email = ContactRules.Optional(input.Email)?.ToLowerInvariant();
+        if (phone is not null && !ContactRules.IsValidPhone(phone)) return UserError.InvalidPhone;
+        if (email is not null && !ContactRules.IsValidEmail(email)) return UserError.InvalidEmail;
+        return null;
+    }
 
     /// <summary>Every user with their branch, by branch name, then user name. Inactive users too.</summary>
     public async Task<List<User>> GetAllAsync()
@@ -40,12 +68,13 @@ public class UserService(IDbContextFactory<PosDbContext> dbFactory, TimeProvider
 
         var name = input.Name.Trim();
         if (await ValidateAsync(db, name, input.BranchId, exceptUserId: null) is { } error) return new(null, error);
+        if (NormalizeContact(input, out var phone, out var email) is { } contactError) return new(null, contactError);
         if (!IsValidPin(pin)) return new(null, UserError.InvalidPin);
 
-        var user = new User { Name = name, Role = input.Role, BranchId = input.BranchId, PinHash = PinHasher.Hash(pin) };
+        var user = new User { Name = name, Role = input.Role, BranchId = input.BranchId, Phone = phone, Email = email, PinHash = PinHasher.Hash(pin) };
         db.Users.Add(user);
         db.AuditLogs.Add(AdminGuard.Audit(actor, input.BranchId, "USER_CREATED", null,
-            new { userId = user.Id, name, role = input.Role.ToString() }, Now));
+            new { userId = user.Id, name, role = input.Role.ToString(), phone, email }, Now));
         await db.SaveChangesAsync();
         return new(user, null);
     }
@@ -62,13 +91,15 @@ public class UserService(IDbContextFactory<PosDbContext> dbFactory, TimeProvider
 
         var name = input.Name.Trim();
         if (await ValidateAsync(db, name, input.BranchId, exceptUserId: user.Id, checkName: user.IsActive) is { } error) return error;
+        if (NormalizeContact(input, out var phone, out var email) is { } contactError) return contactError;
 
-        var before = new { name = user.Name, role = user.Role.ToString(), branchId = user.BranchId };
+        var before = new { name = user.Name, role = user.Role.ToString(), branchId = user.BranchId, phone = user.Phone, email = user.Email };
         user.Name = name;
         user.Role = input.Role;
         user.BranchId = input.BranchId;
+        (user.Phone, user.Email) = (phone, email);
         db.AuditLogs.Add(AdminGuard.Audit(actor, user.BranchId, "USER_UPDATED", before,
-            new { name, role = input.Role.ToString(), branchId = input.BranchId }, Now));
+            new { name, role = input.Role.ToString(), branchId = input.BranchId, phone, email }, Now));
         await db.SaveChangesAsync();
         return null;
     }
