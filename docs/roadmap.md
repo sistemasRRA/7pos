@@ -33,7 +33,7 @@ Phase 1 as specified is large for one developer, so it is split:
 15. ✅ Cierres de caja: the log of closed shifts, with the Corte Z report to view, print or save as a file ([feature doc](features/shift-closures.md)). 
 16. ✅ Caja with Efectivo and Tarjetas tabs: count by bill and by card, deposits (cash and card batch), Recibido and change on cash payments, and a close with the cash and card cuadre ([feature doc](features/shifts.md)). The count is no longer blind ([ADR 0015](decisions/0015-caja-shows-expected-amounts.md)).
 17. ✅ Price lists follow list A: AA +$10, B −$10, C −$20 for every product; only list A is edited ([ADR 0016](decisions/0016-price-lists-follow-list-a.md), [feature doc](features/price-lists.md)).
-18. ✅ Side menu from the reference design: Ventas, Navegación and Config. Caja. Pagos groups Cobrar and Por cobrar; Admin groups Catálogo (Servicios, Productos, Modificadores, Precios), Comercial (Promociones, Cupones) and Operación (Usuarios, Sucursales) (steps 22, 23); Prendas groups Control prendas, Entregas and Inventario prendas (step 8) ([feature doc](features/navigation.md)). The sections still missing are below.
+18. ✅ Side menu from the reference design: Ventas, Navegación and (step 27) Configuración. Pagos groups Cobrar and Por cobrar; Admin groups Catálogo (Servicios, Productos, Modificadores, Precios), Comercial (Promociones, Cupones) and Operación (Usuarios, Sucursales) (steps 22, 23); Prendas groups Control prendas, Entregas and Inventario prendas (step 8) ([feature doc](features/navigation.md)). The sections still missing are below.
 19. ✅ Design, part 1: 7Clean colors and fonts as design tokens, a top bar and an icon side menu following the Vendorin POS kit ([design](design.md)).
 20. ✅ Design, part 2: shared component styles (buttons, fields, chips, cards), a side panel, and Nueva venta as a point-of-sale screen: catalog cards with category icons, options in a side panel, the ticket always on the right ([design](design.md#nueva-venta-ticketsnew)).
 21. ✅ Design, part 3: Pagos (Cobrar and Por cobrar), with shared tables, badges, tabs, stat cards, ticket details and the payment list ([design](design.md#pagos-pay-receivables)). Next: Consulta de tickets and Entregas, then Caja, Inventario prendas, Login and Admin.
@@ -45,6 +45,8 @@ Phase 1 as specified is large for one developer, so it is split:
 25. ✅ Operaciones (same branch as step 24): an **Operaciones** group under Navegación with **Caja / Turnos** (cards Tickets, Venta, Cobrado, Efectivo; the open shift with its breakdown; **Corte X**, a printable partial summary that leaves the shift open; **Corte Z — Cerrar turno**) and **Historial de cortes** (20 per page with page numbers); an Admin chooses the branch on both pages. Ventas › Caja stays as it was (Efectivo and Tarjetas) ([shift closures](features/shift-closures.md), [shifts](features/shifts.md)).
 26. ✅ Dashboard: **Navegación › Dashboard** (`/dashboard`) for every role: historical net sales and garments, average ticket, recurrence, the 48-hour promise, garments to deliver and late, receivables, **Hoy**, **Indicadores comerciales**, sales for the last 14 days, payment methods, top services, ticket statuses and the latest tickets. Admin and Mercadotecnia choose the branch ([feature doc](features/dashboard.md), [spec](specs/2026-12-17-dashboard.md)).
    ⏸ Seven client questions: the 48-hour promise and late garments (a promised date per ticket?), Penetración / 10,000, Ticket por cliente, new and recurring customers, and who sees it.
+27. ✅ Config. Caja, part 1 (Configuración Ticket): a **Configuración** heading under Navegación, Admin only, with **Config. Caja** (`/settings/cash-register`): per branch, the ticket's logo, Datos del negocio (name, RFC, footer, and the branch's address and phone), the printers' profiles and names, **contracts** with the services they print for (a service in at most one contract per branch), the switch **Imprimir marcadores por prenda**, and a live preview ([feature doc](features/config-caja.md), [spec](specs/2026-12-17-config-caja.md)). Next: part 2, **printing** with QZ Tray; part 3, **Notificaciones Caja**.
+   ⏸ Five client questions: name and RFC per branch, contracts per branch, markers per conjunto, the printer models, and whether managers change anything.
 
 ## Menu sections (2026-12-10)
 
@@ -63,9 +65,9 @@ The reference menu is the plan for what is left of Phase 1. One row per item; an
 | Admin | ✅ Built (steps 3, 9, 17, 22, 23, 24) | Texturas (next branch); creating price lists; Precios "personal change" ⏸ |
 | Operación | ✅ Built in the Admin group (step 24) | Recording payments in another currency ⏸ |
 | Dashboard | ✅ Built (step 26) | Penetración / 10,000; a promised date per ticket ([questions](specs/2026-12-17-dashboard.md)) |
-| Config. Caja | ❓ Not built | What is configured (question D) |
+| Config. Caja | ✅ Part 1 built (step 27) | Printing (QZ Tray); Notificaciones Caja ([spec](specs/2026-12-17-config-caja.md)) |
 
-Suggested order: **Config. Caja** and **Tickets** as their answers arrive. While they wait, finish the "What is missing" of the built sections.
+Suggested order: **Tickets** as its answer arrives. While they wait, finish the "What is missing" of the built sections.
 
 **Removed for now** (developer's decision, 2026-12-10): **CRM, Logística, BOH, RRHH and Checador** are not in the menu (the Dashboard came back on 2026-12-17, step 26) and not planned for Phase 1. Logística and BOH were already Phase 2. The Clientes page (`/guests`) still works, but it is out of the menu; customers are searched and registered in Nueva venta.
 
@@ -74,7 +76,7 @@ Questions for the menu (Spanish, ready to send):
 > A. En el menú aparecen "Tickets" y "Consulta de tickets". ¿Qué muestra "Tickets"? ¿Son los tickets del día o del turno, una lista de trabajo para el cajero, u otra cosa?
 > B. "Control prendas": ¿aquí se cambian los estatus de cada prenda (lavado, planchado, ensamblado…)? ¿Quién lo usa: la sucursal, la planta o los dos?
 > ~~C. "Operación": ¿qué pantallas o reportes incluye?~~ Answered by the developer (2026-12-17): Sucursales, Usuarios and Monedas.
-> D. "Config. Caja": ¿qué se configura? Por ejemplo: fondo inicial sugerido, terminales y marcas de tarjeta, denominaciones, impresora de tickets.
+> ~~D. "Config. Caja": ¿qué se configura?~~ Answered by the developer with reference screens (2026-12-17, [spec](specs/2026-12-17-config-caja.md)).
 
 **1b · Promotions and coupons:** ✅ rule-based promotions, coupons and ticket discounts (step 23). Still to come: campaigns, several branches per promotion, coupons for one customer, depending on the client's answers.
 

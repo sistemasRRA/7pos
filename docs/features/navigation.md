@@ -12,7 +12,7 @@ Every screen of a logged-in user has a **top bar** (7Clean logo, the section's n
 6. The **Prendas**, **Operaciones** and **Admin** groups open by themselves each time one of their pages is shown, with that page highlighted. A group's button opens or closes it; closed on one of its pages, the group itself is highlighted.
 7. Below 1024px the side menu is a drawer: the ☰ button in the top bar opens it, and choosing a page closes it.
 8. The user menu shows the name and the role in Spanish (Administrador, Cajero…). The brand logo goes to the user's home (rule 4).
-9. Hidden until built: Tickets, Config. Caja. The reference's **Operación** is the Admin's Operación section ([spec 2026-12-17](../specs/2026-12-17-operations.md)). Removed for now: CRM, Logística, BOH, RRHH, Checador. The Dashboard is back ([spec 2026-12-17](../specs/2026-12-17-dashboard.md)).
+9. Hidden until built: Tickets. **Configuración › Config. Caja** is its own heading under Navegación, for the Admin only ([feature doc](config-caja.md)). The reference's **Operación** is the Admin's Operación section ([spec 2026-12-17](../specs/2026-12-17-operations.md)). Removed for now: CRM, Logística, BOH, RRHH, Checador. The Dashboard is back ([spec 2026-12-17](../specs/2026-12-17-dashboard.md)).
 
 ## Edge cases
 - The Clientes page (`/guests`) still works by address, but it is out of the menu (CRM is removed for now). Nueva venta searches and registers customers.
@@ -23,4 +23,4 @@ Every screen of a logged-in user has a **top bar** (7Clean logo, the section's n
 - [`TabBar`](../../src/SevenPos.UI/Shared/TabBar.razor), used by [`CashTabs`](../../src/SevenPos.UI/Cash/CashTabs.razor), [`PaymentTabs`](../../src/SevenPos.UI/Cash/PaymentTabs.razor) and [`InventoryTabs`](../../src/SevenPos.UI/Tickets/InventoryTabs.razor)
 
 ## Open questions
-- What "Tickets" and "Config. Caja" are (questions A and D in the [roadmap](../roadmap.md#menu-sections-2026-12-10)).
+- What "Tickets" is (question A in the [roadmap](../roadmap.md#menu-sections-2026-12-10)). Config. Caja was answered by the developer (2026-12-17, [spec](../specs/2026-12-17-config-caja.md)).
