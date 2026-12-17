@@ -28,7 +28,7 @@ Every text color pair was checked to be at least 4.5:1 (WCAG AA).
 
 ## Light and dark mode
 - **The button:** a moon (or sun) in the top bar, left of the user menu (`Layout/ThemeToggle`). It switches at once and is saved **in this browser** (`localStorage`, key `7pos-theme`), so each counter's device keeps its own. The first time, the app follows the device's setting.
-- **No flash:** a small script in the `<head>` of `App.razor` sets `data-theme` on `<html>` before the page draws. `wwwroot/theme.js` is what the button calls.
+- **No flash:** a small script in the `<head>` of `App.razor` sets `data-theme` on `<html>` before the page draws. `wwwroot/theme.js` is what the button calls. The script also runs on Blazor's `enhancedload`: a refresh without a session redirects to `/login` by enhanced navigation, which replaces the attributes of `<html>` and would drop the mode.
 - **The colors:** `tokens.css` has a second set of values under `:root[data-theme="dark"]`. Only the tokens change, so a component that uses tokens is already dark-ready; **a raw color in a stylesheet breaks dark mode**. Every dark text pair was checked at 4.5:1 too. `color-scheme` follows the theme, so date pickers and scrollbars match.
 - **Blue:** no single blue is both a fill under white text and readable text on a dark surface, so fills use `--color-primary` and text uses `--color-primary-text`.
 - **Paper stays white:** the dark values apply on screen only (`@media screen`), so printing is always black on white. The Corte X / Z sheet stays white on screen too, like the paper it is.

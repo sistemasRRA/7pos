@@ -5,15 +5,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     @* Light or dark mode before the first paint, so a dark device never flashes white. The saved choice (the top bar's
-       button, SevenPos.UI/wwwroot/theme.js) wins; the first time, the device's setting. *@
+       button, SevenPos.UI/wwwroot/theme.js) wins; the first time, the device's setting. It is also applied again after
+       Blazor's enhanced navigation (a refresh without a session redirects to /login), which drops the attribute. *@
     <script>
-        (function () {
+        function applySavedTheme() {
             var theme;
             try { theme = localStorage.getItem("7pos-theme"); } catch (e) { }
             if (theme !== "light" && theme !== "dark")
                 theme = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
             document.documentElement.dataset.theme = theme;
-        })();
+        }
+        applySavedTheme();
     </script>
     <base href="/" />
     <link rel="preload" href="_content/SevenPos.UI/fonts/inter-variable.woff2" as="font" type="font/woff2" crossorigin />
@@ -28,6 +30,7 @@
 <body>
     <Routes @rendermode="new InteractiveServerRenderMode(prerender: false)" />
     <script src="_framework/blazor.web.js"></script>
+    <script>Blazor.addEventListener("enhancedload", applySavedTheme);</script>
 </body>
 
 </html>
