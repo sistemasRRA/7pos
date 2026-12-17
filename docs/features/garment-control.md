@@ -6,7 +6,7 @@ The **Control prendas** page is where the branch moves each garment through its 
 Source: the developer's reference screens and notes ([2026-12-11](../specs/2026-12-11-control-prendas.md)).
 
 ## Rules (`GarmentControlService`)
-1. **The list:** the garments of the **user's branch** that are **not delivered**, from tickets that are **not cancelled**, newest ticket first, then by label. At most 1,000 rows; the cards still count all.
+1. **The list:** the garments of the **user's branch** that are **not delivered**, from tickets that are **not cancelled**, newest ticket first, then by label. **10 per page** ([paging](../design.md#shared-components)); the cards still count all. A new search goes back to page 1.
 2. **Search by marcador:** the label as scanned or typed, ignoring case and spaces at the ends. A part of the label also matches (for example the end "000042-03").
 3. **Cards:** how many garments are in Recepción, Lavado and Armado.
 4. **The steps**, one garment at a time:

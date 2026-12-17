@@ -90,7 +90,7 @@ SevenPos.Core/
 │                  ProductModifier, PriceList, PriceListItem, PriceCalculator, TaxCalculator,
 │                  PriceListService, CatalogImporter, CatalogAdminService, ModifierAdminService, CatalogEditors
 ├── Guests/        Guest, GuestAddress, PhoneNumber, GuestService
-├── Tickets/       Ticket, Garment, GarmentModifier, TicketDiscount, TicketService, GarmentInventoryService
+├── Tickets/       Ticket, Garment, GarmentModifier, TicketDiscount, TicketService, DeliveryPromise, GarmentInventoryService
 ├── Promotions/    Promotion, PromotionTarget, Coupon, PromotionCalculator, PromotionService, PromotionAdminService
 ├── Cash/          Shift, Payment, CashWithdrawal, Deposit, BillCount, CardCount, Currency, ShiftService, ShiftReportService, PaymentService, ReceivablesService, CurrencyService
 ├── Invoicing/     InvoiceRequest, CfdiCatalog, InvoiceService
@@ -110,10 +110,10 @@ A new business area gets its own folder plus a line in `GlobalUsings.cs`.
 
 ```
 SevenPos.UI/
-├── Tickets/   TicketOverview (page /tickets), TicketSearchForm, Deliveries (page /deliveries), DeliveryDialog, Inventory (page /inventory), TicketDialog, StatusBadge, TicketWizard (page /tickets/new), TicketDetails, GarmentCapture, ProductPicker, TicketPanel, LineList, Totals, TicketLine, CategoryIcons
+├── Tickets/   TicketOverview (page /tickets), TicketSearchForm, Deliveries (page /deliveries), DeliveryDialog, Inventory (page /inventory), TicketDialog, StatusBadge, TicketWizard (page /tickets/new), TicketDetails, GarmentCapture, ProductPicker, PromisePicker, TicketPanel, LineList, Totals, TicketLine, CategoryIcons
 ├── Guests/    GuestSearch (page /guests), GuestPicker, GuestForm, GuestCard
 ├── Catalog/   BranchCatalog (pages / and /admin/catalog), Prices (pages /admin/prices and /prices), ServiceAdmin (page /admin/services), ProductAdmin (page /admin/products), ModifierAdmin (page /admin/modifiers), CatalogMessages
-├── Cash/      CashDrawer (pages /cash and /cash/cards: CashTab, CardTab, DepositDialog, CloseShiftDialog, BillCounter, CardCounter), CashShifts (page /shifts, Caja / Turnos), CashClosures (page /shifts/history, Historial de cortes), CorteReport, CorteXDialog, CashBranchSelect, CashTabs, PaymentTabs, CollectPayment (page /pay), Receivables (page /receivables), CurrencyAdmin (page /admin/currencies), PaymentForm, PaymentList, Withdrawals
+├── Cash/      CashDrawer (pages /cash and /cash/cards: CashTab, CardTab, DepositDialog, CloseShiftDialog, BillCounter, CardCounter), CorteReport, CashBranchSelect, CashTabs, PaymentTabs, CollectPayment (page /pay), Receivables (page /receivables), CurrencyAdmin (page /admin/currencies), PaymentForm, PaymentList, Withdrawals
 ├── Promotions/  PromotionAdmin (page /admin/promotions), CouponAdmin (page /admin/coupons), PromotionText
 ├── Login/     PinLogin (page /login), PinPad, TerminalBranchStore
 ├── Organization/  UserAdmin (page /admin/users), BranchAdmin (page /admin/branches), PinFields
@@ -121,9 +121,9 @@ SevenPos.UI/
 ├── Reports/   Dashboard (page /dashboard), DailySalesChart, DonutChart, RankedBars
 ├── Settings/  CashRegisterConfig (page /settings/cash-register, Config. Caja), TicketPreview, SectionMessage
 ├── Shared/    PageHeader, FilterBar, Modal, Panel, SidePanel, StatRow, StatCard, TabBar, Paginator, Icon (+ Icons): generic components that belong to no area
-├── Layout/    PosLayout (top bar and side menu), MenuItem, MenuLink, MenuGroup, BlankLayout
+├── Layout/    PosLayout (top bar and side menu), ThemeToggle (light / dark, with wwwroot/theme.js), MenuItem, MenuLink, MenuGroup, BlankLayout
 ├── Display.cs how values are shown (money, dates, extras)
-├── wwwroot/   tokens.css and base.css (design tokens and base styles, docs/design.md), fonts/, brand/, download.js
+├── wwwroot/   tokens.css and base.css (design tokens and base styles, docs/design.md), fonts/, brand/, theme.js (light and dark mode)
 └── _Imports.razor  one @using per area
 ```
 

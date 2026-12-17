@@ -161,7 +161,7 @@ public class UserServiceTests : IDisposable
         var other = await _users.CreateAsync(_admin.Id, new UserInput("Lalo", UserRole.Cashier, _centro.Id, "  ", ""), "4321");
 
         var beto = await ReloadAsync(result.User!.Id);
-        Assert.Equal(("55 1234 5678", "beto@7clean.mx"), (beto.Phone, beto.Email));
+        Assert.Equal(("5512345678", "beto@7clean.mx"), (beto.Phone, beto.Email));
         var lalo = await ReloadAsync(other.User!.Id);
         Assert.Equal(((string?)null, (string?)null), (lalo.Phone, lalo.Email));
     }
@@ -169,6 +169,7 @@ public class UserServiceTests : IDisposable
     [Theory]
     [InlineData("12345", null, UserError.InvalidPhone)]
     [InlineData("55 1234 5678 ext", null, UserError.InvalidPhone)]
+    [InlineData("55 1234 56789", null, UserError.InvalidPhone)]   // 11 digits: the phone is exactly 10
     [InlineData(null, "beto@", UserError.InvalidEmail)]
     public async Task Create_WithAnInvalidPhoneOrEmail_IsRefused(string? phone, string? email, UserError expected)
     {
@@ -220,7 +221,7 @@ public class UserServiceTests : IDisposable
         Assert.Null(await _users.UpdateAsync(_admin.Id, beto.Id, new UserInput("Beto", UserRole.Cashier, _centro.Id, "+52 55 9876 5432", "beto@7clean.mx")));
 
         var saved = await ReloadAsync(beto.Id);
-        Assert.Equal(("+52 55 9876 5432", "beto@7clean.mx"), (saved.Phone, saved.Email));
+        Assert.Equal(("5598765432", "beto@7clean.mx"), (saved.Phone, saved.Email));
         Assert.Single(await AuditAsync("USER_UPDATED"));
     }
 

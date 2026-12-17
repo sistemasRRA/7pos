@@ -1,6 +1,7 @@
 @* Captures one garment: shows every modifier group the product offers at once, in the step order of
    Marketing's lists (1 Tamaño, 2 Textil…). Each group starts on "Ninguno" and takes one option at most;
    the price updates as the cashier picks. Then the quantity. Without OnAdd it only shows the price (Catálogo).
+   A product sold by the kilo asks for its weight instead of the quantity.
    In Nueva venta it sits in a SidePanel; the quantity and "Agregar al ticket" stay at the bottom while scrolling. *@
 
 @{ var price = Price; }
@@ -12,11 +13,11 @@
 
     <div class="price-card">
         <div>
-            <span class="label">Precio por prenda</span>
+            <span class="label">@(ByTheKilo ? $"Precio por {ChargedKilos} kg" : "Precio por prenda")</span>
             <strong class="now">@Display.Money(price.Total)</strong>
         </div>
         <div class="base">
-            <span class="label">Precio de lista</span>
+            <span class="label">@(ByTheKilo ? "Precio por kilo" : "Precio de lista")</span>
             <span>@Display.Money(Entry.Price)</span>
         </div>
         @if (price.Charges.Count > 0)
@@ -29,6 +30,24 @@
             </ul>
         }
     </div>
+
+    @if (ByTheKilo)
+    {
+        @if (OnAdd.HasDelegate)
+        {
+            <label class="field">Peso en kilos
+                <input class="input" type="number" inputmode="decimal" min="@Entry.Product.MinKilos" max="@KiloPricing.MaxWeightKg" step="any" placeholder="Ej. 7.5"
+                       @bind="_weight" @bind:event="oninput" />
+            </label>
+        }
+        @if (_weight is not null && !KiloPricing.IsValidWeight(Entry.Product, _weight))
+        {
+            <p class="error" role="alert"><span>@(_weight < Entry.Product.MinKilos
+                ? $"El mínimo es de {Entry.Product.MinKilos} kg: con menos peso no se puede vender."
+                : $"El máximo es de {KiloPricing.MaxWeightKg:0} kg por carga.")</span></p>
+        }
+        <p class="hint">Mínimo @Entry.Product.MinKilos kg. Cualquier fracción se cobra como un kilo más.</p>
+    }
 
     @foreach (var group in _groups)
     {
@@ -52,12 +71,15 @@
     @if (OnAdd.HasDelegate)
     {
         <div class="finish">
+            @if (!ByTheKilo)
+            {
             <div class="quantity" role="group" aria-label="Cantidad">
                 <button type="button" class="icon-only" @onclick="() => ChangeQuantity(-1)" disabled="@(_quantity <= 1)" aria-label="Una menos"><Icon Name="minus" Size="18" /></button>
                 <strong aria-live="polite">@_quantity</strong>
                 <button type="button" class="icon-only" @onclick="() => ChangeQuantity(1)" disabled="@(_quantity >= MaxQuantity)" aria-label="Una más"><Icon Name="plus" Size="18" /></button>
             </div>
-            <button type="button" class="primary large add" @onclick="AddAsync">
+            }
+            <button type="button" class="primary large add" disabled="@(!KiloPricing.IsValidWeight(Entry.Product, _weight))" @onclick="AddAsync">
                 <Icon Name="plus" Size="18" /> Agregar al ticket · @Display.Money(price.Total * _quantity)
             </button>
         </div>
@@ -92,6 +114,8 @@
     /// <summary>The option chosen in each group; a missing group means "Ninguno".</summary>
     private readonly Dictionary<Guid, Modifier> _answers = [];
     private int _quantity = 1;
+    /// <summary>The weight typed, for a product sold by the kilo. Until then the price is the minimum's.</summary>
+    private decimal? _weight;
     private CatalogEntry? _loadedFor;
 
     /// <summary>The chosen options in step order (the order does not change the price, ADR 0012).</summary>
@@ -100,7 +124,9 @@
         .OfType<Modifier>()
         .ToList();
 
-    private PriceResult Price => PriceCalculator.Calculate(Entry.Price, Chosen);
+    private bool ByTheKilo => Entry.Product.MinKilos is not null;
+    private int? ChargedKilos => KiloPricing.ChargedKilos(Entry.Product, KiloPricing.IsValidWeight(Entry.Product, _weight) ? _weight : null);
+    private PriceResult Price => PriceCalculator.Calculate(Entry.Price * (ChargedKilos ?? 1), Chosen);
 
     protected override void OnParametersSet()
     {
@@ -115,6 +141,7 @@
             .ToList();
         _answers.Clear();
         _quantity = 1;
+        _weight = null;
     }
 
     /// <summary>One option per group: choosing another replaces it; null = "Ninguno".</summary>
@@ -126,5 +153,5 @@
 
     private void ChangeQuantity(int delta) => _quantity = Math.Clamp(_quantity + delta, 1, MaxQuantity);
 
-    private Task AddAsync() => OnAdd.InvokeAsync(new TicketLine(Entry, Chosen, _quantity));
+    private Task AddAsync() => OnAdd.InvokeAsync(new TicketLine(Entry, Chosen, _quantity, _weight));
 }

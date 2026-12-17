@@ -46,7 +46,7 @@
         <table class="list">
             <thead><tr><th>Fecha</th><th class="money">Monto</th><th>Usuario</th><th>Observaciones</th><th>Denominaciones</th></tr></thead>
             <tbody>
-                @foreach (var deposit in CashDeposits)
+                @foreach (var deposit in CashDeposits.TakePage(_depositsPage))
                 {
                     <tr>
                         <td>@Display.DateTime(deposit.CreatedAtUtc)</td>
@@ -58,6 +58,7 @@
                 }
             </tbody>
         </table>
+        <Paginator Page="Paging.Clamp(_depositsPage, CashDeposits.Count)" PageSize="Paging.PageSize" Total="CashDeposits.Count" OnPage="p => _depositsPage = p" />
     }
 </Panel>
 
@@ -73,7 +74,7 @@
                 <tr><th>Fecha</th><th>Ticket</th><th>Cliente</th><th class="money">Neto caja</th><th class="money">Recibido</th><th class="money">Cambio</th><th>Denominaciones</th></tr>
             </thead>
             <tbody>
-                @foreach (var line in CashLines)
+                @foreach (var line in CashLines.TakePage(_linesPage))
                 {
                     <tr>
                         <td>@Display.DateTime(line.PaidAtUtc)</td>
@@ -87,6 +88,7 @@
                 }
             </tbody>
         </table>
+        <Paginator Page="Paging.Clamp(_linesPage, CashLines.Count)" PageSize="Paging.PageSize" Total="CashLines.Count" OnPage="p => _linesPage = p" />
     }
 </Panel>
 
@@ -105,6 +107,8 @@
 </Panel>
 
 @code {
+    private int _linesPage = 1;
+    private int _depositsPage = 1;
     [Parameter, EditorRequired] public ShiftSummary Summary { get; set; } = default!;
     /// <summary>The count on screen, owned by the page. It may differ from the saved one until "Guardar conteo".</summary>
     [Parameter, EditorRequired] public Dictionary<decimal, int> Counts { get; set; } = [];

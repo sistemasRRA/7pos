@@ -5,7 +5,7 @@
 <form class="guest-form" @onsubmit="SubmitAsync">
     <label>
         Celular (WhatsApp)
-        <input type="tel" @bind="_phone" @ref="_phoneInput" placeholder="55 1234 5678" autocomplete="off" />
+        <input type="tel" inputmode="numeric" @bind:get="_phone" @bind:set="v => _phone = PhoneNumber.LimitDigits(v)" @bind:event="oninput" @ref="_phoneInput" placeholder="5512345678" autocomplete="off" />
         @if (Has(GuestError.InvalidPhone)) { <span class="error">Escribe un celular de 10 dígitos.</span> }
         @if (_existing is not null)
         {

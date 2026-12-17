@@ -8,6 +8,7 @@ public enum CatalogError
 {
     NotAllowed, NotFound, NameRequired, NameTooLong, DuplicateName, ServiceNotFound, CategoryNotFound,
     InvalidPrice, PriceTooLow, HasProducts, InvalidValue, ServiceRequired, ModifierNotAvailable,
+    InvalidPromiseDays, InvalidMinKilos,
 }
 
 /// <summary>The id of what was created or changed, or why not.</summary>
@@ -17,13 +18,13 @@ public record CatalogResult(Guid? Id, CatalogError? Error)
 }
 
 /// <summary>A row of Admin › Servicios.</summary>
-public record ServiceRow(Guid Id, string Name, int Products);
+public record ServiceRow(Guid Id, string Name, int Products, int MaxPromiseDays = DeliveryPromise.StandardMaxDays);
 
 /// <summary>What Admin › Productos searches by: part of the name, a service, a group (category).</summary>
 public record ProductFilter(string? Search = null, Guid? ServiceLineId = null, Guid? CategoryId = null);
 
-/// <summary>A row of Admin › Productos. Price is the list A price in effect (null if it has none).</summary>
-public record ProductRow(Guid Id, string Name, Guid ServiceLineId, string Service, Guid CategoryId, string Category, decimal? Price);
+/// <summary>A row of Admin › Productos. Price is the list A price in effect (null if it has none), per kilo when it has MinKilos.</summary>
+public record ProductRow(Guid Id, string Name, Guid ServiceLineId, string Service, Guid CategoryId, string Category, decimal? Price, int? MinKilos = null);
 
 /// <summary>The products that match, and how many active products there are in all ("12 de 164").</summary>
 public record ProductList(IReadOnlyList<ProductRow> Rows, int Total);
@@ -32,8 +33,9 @@ public record ProductList(IReadOnlyList<ProductRow> Rows, int Total);
 /// The product pop-up: name, service, group, list A price and the modifiers it offers.
 /// ModifierIds null keeps the default: on create, the service's options by the importer's rule;
 /// on edit, the current ones (or the new service's defaults if the service changes).
+/// MinKilos: sold by the kilo with that minimum; null, by the piece.
 /// </summary>
-public record ProductForm(string Name, Guid ServiceLineId, Guid CategoryId, decimal Price, IReadOnlyCollection<Guid>? ModifierIds = null);
+public record ProductForm(string Name, Guid ServiceLineId, Guid CategoryId, decimal Price, IReadOnlyCollection<Guid>? ModifierIds = null, int? MinKilos = null);
 
 /// <summary>A modifier the product pop-up can tick, and whether a new product of the chosen group gets it by default.</summary>
 public record ModifierChoice(Guid Id, string Name, ChargeType Type, decimal Value, bool Default);
@@ -59,38 +61,42 @@ public class CatalogAdminService(IDbContextFactory<PosDbContext> dbFactory, Time
         return await db.ServiceLines
             .Where(s => s.IsActive)
             .OrderBy(s => s.SortOrder).ThenBy(s => s.Name)
-            .Select(s => new ServiceRow(s.Id, s.Name, db.Products.Count(p => p.ServiceLineId == s.Id && p.IsActive)))
+            .Select(s => new ServiceRow(s.Id, s.Name, db.Products.Count(p => p.ServiceLineId == s.Id && p.IsActive), s.MaxPromiseDays))
             .ToListAsync();
     }
 
     /// <summary>Adds a service line at the end of the order.</summary>
-    public async Task<CatalogResult> CreateServiceAsync(Guid actorUserId, string name)
+    public async Task<CatalogResult> CreateServiceAsync(Guid actorUserId, string name, int maxPromiseDays = DeliveryPromise.StandardMaxDays)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         if (await CatalogEditors.ActiveEditorAsync(db, actorUserId) is not { } actor) return new(null, CatalogError.NotAllowed);
         if (CheckName(name, out var clean) is { } nameError) return new(null, nameError);
+        if (!IsValidPromise(maxPromiseDays)) return new(null, CatalogError.InvalidPromiseDays);
         if (await ServiceNameTakenAsync(db, clean, exceptId: null)) return new(null, CatalogError.DuplicateName);
 
         var last = await db.ServiceLines.MaxAsync(s => (int?)s.SortOrder) ?? 0;
-        var line = new ServiceLine { Name = clean, SortOrder = last + 1 };
+        var line = new ServiceLine { Name = clean, SortOrder = last + 1, MaxPromiseDays = maxPromiseDays };
         db.ServiceLines.Add(line);
-        db.AuditLogs.Add(Audit(actor, "SERVICE_CREATED", null, new { name = clean }));
+        db.AuditLogs.Add(Audit(actor, "SERVICE_CREATED", null, new { name = clean, maxPromiseDays }));
         await db.SaveChangesAsync();
         return new(line.Id, null);
     }
 
-    public async Task<CatalogResult> RenameServiceAsync(Guid actorUserId, Guid serviceLineId, string name)
+    /// <summary>Changes the name and the latest promise, in days (null keeps it).</summary>
+    public async Task<CatalogResult> UpdateServiceAsync(Guid actorUserId, Guid serviceLineId, string name, int? maxPromiseDays = null)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         if (await CatalogEditors.ActiveEditorAsync(db, actorUserId) is not { } actor) return new(null, CatalogError.NotAllowed);
         var line = await db.ServiceLines.SingleOrDefaultAsync(s => s.Id == serviceLineId && s.IsActive);
         if (line is null) return new(null, CatalogError.NotFound);
         if (CheckName(name, out var clean) is { } nameError) return new(null, nameError);
+        var days = maxPromiseDays ?? line.MaxPromiseDays;
+        if (!IsValidPromise(days)) return new(null, CatalogError.InvalidPromiseDays);
         if (await ServiceNameTakenAsync(db, clean, exceptId: line.Id)) return new(null, CatalogError.DuplicateName);
-        if (line.Name == clean) return new(line.Id, null);
+        if (line.Name == clean && line.MaxPromiseDays == days) return new(line.Id, null);
 
-        db.AuditLogs.Add(Audit(actor, "SERVICE_UPDATED", new { name = line.Name }, new { name = clean }));
-        line.Name = clean;
+        db.AuditLogs.Add(Audit(actor, "SERVICE_UPDATED", new { name = line.Name, maxPromiseDays = line.MaxPromiseDays }, new { name = clean, maxPromiseDays = days }));
+        (line.Name, line.MaxPromiseDays) = (clean, days);
         await db.SaveChangesAsync();
         return new(line.Id, null);
     }
@@ -143,7 +149,7 @@ public class CatalogAdminService(IDbContextFactory<PosDbContext> dbFactory, Time
                     .Where(i => i.PriceListId == listAId && i.ProductId == p.Id && i.EffectiveFromUtc <= now)
                     .OrderByDescending(i => i.EffectiveFromUtc)
                     .Select(i => (decimal?)i.Price)
-                    .FirstOrDefault()))
+                    .FirstOrDefault(), p.MinKilos))
             .ToListAsync();
         return new ProductList(rows, await active.CountAsync());
     }
@@ -163,7 +169,7 @@ public class CatalogAdminService(IDbContextFactory<PosDbContext> dbFactory, Time
         if (offered is null) return new(null, CatalogError.ModifierNotAvailable);
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var product = new Product { Name = clean, ServiceLineId = line!.Id, CategoryId = category!.Id, BasePrice = form.Price };
+        var product = new Product { Name = clean, ServiceLineId = line!.Id, CategoryId = category!.Id, BasePrice = form.Price, MinKilos = form.MinKilos };
         db.Products.Add(product);
         foreach (var option in offered) product.Modifiers.Add(new ProductModifier { ModifierId = option.Id });
         db.AuditLogs.Add(Audit(actor, "PRODUCT_CREATED", null, Describe(product, line, category, offered)));
@@ -203,6 +209,7 @@ public class CatalogAdminService(IDbContextFactory<PosDbContext> dbFactory, Time
         product.Name = clean;
         product.ServiceLineId = line!.Id;
         product.CategoryId = category!.Id;
+        product.MinKilos = form.MinKilos;
         db.AuditLogs.Add(Audit(actor, "PRODUCT_UPDATED", before, Describe(product, line, category, offered)));
 
         var price = await db.PriceListItems
@@ -264,6 +271,9 @@ public class CatalogAdminService(IDbContextFactory<PosDbContext> dbFactory, Time
 
     // ---------- Helpers ----------
 
+    /// <summary>The standard of 72 hours at least, so every ticket has a time to be promised for.</summary>
+    private static bool IsValidPromise(int days) => days is >= DeliveryPromise.StandardMaxDays and <= DeliveryPromise.LongestMaxDays;
+
     internal static CatalogError? CheckName(string name, out string clean)
     {
         clean = string.Join(' ', (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries));
@@ -291,6 +301,7 @@ public class CatalogAdminService(IDbContextFactory<PosDbContext> dbFactory, Time
         var names = await db.Products.Where(p => p.ServiceLineId == line.Id && p.IsActive && p.Id != exceptId).Select(p => p.Name).ToListAsync();
         if (names.Any(n => string.Equals(n, clean, StringComparison.OrdinalIgnoreCase))) return (clean, null, null, null, CatalogError.DuplicateName);
 
+        if (form.MinKilos is < 1 or > KiloPricing.LargestMinimum) return (clean, null, null, null, CatalogError.InvalidMinKilos);
         switch (PriceListService.CheckPrice(form.Price))
         {
             case PriceChangeError.PriceTooLow: return (clean, null, null, null, CatalogError.PriceTooLow);
@@ -325,7 +336,7 @@ public class CatalogAdminService(IDbContextFactory<PosDbContext> dbFactory, Time
 
     private static object Describe(Product product, ServiceLine line, Category category, IEnumerable<Modifier>? modifiers) => new
     {
-        name = product.Name, service = line.Name, group = category.Name,
+        name = product.Name, service = line.Name, group = category.Name, minKilos = product.MinKilos,
         modifiers = modifiers?.OrderBy(m => m.Name).Select(m => m.Name).ToList(),
     };
 

@@ -2,7 +2,7 @@
 
 h2 { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin: 0 0 var(--space-4); font-size: var(--text-lg); }
 h2 small { margin-left: auto; font-size: var(--text-xs); font-weight: var(--weight-medium); color: var(--color-text-muted); }
-h2 ::deep .icon { color: var(--color-primary); }
+h2 ::deep .icon { color: var(--color-primary-text); }
 
 /* The two large cards. */
 .heroes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--space-4); margin-bottom: var(--space-4); }

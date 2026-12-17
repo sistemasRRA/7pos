@@ -15,7 +15,7 @@ public class TicketSettingsServiceTests : IDisposable
     private readonly TestDatabase _database = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 17, 18, 0, 0, TimeSpan.Zero));
     private readonly TicketSettingsService _settings;
-    private readonly Branch _centro = new() { Name = "Centro", Code = "CEN", Address = "Av. Juárez 10", Phone = "81 1234 5678" };
+    private readonly Branch _centro = new() { Name = "Centro", Code = "CEN", Address = "Av. Juárez 10", Phone = "8112345678" };
     private readonly Branch _leones = new() { Name = "Leones", Code = "LEO" };
     private readonly ServiceLine _tintoreria = new() { Name = "Tintorería", SortOrder = 1 };
     private readonly ServiceLine _lavanderia = new() { Name = "Lavandería", SortOrder = 2 };
@@ -112,7 +112,7 @@ public class TicketSettingsServiceTests : IDisposable
         var settings = await GetAsync();
 
         Assert.Equal("Centro", settings.BranchName);
-        Assert.Equal(new BusinessDetails("7Clean", null, "Av. Juárez 10", "81 1234 5678", "Gracias por su preferencia"), settings.Business);
+        Assert.Equal(new BusinessDetails("7Clean", null, "Av. Juárez 10", "8112345678", "Gracias por su preferencia"), settings.Business);
         Assert.Null(settings.Logo);
         Assert.Equal(new PrinterSettings(TicketPrinterProfile.EpsonTmT20, null, LabelPrinterProfile.XprinterXpT453B, null), settings.Printers);
         Assert.False(settings.PrintGarmentLabels);
@@ -133,7 +133,7 @@ public class TicketSettingsServiceTests : IDisposable
     {
         Assert.Null(await _settings.SaveBusinessAsync(_admin.Id, _centro.Id, Business()));
 
-        Assert.Equal(Business(), (await GetAsync()).Business);
+        Assert.Equal(Business() with { Phone = "8112345678" }, (await GetAsync()).Business);
         Assert.Equal("7Clean", (await GetAsync(_leones)).Business.Name);
         Assert.Null((await GetAsync(_leones)).Business.Rfc);
     }
@@ -146,7 +146,7 @@ public class TicketSettingsServiceTests : IDisposable
         await using var db = _database.CreateDbContext();
         var leones = await db.Branches.SingleAsync(b => b.Id == _leones.Id);
         Assert.Equal("Av. Leones 500", leones.Address);
-        Assert.Equal("81 8765 4321", leones.Phone);
+        Assert.Equal("8187654321", leones.Phone);
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public class TicketSettingsServiceTests : IDisposable
 
         var settings = await GetAsync();
         Assert.Equal("7Clean", settings.Business.Name);
-        Assert.Equal("81 1234 5678", settings.Business.Phone);
+        Assert.Equal("8112345678", settings.Business.Phone);
     }
 
     [Fact]

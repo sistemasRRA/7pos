@@ -46,7 +46,7 @@ else
                     <td><span class="badge badge-neutral">Base</span></td>
                     <td></td>
                 </tr>
-                @foreach (var currency in _currencies)
+                @foreach (var currency in _currencies.TakePage(_page))
                 {
                     <tr class="@(currency.IsActive ? "" : "inactive")">
                         <td><span class="mono">@currency.Code</span></td>
@@ -75,6 +75,7 @@ else
                 }
             </tbody>
         </table>
+        <Paginator Page="Paging.Clamp(_page, _currencies.Count)" PageSize="Paging.PageSize" Total="_currencies.Count" OnPage="p => _page = p" />
         @if (_currencies.Count == 0)
         {
             <p class="empty">Todavía no hay otras monedas. Con <strong>Nueva moneda</strong> agregas, por ejemplo, el dólar (USD).</p>
@@ -122,6 +123,7 @@ else
 }
 
 @code {
+    private int _page = 1;
     /// <summary>A rate older than this gets a "Revisar" badge: the client has not said how often it changes (question 4).</summary>
     private static readonly TimeSpan OldRate = TimeSpan.FromDays(7);
 

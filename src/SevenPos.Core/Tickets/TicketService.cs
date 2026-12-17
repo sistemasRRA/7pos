@@ -6,24 +6,24 @@ using SevenPos.Core.Data;
 
 namespace SevenPos.Core.Tickets;
 
-/// <summary>One physical garment the cashier received, with the extras the customer chose.</summary>
-public record NewGarment(Guid ProductId, IReadOnlyCollection<Guid> ModifierIds);
+/// <summary>One physical garment the cashier received, with the extras the customer chose; one load with its weight if it is sold by the kilo.</summary>
+public record NewGarment(Guid ProductId, IReadOnlyCollection<Guid> ModifierIds, decimal? WeightKg = null);
 
-/// <summary>A ticket to create. Without an advance the customer pays everything later.</summary>
+/// <summary>A ticket to create. Without an advance the customer pays everything later; without a promised time it gets the suggested one.</summary>
 public record NewTicket(Guid CashierId, Guid GuestId, IReadOnlyList<NewGarment> Garments, NewPayment? Advance = null, string? CouponCode = null,
-    IReadOnlyList<Guid>? PromotionIds = null);
+    IReadOnlyList<Guid>? PromotionIds = null, DateTime? PromisedAtUtc = null);
 
 public enum TicketError
 {
     NotAllowed, GuestNotFound, NoGarments, ProductNotAvailable, ModifierNotAllowed, MoreThanOneOptionPerGroup,
     InvalidPayment, PaymentMethodNotAccepted, CardDetailsRequired, InvalidCashReceived, PaymentExceedsTotal, NoOpenShift,
-    CouponNotValid, PromotionNotValid,
+    CouponNotValid, PromotionNotValid, InvalidWeight, InvalidPromise,
 }
 
 /// <summary>One row of the Tickets list.</summary>
 public record TicketRow(
     Guid Id, int Folio, string PublicOrderId, DateTime CreatedAtUtc, string GuestName,
-    int Garments, decimal Total, decimal BalanceDue, TicketStatus Status, int GarmentsReady = 0);
+    int Garments, decimal Total, decimal BalanceDue, TicketStatus Status, int GarmentsReady = 0, DateTime? PromisedAtUtc = null);
 
 public enum BalanceFilter { All, Owing, Paid }
 
@@ -37,16 +37,16 @@ public record TicketFilter(
     TicketStatus? Status = null, BalanceFilter Balance = BalanceFilter.All);
 
 /// <summary>
-/// The branch's tickets, newest first (at most <see cref="TicketService.MaxListRows"/>; Truncated says more exist),
+/// One page of the branch's tickets, newest first (<see cref="Paging"/>; Total counts every row, cancelled included),
 /// and the totals of all of them, leaving out cancelled tickets.
 /// </summary>
-public record TicketList(IReadOnlyList<TicketRow> Rows, bool Truncated, int Tickets, decimal Sales, decimal Pending, int Garments);
+public record TicketList(IReadOnlyList<TicketRow> Rows, int Total, int Page, int Tickets, decimal Sales, decimal Pending, int Garments);
 
 /// <summary>
-/// The branch's tickets still to hand over (neither delivered nor cancelled), newest first, and the cards:
+/// One page of the branch's tickets ready to hand over, newest first (Total counts them all), and the cards of all of them:
 /// how many, how many still owe money, how many are ready, and their garments.
 /// </summary>
-public record DeliveryList(IReadOnlyList<TicketRow> Rows, bool Truncated, int ToDeliver, int WithBalance, int Paid, int Garments);
+public record DeliveryList(IReadOnlyList<TicketRow> Rows, int Total, int Page, int ToDeliver, int WithBalance, int Paid, int Garments);
 
 /// <summary>The new ticket, or why not; for a refused coupon or selected promotion, the issue (and which promotion).</summary>
 public record TicketCreation(Ticket? Ticket, TicketError? Error, DiscountIssue? Issue = null, Guid? PromotionId = null)
@@ -103,10 +103,12 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
         if (guest is null) return new(null, TicketError.GuestNotFound);
 
         var catalog = (await prices.GetBranchCatalogAsync(cashier.BranchId)).ToDictionary(e => e.Product.Id);
-        var priced = new List<(Guid ProductId, PriceResult Price)>();
+        var priced = new List<(CatalogEntry Entry, decimal? WeightKg, PriceResult Price)>();
+        var promised = new List<PromisedGarment>();
         foreach (var requested in request.Garments)
         {
             if (!catalog.TryGetValue(requested.ProductId, out var entry)) return new(null, TicketError.ProductNotAvailable);
+            if (!KiloPricing.IsValidWeight(entry.Product, requested.WeightKg)) return new(null, TicketError.InvalidWeight);
 
             var offered = entry.Product.Modifiers.ToDictionary(pm => pm.ModifierId, pm => pm.Modifier!);
             var chosen = new List<Modifier>();
@@ -117,8 +119,15 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
             }
             // Each group is one question (Tamaño, Almidón…): at most one answer.
             if (chosen.GroupBy(m => m.ModifierGroupId).Any(g => g.Count() > 1)) return new(null, TicketError.MoreThanOneOptionPerGroup);
-            priced.Add((entry.Product.Id, PriceCalculator.Calculate(entry.Price, chosen)));
+            var basePrice = KiloPricing.BasePrice(entry.Product, entry.Price, requested.WeightKg);
+            priced.Add((entry, requested.WeightKg, PriceCalculator.Calculate(basePrice, chosen)));
+            promised.Add(PromisedGarment.Of(entry.Product, chosen));
         }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var promise = DeliveryPromise.For(now, promised);
+        var promisedAt = request.PromisedAtUtc ?? promise.SuggestedUtc;
+        if (!promise.SlotsUtc.Contains(promisedAt)) return new(null, TicketError.InvalidPromise);
 
         if (request.Advance is { } advance)
         {
@@ -134,13 +143,12 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
         // One transaction: the ticket, its advance, the shift lock (see PaymentService.LockOpenShiftAsync)
         // and the customer and coupon locks (see PromotionService.EvaluateAsync).
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var now = clock.GetUtcNow().UtcDateTime;
 
         // Discounts are evaluated again here, from the promotions the cashier selected and the coupon,
         // never taken from the screen (ADR 0019).
         var subtotal = priced.Sum(g => g.Price.Total);
         var evaluation = await PromotionService.EvaluateAsync(db, cashier.BranchId, guest.Id,
-            priced.Select((g, index) => new PricedGarment(index, g.ProductId, catalog[g.ProductId].Product.ServiceLineId, g.Price.Total)).ToList(),
+            priced.Select((g, index) => new PricedGarment(index, g.Entry.Product.Id, g.Entry.Product.ServiceLineId, g.Price.Total)).ToList(),
             request.PromotionIds ?? [], request.CouponCode, now, lockRows: true);
         if (evaluation.PromotionIssue is { } promotionIssue)
             return new(null, TicketError.PromotionNotValid, promotionIssue, evaluation.PromotionId);
@@ -166,12 +174,15 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
             // The shift whose drawer is open when the ticket is created; none if the drawer is closed and nothing is paid.
             ShiftId = shift?.Id,
             CreatedAtUtc = now,
+            PromisedAtUtc = promisedAt,
             Garments = priced.Select((g, index) => new Garment
             {
                 Code = GarmentCode(branchCode, BusinessTime.LocalDate(now), folio, index + 1),
-                ProductId = g.ProductId,
-                ListPrice = g.Price.BasePrice,
+                ProductId = g.Entry.Product.Id,
+                ListPrice = g.Entry.Price,
                 PriceCharged = g.Price.Total,
+                WeightKg = g.WeightKg,
+                ChargedKilos = KiloPricing.ChargedKilos(g.Entry.Product, g.WeightKg),
                 Modifiers = g.Price.Charges
                     .Select(c => new GarmentModifier { ModifierId = c.Modifier.Id, ChargeApplied = c.Amount })
                     .ToList(),
@@ -202,7 +213,7 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
             NewValue = JsonSerializer.Serialize(new
             {
                 ticketId = ticket.Id, folio, subtotal = ticket.Subtotal, discounts = ticket.Discounts, total = ticket.Total,
-                garments = ticket.Garments.Count,
+                garments = ticket.Garments.Count, promisedAtUtc = promisedAt,
                 promotions = ticket.DiscountLines.Select(d => new { promotionId = d.PromotionId, couponId = d.CouponId, amount = d.Amount }),
             }),
             CreatedAtUtc = now,
@@ -236,20 +247,20 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
         return ticket;
     }
 
-    public const int MaxListRows = 500;
-
     /// <summary>
-    /// The tickets of the user's branch that match <paramref name="filter"/>, newest first,
-    /// with the totals. Null when the user is not active branch staff.
+    /// One page of the tickets of the user's branch that match <paramref name="filter"/>, newest first,
+    /// with the totals of them all. Null when the user is not active branch staff.
     /// </summary>
-    public async Task<TicketList?> ListAsync(Guid actorUserId, TicketFilter filter)
+    public async Task<TicketList?> ListAsync(Guid actorUserId, TicketFilter filter, int page = 1)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
         if (actor is not { IsActive: true } || actor.Role == UserRole.Marketing) return null;
 
         var tickets = Filter(db.Tickets.Where(t => t.BranchId == actor.BranchId && t.IsActive), filter);
-        var rows = await RowsAsync(tickets);
+        var total = await tickets.CountAsync();
+        page = Paging.Clamp(page, total);
+        var rows = await RowsAsync(tickets, page);
 
         var counted = tickets.Where(t => t.Status != TicketStatus.Cancelled);
         var totals = await counted
@@ -263,7 +274,7 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
             })
             .SingleOrDefaultAsync();
 
-        return new TicketList(rows.Take(MaxListRows).ToList(), rows.Count > MaxListRows,
+        return new TicketList(rows, total, page,
             totals?.Tickets ?? 0, totals?.Sales ?? 0, totals?.Pending ?? 0, totals?.Garments ?? 0);
     }
 
@@ -272,7 +283,7 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
     /// <paramref name="filter"/>, newest first, with the cards. A ticket still in Recepción or Lavado stays in
     /// Control prendas until it is ready. Null when the user is not active branch staff.
     /// </summary>
-    public async Task<DeliveryList?> ListForDeliveryAsync(Guid actorUserId, TicketFilter filter)
+    public async Task<DeliveryList?> ListForDeliveryAsync(Guid actorUserId, TicketFilter filter, int page = 1)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
@@ -280,7 +291,6 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
 
         var tickets = Filter(db.Tickets.Where(t => t.BranchId == actor.BranchId && t.IsActive
             && t.Status == TicketStatus.Ready), filter);
-        var rows = await RowsAsync(tickets);
         var totals = await tickets
             .GroupBy(_ => 1)
             .Select(g => new
@@ -291,17 +301,20 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
                 Garments = g.Sum(t => t.Garments.Count),
             })
             .SingleOrDefaultAsync();
+        var total = totals?.ToDeliver ?? 0;
+        page = Paging.Clamp(page, total);
+        var rows = await RowsAsync(tickets, page);
 
-        return new DeliveryList(rows.Take(MaxListRows).ToList(), rows.Count > MaxListRows,
+        return new DeliveryList(rows, total, page,
             totals?.ToDeliver ?? 0, totals?.WithBalance ?? 0, totals?.Paid ?? 0, totals?.Garments ?? 0);
     }
 
-    /// <summary>Newest first, one more than the limit so the caller knows the list was cut.</summary>
-    private static Task<List<TicketRow>> RowsAsync(IQueryable<Ticket> tickets) => tickets
+    /// <summary>One page, newest first.</summary>
+    private static Task<List<TicketRow>> RowsAsync(IQueryable<Ticket> tickets, int page) => tickets
         .OrderByDescending(t => t.CreatedAtUtc).ThenByDescending(t => t.Folio)
-        .Take(MaxListRows + 1)
+        .TakePage(page)
         .Select(t => new TicketRow(t.Id, t.Folio, t.PublicOrderId, t.CreatedAtUtc, t.Guest!.FullName,
-            t.Garments.Count, t.Total, t.BalanceDue, t.Status, t.Garments.Count(g => g.Status == GarmentStatus.Assembled)))
+            t.Garments.Count, t.Total, t.BalanceDue, t.Status, t.Garments.Count(g => g.Status == GarmentStatus.Assembled), t.PromisedAtUtc))
         .ToListAsync();
 
     /// <summary>Applies the search fields. Empty fields don't filter.</summary>

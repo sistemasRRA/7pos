@@ -42,7 +42,7 @@ Mercadotecnia and Admin set the price of every product in **Lista A** ([ADR 0017
 - Screens: [`BranchCatalog.razor`](../../src/SevenPos.UI/Catalog/BranchCatalog.razor) (branch prices with IVA), [`Prices.razor`](../../src/SevenPos.UI/Catalog/Prices.razor) (Admin and Mercadotecnia)
 
 ## Not built yet
-- Creating or renaming price lists. A branch's services and lists are set in Operación › Sucursales (Admin) or in Precios › Sucursales › Editar (Admin and Mercadotecnia).
+- Creating or renaming price lists. A branch's services and lists are set in Operación › Sucursales (Admin); Precios no longer shows them ([developer's decision, 2026-12-17](../specs/2026-12-17-promise-laundry-menu.md)).
 - Creating and deactivating products: built in [catalog admin](catalog-admin.md).
 
 ## Open questions

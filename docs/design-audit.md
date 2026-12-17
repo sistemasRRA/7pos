@@ -34,7 +34,7 @@ Keep these and copy them:
 | # | Issue | Where | Priority |
 |---|---|---|---|
 | C1 | **Two button styles live side by side.** The old green buttons ("Realizar depósito", "Cerrar caja") and the old blue ones are local styles with raw colors, next to the new `primary`/`secondary` in components.css. 36 component styles still use raw hex colors instead of the tokens. | Caja, Precios, Clientes, factura, PIN pad, Entregas, Control prendas, Inventario | P1 |
-| C2 | **Lists with no paging.** Productos (137 rows, 9,000px tall) and Precios (137 rows) load everything at once, and Consulta de tickets will grow every day. The `Paginator` component exists but only Historial de cortes uses it. | Productos, Precios, Consulta de tickets, Control prendas, Inventario | P1 |
+| C2 | ✅ Done (2026-12-17, every table 10 per page, [design](design.md#shared-components)). **Lists with no paging.** Productos (137 rows, 9,000px tall) and Precios (137 rows) load everything at once, and Consulta de tickets will grow every day. The `Paginator` component exists but only Historial de cortes uses it. | Productos, Precios, Consulta de tickets, Control prendas, Inventario | P1 |
 | C3 | **Wide tables break on phones.** The pages themselves are 449px (Catálogo) and 642px (Precios) wide on a 390px screen, so the whole page scrolls sideways. In other tables the last columns are cut off (Consulta de tickets, Caja). | Precios, Catálogo, Consulta de tickets, Caja, Control prendas | P1 |
 | C4 | **Search forms are too big.** Consulta de tickets, Entregas and Inventario use a two-column form with 4–6 large fields plus Limpiar/Buscar, which takes half the screen before any result. The redesigned pages (Promociones, Usuarios) use **one row**: search, selects, count. | Consulta de tickets, Entregas, Inventario | P2 |
 | C5 | **The same page header everywhere.** Some pages have an icon and the main button in the title row (Servicios, Usuarios, Promociones); others have neither (Consulta, Entregas, Caja, Precios). The rule: icon + title on the left, the one main action on the right. | Most older pages | P2 |
@@ -72,19 +72,14 @@ Keep these and copy them:
 
 ### Navegación
 - **Dashboard:** new. See the improvements suggested after the PR (actions first, clickable items, comparisons, a period selector).
-- **Caja / Turnos, Historial de cortes:** redesigned. Nothing major.
+- **Caja / Turnos, Historial de cortes:** removed (2026-12-17).
 
 ### Admin
 - **Servicios, Promociones y cupones, Usuarios, Sucursales, Monedas:** redesigned.
   - P3: on Usuarios, "Nuevo PIN" is the only action written as text among icon buttons. Make it an icon with a label, like the rest.
 - **Productos:** P1, no paging (C2): 137 rows on one page. Otherwise it is good (search, filters, chips).
 - **Modificadores:** fine.
-- **Precios:** the oldest page in the app.
-  - P1: no paging (C2), and it overflows on phones (C3).
-  - P2: no header or icon (C5), and the old blue button style (C1).
-  - P2: the table uses only about 60% of the width, and the Categoría text wraps onto two lines.
-  - P2: no search, unlike Productos.
-  - P2: the "Sucursales" section is lost at the very bottom, after 137 rows.
+- **Precios:** ✅ redesigned (2026-12-17): the shared header, search and filters, table card, paging, and a pop-up to change a price with its history. No sideways scroll on phones.
 - **Catálogo** (branch staff): P1, the chips row overflows on phones (C3). On a computer it is clear and fast.
 - **Clientes** (`/guests`, not in the menu): P3, the old style, and the top bar shows no section name. It only matters if CRM comes back.
 
@@ -97,11 +92,11 @@ Progress: step 1 ✅ (`feature/design-shared`).
 Each step is one branch from `dev`, done when it is merged ([CLAUDE.md](../CLAUDE.md)).
 
 1. ✅ **`feature/design-shared`:** C11 (touch sizes), C1 (one button style; tokens instead of raw colors), C5 (one page header), C7 (Limpiar as secondary), C4 (a one-row filter bar as a shared component), and the Paginator ready to drop in. Every older page gets better without being redesigned yet.
-   Done: `PageHeader` on every page; `FilterBar` on Productos, Promociones, Cupones and Usuarios; the old local buttons and messages removed (one look everywhere; "Realizar depósito" is now secondary, so Caja has one main button at the top); everything to tap is 44px, the Paginator included. Left for the screen branches: the raw colors in the older pages' layout styles, and the three big search forms (Consulta, Entregas, Inventario), which become a `FilterBar` in their own branch.
+   Done: `PageHeader` on every page; `FilterBar` on Productos, Promociones, Cupones and Usuarios; the old local buttons and messages removed (one look everywhere; "Realizar depósito" is now secondary, so Caja has one main button at the top); everything to tap is 44px, the Paginator included. Left for the screen branches: ~~the raw colors in the older pages' layout styles~~ (done with dark mode, 2026-12-17), and the three big search forms (Consulta, Entregas, Inventario), which become a `FilterBar` in their own branch.
 2. **`feature/design-caja`:** Caja Efectivo and Tarjetas. It is the busiest older page, and the red "Diferencia" before counting is the most confusing thing in the app.
 3. **`feature/design-tickets`:** Consulta de tickets and Entregas: one search field, paging, rows that open the ticket.
 4. **`feature/design-prendas`:** Control prendas and Inventario.
-5. **`feature/design-precios`:** Precios and Productos: paging, search, phone layout.
+5. **`feature/design-precios`:** ~~Precios~~ (done on `fix/styles`) and Productos: phone layout.
 6. **Polish:** empty states, loading placeholders, the Dashboard's next step.
 
 ## Questions for the developer

@@ -10,16 +10,15 @@
 
 .table-title { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-border); }
 .table-title h2 { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-lg); }
-.table-title h2 ::deep .icon { color: var(--color-primary); }
+.table-title h2 ::deep .icon { color: var(--color-primary-text); }
 .empty { margin: 0; padding: var(--space-6); text-align: center; color: var(--color-text-muted); }
-.more { padding: var(--space-3) var(--space-5); }
 .strong { font-weight: var(--weight-semibold); }
 
 .actions { display: flex; align-items: center; gap: var(--space-2); }
 .actions .badge { white-space: nowrap; }
 /* Forward: green, like the reference. Back (↻): the primary blue. */
 button.icon-only.step { background: var(--color-success-soft); border-color: var(--color-success-soft); color: var(--color-success); }
-button.icon-only.step:hover:not(:disabled) { background: var(--color-success); border-color: var(--color-success); color: #fff; }
+button.icon-only.step:hover:not(:disabled) { background: var(--color-success); border-color: var(--color-success); color: var(--color-on-primary); }
 button.icon-only.back { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
 button.icon-only.back:hover:not(:disabled) { background: var(--color-primary-hover); color: var(--color-on-primary); }
 

@@ -1,0 +1,8 @@
+/* Like the top bar's other icon buttons (PosLayout's .icon-button): white on the blue bar. It pushes itself and
+   the user menu to the right. */
+.theme {
+    display: inline-grid; place-items: center; width: 44px; height: 44px; margin-left: auto;
+    border: none; border-radius: var(--radius-md); background: transparent; color: inherit; cursor: pointer;
+}
+.theme:hover { background: rgb(255 255 255 / .12); }
+.theme:disabled { opacity: .6; cursor: default; }

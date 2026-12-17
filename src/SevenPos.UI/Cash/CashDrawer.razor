@@ -4,6 +4,7 @@
 @inject ShiftService ShiftService
 @inject ShiftReportService ReportService
 @inject PosSession Session
+@inject IJSRuntime JS
 
 @* The branch's cash drawer. Closed: open it with the opening cash. Open: the Efectivo and Tarjetas tabs
    (expected amounts, counts, deposits, payments), "Realizar depósito" and "Cerrar caja". The expected
@@ -21,7 +22,10 @@ else if (_report is not null)
 {
     <p class="success" role="status">Caja cerrada (Corte Z).</p>
     <div class="report"><CorteReport Report="_report" /></div>
-    <p><button type="button" class="primary" @onclick="DoneAsync">Listo</button></p>
+    <div class="report-actions">
+        <button type="button" class="secondary" @onclick="PrintAsync"><Icon Name="printer" Size="18" /> Imprimir</button>
+        <button type="button" class="primary" @onclick="DoneAsync">Listo</button>
+    </div>
 }
 else if (_loading)
 {
@@ -159,6 +163,9 @@ else
         _report = await ReportService.GetReportAsync(Session.CurrentUser!.Id, shiftId);
         await LoadAsync();
     }
+
+    /// <summary>window.print(). The report's own print styles hide everything else on the page.</summary>
+    private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
 
     private async Task DoneAsync()
     {

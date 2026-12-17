@@ -42,7 +42,7 @@ public class UserService(IDbContextFactory<PosDbContext> dbFactory, TimeProvider
     /// <summary>Trims the phone and email (email lower case, empty as null); the rule broken, if any.</summary>
     private static UserError? NormalizeContact(UserInput input, out string? phone, out string? email)
     {
-        phone = ContactRules.Optional(input.Phone);
+        phone = ContactRules.Phone(input.Phone);
         email = ContactRules.Optional(input.Email)?.ToLowerInvariant();
         if (phone is not null && !ContactRules.IsValidPhone(phone)) return UserError.InvalidPhone;
         if (email is not null && !ContactRules.IsValidEmail(email)) return UserError.InvalidEmail;

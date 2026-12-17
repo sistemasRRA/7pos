@@ -2,9 +2,12 @@
 @page "/prices"
 @layout PosLayout
 @inject PriceListService PriceListService
-@inject CatalogAdminService CatalogService
 @inject PosSession Session
 @inject TimeProvider Clock
+
+@* Admin › Precios: the prices of each list, with search and filters; a pop-up changes a list A price (now or from a day)
+   and shows its history. AA, B and C follow list A, so they only show theirs. Which list a
+   branch sells from is set in Sucursales. Rules: docs/features/price-lists.md. *@
 
 <PageTitle>Precios · 7Pos</PageTitle>
 
@@ -24,171 +27,158 @@ else if (_lists.Count == 0)
 }
 else
 {
-    <label class="list-picker">
-        Lista
-        <select value="@_listId" @onchange="OnListChangedAsync">
-            @foreach (var list in _lists)
-            {
-                <option value="@list.Id">@ListLabel(list)</option>
-            }
-        </select>
-    </label>
-    <label class="list-picker">
-        Línea
-        <select @bind="_lineFilter">
-            <option value="">Todas</option>
-            @foreach (var line in (_rows ?? []).Select(r => r.Product.ServiceLine?.Name).Distinct())
-            {
-                <option value="@line">@line</option>
-            }
-        </select>
-    </label>
-    <p class="hint">Precios con IVA incluido. Un cambio nunca borra el precio anterior: queda en el historial.</p>
+    <FilterBar Count="@(_rows is null ? null : $"{FilteredRows.Count} de {_rows.Count}")">
+        <label class="field search">Buscar
+            <span class="input-icon">
+                <Icon Name="search" Size="18" />
+                <input class="input" type="search" placeholder="Nombre de la prenda" @bind="_search" @bind:event="oninput" @bind:after="() => _page = 1" />
+            </span>
+        </label>
+        <label class="field">Lista
+            <select class="input" value="@_listId" @onchange="OnListChangedAsync">
+                @foreach (var list in _lists)
+                {
+                    <option value="@list.Id">@ListLabel(list)</option>
+                }
+            </select>
+        </label>
+        <label class="field">Servicio
+            <select class="input" @bind="_lineFilter" @bind:after="() => _page = 1">
+                <option value="">Todos los servicios</option>
+                @foreach (var line in (_rows ?? []).Select(r => r.Product.ServiceLine?.Name).Distinct())
+                {
+                    <option value="@line">@line</option>
+                }
+            </select>
+        </label>
+    </FilterBar>
+
     @if (Derived)
     {
         <p class="notice"><span>Esta lista sigue a la Lista A: <strong>@PriceTiers.Describe(SelectedList!.Tier)</strong> en cada prenda.
             Para cambiar un precio, cámbialo en la Lista A.</span></p>
     }
+    else
+    {
+        <p class="hint">Precios con IVA incluido. Un cambio nunca borra el precio anterior: queda en el historial.</p>
+    }
+    @if (_message is not null) { <p class="success" role="status"><span>@_message</span></p> }
 
-    <div class="layout">
-        <table>
-            <thead>
-                <tr><th>Prenda</th><th>Línea</th><th>Categoría</th><th class="num">Precio actual</th><th>Próximo cambio</th><th></th></tr>
-            </thead>
-            <tbody>
-                @foreach (var row in (_rows ?? []).Where(r => string.IsNullOrEmpty(_lineFilter) || r.Product.ServiceLine?.Name == _lineFilter))
-                {
-                    <tr class="@(row.Product.Id == _editing?.Product.Id ? "editing" : "")">
-                        <td>@row.Product.Name</td>
-                        <td>@row.Product.ServiceLine?.Name</td>
-                        <td>@row.Product.Category?.Name</td>
-                        <td class="num">@(row.CurrentPrice is { } price ? Display.Money(price) : "Sin precio")</td>
-                        <td>@(row.NextPrice is { } next ? $"{Display.Money(next)} desde {Display.DateTime(row.NextEffectiveFromUtc!.Value)}" : "—")</td>
-                        <td><button type="button" class="secondary" @onclick="() => EditAsync(row)">@(Derived ? "Historial" : "Cambiar")</button></td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+    @if (_rows is null)
+    {
+        <p>Cargando…</p>
+    }
+    else if (FilteredRows.Count == 0)
+    {
+        <p class="hint">No hay prendas con esta búsqueda.</p>
+    }
+    else
+    {
+        <div class="table-card card">
+            <table class="table">
+                <thead>
+                    <tr><th>Prenda</th><th>Servicio</th><th>Grupo</th><th class="num">Precio actual</th><th>Próximo cambio</th><th class="actions-col">Acciones</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in ShownRows)
+                    {
+                        <tr>
+                            <td><strong>@row.Product.Name</strong></td>
+                            <td><span class="badge badge-neutral">@row.Product.ServiceLine?.Name</span></td>
+                            <td><span class="badge">@row.Product.Category?.Name</span></td>
+                            <td class="num">@(row.CurrentPrice is { } price ? Display.Money(price) + PerKilo(row) : "Sin precio")</td>
+                            <td>@(row.NextPrice is { } next ? $"{Display.Money(next)} desde {Display.DateTime(row.NextEffectiveFromUtc!.Value)}" : "—")</td>
+                            <td class="actions-col"><div class="row-actions">
+                                @if (Derived)
+                                {
+                                    <button type="button" class="icon-only" title="Historial" aria-label="Historial de @row.Product.Name" @onclick="() => EditAsync(row)"><Icon Name="clock" Size="18" /></button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="icon-only" title="Cambiar precio" aria-label="Cambiar el precio de @row.Product.Name" @onclick="() => EditAsync(row)"><Icon Name="pencil" Size="18" /></button>
+                                }
+                            </div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <Paginator Page="Paging.Clamp(_page, FilteredRows.Count)" PageSize="Paging.PageSize" Total="FilteredRows.Count" OnPage="p => _page = p" />
+        </div>
+    }
 
-        @if (_editing is not null)
-        {
-            <aside class="editor">
-                <h2>@_editing.Product.Name <small>· @_editing.Product.ServiceLine?.Name</small></h2>
-                @if (Derived)
+    @if (_editing is { } target)
+    {
+        <Modal Title="@(Derived ? "Historial de precios" : "Cambiar precio")" OnClose="CloseEditor">
+            <form class="form" @onsubmit="SaveAsync">
+                <p class="product"><strong>@target.Product.Name</strong> · @target.Product.ServiceLine?.Name · @SelectedList?.Name</p>
+                @if (!Derived)
                 {
-                    <div class="actions">
-                        <button type="button" class="secondary" @onclick="() => _editing = null">Cerrar</button>
+                    <div class="two">
+                        <label class="field">@(target.Product.MinKilos is null ? "Nuevo precio" : "Nuevo precio por kilo")
+                            <input class="input" type="number" inputmode="decimal" step="0.01" min="0.01" @bind="_newPrice" />
+                        </label>
+                        <label class="field">A partir del (vacío = ahora)
+                            <input class="input" type="date" @bind="_effectiveDay" min="@Display.LocalToday(Clock).ToString("yyyy-MM-dd")" />
+                        </label>
                     </div>
                 }
-                else
-                {
-                    <form @onsubmit="SaveAsync">
-                        <label>
-                            Nuevo precio
-                            <input type="number" step="0.01" min="0.01" @bind="_newPrice" />
-                        </label>
-                        <label>
-                            A partir del <span class="optional">(vacío = ahora)</span>
-                            <input type="date" @bind="_effectiveDay" min="@Display.LocalToday(Clock).ToString("yyyy-MM-dd")" />
-                        </label>
-                        @if (_error is not null) { <p class="error" role="alert">@_error</p> }
-                        @if (_saved) { <p class="ok" role="status">Precio guardado.</p> }
-                        <div class="actions">
-                            <button type="button" class="secondary" @onclick="() => _editing = null">Cerrar</button>
-                            <button type="submit" class="primary" disabled="@_busy">Guardar</button>
-                        </div>
-                    </form>
-                }
-
-                <h3>Historial</h3>
-                @if (_history is { Count: > 0 })
-                {
-                    <ul class="history">
-                        @foreach (var h in _history)
-                        {
-                            <li><strong>@Display.Money(h.Price)</strong> desde @Display.DateTime(h.EffectiveFromUtc) · @h.SetBy</li>
-                        }
-                    </ul>
-                }
-                else
-                {
-                    <p class="hint">Esta prenda aún no tiene precio en esta lista.</p>
-                }
-            </aside>
-        }
-    </div>
-
-    <section class="branches">
-        <h2>Sucursales</h2>
-        <p class="hint">Cada sucursal vende sus servicios, cada uno con la lista de precios de su zona.</p>
-        <table>
-            <thead><tr><th>Sucursal</th><th>Servicios y listas</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var branch in _branches ?? [])
-                {
-                    <tr>
-                        <td>@branch.Name <span class="code">@branch.Code</span></td>
-                        <td>
-                            @if (branch.Services.Count == 0)
+                <div>
+                    <h3>Historial</h3>
+                    @if (_history is { Count: > 0 })
+                    {
+                        <ul class="history">
+                            @foreach (var h in _history)
                             {
-                                <span class="none">Sin servicios: no vende</span>
+                                <li><strong>@Display.Money(h.Price)</strong><span>desde @Display.DateTime(h.EffectiveFromUtc) · @h.SetBy</span></li>
                             }
-                            else
-                            {
-                                @string.Join(", ", branch.Services.Select(s => $"{s.ServiceLine!.Name} → {s.PriceList!.Name}"))
-                            }
-                        </td>
-                        <td><button type="button" class="secondary" @onclick="() => StartBranch(branch)">Editar</button></td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-        @if (_branchMessage is not null) { <p class="ok" role="status">@_branchMessage</p> }
-    </section>
-
-    @if (_branchEditing is { } editing)
-    {
-        <Modal Title="@($"Servicios de {editing.Name}")" OnClose="() => _branchEditing = null">
-            <BranchServicesEditor Services="_services" Lists="_lists" Chosen="_chosen" />
-            @if (_branchError is not null) { <p class="error" role="alert"><span>@_branchError</span></p> }
-            <footer class="modal-actions">
-                <button type="button" class="secondary" @onclick="() => _branchEditing = null">Cancelar</button>
-                <button type="button" class="primary" disabled="@_busy" @onclick="SaveBranchAsync">Guardar</button>
-            </footer>
+                        </ul>
+                    }
+                    else
+                    {
+                        <p class="hint">Esta prenda aún no tiene precio en esta lista.</p>
+                    }
+                </div>
+                @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+                <footer class="modal-actions">
+                    <button type="button" class="secondary" @onclick="CloseEditor">@(Derived ? "Cerrar" : "Cancelar")</button>
+                    @if (!Derived) { <button type="submit" class="primary" disabled="@_busy">Guardar</button> }
+                </footer>
+            </form>
         </Modal>
     }
 }
 
 @code {
+    private int _page = 1;
+    private string _search = "";
+    /// <summary>The prices of the chosen list that match the search and the service, and the page of them on screen.</summary>
+    private List<ListPrice> FilteredRows => (_rows ?? [])
+        .Where(r => string.IsNullOrEmpty(_lineFilter) || r.Product.ServiceLine?.Name == _lineFilter)
+        .Where(r => r.Product.Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        .ToList();
+    private List<ListPrice> ShownRows => FilteredRows.TakePage(_page);
     private List<PriceList>? _lists;
     private Guid _listId;
-    private string? _lineFilter, _branchMessage;
-    private List<Branch>? _branches;
-    private List<ServiceRow> _services = [];
-    private Branch? _branchEditing;
-    /// <summary>Service id → price list id of the branch being edited.</summary>
-    private Dictionary<Guid, Guid> _chosen = [];
-    private string? _branchError;
+    private string? _lineFilter, _message;
     private List<ListPrice>? _rows;
     private ListPrice? _editing;
     private List<PriceHistoryEntry>? _history;
     private decimal? _newPrice;
     private DateOnly? _effectiveDay;
     private string? _error;
-    private bool _busy, _saved;
+    private bool _busy;
 
     private PriceList? SelectedList => _lists?.SingleOrDefault(l => l.Id == _listId);
     /// <summary>AA, B and C: list A plus a fixed amount, shown read-only (ADR 0016).</summary>
     private bool Derived => SelectedList is { } list && PriceTiers.IsDerived(list.Tier);
 
+    private static string PerKilo(ListPrice row) => row.Product.MinKilos is null ? "" : " / kg";
     private static string ListLabel(PriceList list) => BranchServicesEditor.Label(list);
 
     protected override async Task OnInitializedAsync()
     {
         if (!Session.IsCatalogEditor) return;
         _lists = await PriceListService.GetPriceListsAsync();
-        _branches = await PriceListService.GetBranchesAsync();
-        _services = await CatalogService.GetServicesAsync();
         if (_lists.Count > 0)
         {
             _listId = (_lists.FirstOrDefault(l => l.Tier == PriceTier.A) ?? _lists[0]).Id;
@@ -196,35 +186,10 @@ else
         }
     }
 
-    private void StartBranch(Branch branch)
-    {
-        (_branchEditing, _branchError, _branchMessage) = (branch, null, null);
-        _chosen = branch.Services.ToDictionary(s => s.ServiceLineId, s => s.PriceListId);
-    }
-
-    private async Task SaveBranchAsync()
-    {
-        if (_branchEditing is not { } branch || _busy) return;
-        _busy = true;
-        try
-        {
-            var services = _chosen.Select(c => new BranchServiceInput(c.Key, c.Value)).ToList();
-            if (await PriceListService.SetBranchServicesAsync(Session.CurrentUser!.Id, branch.Id, services) is not null)
-            {
-                _branchError = "No se pudieron guardar los servicios. Cierra, recarga la página e inténtalo de nuevo.";
-                return;
-            }
-            _branchMessage = $"Servicios de {branch.Name} guardados.";
-            _branchEditing = null;
-            _branches = await PriceListService.GetBranchesAsync();
-        }
-        finally { _busy = false; }
-    }
-
     private async Task OnListChangedAsync(ChangeEventArgs e)
     {
         _listId = Guid.Parse((string)e.Value!);
-        _editing = null;
+        (_editing, _message, _page) = (null, null, 1);
         await LoadRowsAsync();
     }
 
@@ -232,18 +197,16 @@ else
 
     private async Task EditAsync(ListPrice row)
     {
-        _editing = row;
-        _newPrice = row.CurrentPrice;
-        _effectiveDay = null;
-        _error = null;
-        _saved = false;
         _history = await PriceListService.GetHistoryAsync(_listId, row.Product.Id);
+        (_editing, _newPrice, _effectiveDay, _error, _message) = (row, row.CurrentPrice, null, null, null);
     }
+
+    private void CloseEditor() => _editing = null;
 
     private async Task SaveAsync()
     {
+        if (_editing is not { } row || Derived || _busy) return;
         _error = null;
-        _saved = false;
         if (_newPrice is null)
         {
             _error = "Escribe el nuevo precio.";
@@ -256,7 +219,7 @@ else
             : null;
 
         _busy = true;
-        var result = await PriceListService.SetPriceAsync(Session.CurrentUser!.Id, _listId, _editing!.Product.Id, _newPrice.Value, effectiveFromUtc);
+        var result = await PriceListService.SetPriceAsync(Session.CurrentUser!.Id, _listId, row.Product.Id, _newPrice.Value, effectiveFromUtc);
         _busy = false;
 
         if (!result.Succeeded)
@@ -265,7 +228,7 @@ else
             {
                 PriceChangeError.InvalidPrice => "El precio debe ser mayor a cero y con centavos exactos.",
                 PriceChangeError.EffectiveDateInPast => "La fecha no puede ser en el pasado.",
-                PriceChangeError.NotAllowed => "Solo Mercadotecnia puede cambiar precios.",
+                PriceChangeError.NotAllowed => "Solo el Administrador y Mercadotecnia cambian precios.",
                 PriceChangeError.PriceTooLow => $"El precio debe ser mayor a {Display.Money(PriceTiers.MinimumListAPrice)}, para que la Lista C quede arriba de $0.",
                 PriceChangeError.DerivedList => "Esta lista sigue a la Lista A: cambia el precio en la Lista A.",
                 _ => "No se pudo guardar el precio.",
@@ -273,9 +236,10 @@ else
             return;
         }
 
-        _saved = true;
+        _message = effectiveFromUtc is { } from
+            ? $"{row.Product.Name} costará {Display.Money(_newPrice.Value)} desde el {Display.Date(from)}."
+            : $"{row.Product.Name} ahora cuesta {Display.Money(_newPrice.Value)}.";
+        CloseEditor();
         await LoadRowsAsync();
-        _editing = _rows!.First(r => r.Product.Id == _editing.Product.Id);
-        _history = await PriceListService.GetHistoryAsync(_listId, _editing.Product.Id);
     }
 }

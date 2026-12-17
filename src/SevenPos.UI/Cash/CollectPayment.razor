@@ -112,7 +112,7 @@ else
             <table class="table">
                 <thead><tr><th>Folio</th><th>Orden</th><th>Cliente</th><th class="wide-only">Fecha</th><th>Estado</th><th class="num">Total</th><th class="num">Saldo</th></tr></thead>
                 <tbody>
-                    @foreach (var ticket in _results)
+                    @foreach (var ticket in _results.TakePage(_resultsPage))
                     {
                         <tr class="clickable" @onclick="() => OpenAsync(ticket.Id)">
                             <td><button type="button" class="link" @onclick="() => OpenAsync(ticket.Id)" @onclick:stopPropagation>@ticket.Folio.ToString("D6")</button></td>
@@ -129,11 +129,13 @@ else
                     }
                 </tbody>
             </table>
+            <Paginator Page="Paging.Clamp(_resultsPage, _results.Count)" PageSize="Paging.PageSize" Total="_results.Count" OnPage="p => _resultsPage = p" />
         </div>
     }
 }
 
 @code {
+    private int _resultsPage = 1;
     /// <summary>Opens this ticket directly (Cuentas por cobrar links here). Only tickets of the user's branch.</summary>
     [Parameter, SupplyParameterFromQuery(Name = "ticket")] public Guid? TicketId { get; set; }
 

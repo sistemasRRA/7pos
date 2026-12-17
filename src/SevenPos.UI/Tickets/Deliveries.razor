@@ -47,7 +47,7 @@ else
         <table class="list">
             <thead>
                 <tr>
-                    <th>Folio</th><th>Fecha</th><th>Cliente</th><th class="money">Prendas</th>
+                    <th>Folio</th><th>Fecha</th><th>Entrega prometida</th><th>Cliente</th><th class="money">Prendas</th>
                     <th class="money">Total</th><th class="money">Saldo</th><th>Estatus</th><th>Acciones</th>
                 </tr>
             </thead>
@@ -57,6 +57,7 @@ else
                     <tr>
                         <td>@row.Folio.ToString("D6") <small class="code">@row.PublicOrderId</small></td>
                         <td>@Display.DateTime(row.CreatedAtUtc)</td>
+                        <td>@(row.PromisedAtUtc is { } promised ? Display.DateTime(promised) : "—")</td>
                         <td>@row.GuestName</td>
                         <td class="money">@row.Garments</td>
                         <td class="money total">@Display.Money(row.Total)</td>
@@ -70,10 +71,7 @@ else
                 }
             </tbody>
         </table>
-        @if (_list.Truncated)
-        {
-            <p class="hint">Se muestran los @TicketService.MaxListRows más recientes. Acorta las fechas para ver el resto.</p>
-        }
+        <Paginator Page="_list.Page" PageSize="Paging.PageSize" Total="_list.Total" OnPage="GoToAsync" />
     }
 
     @if (_viewing is { } ticketId)
@@ -90,6 +88,7 @@ else
     private TicketSearchFields _fields = new();
     private TicketSearchFields _applied = new();
     private DeliveryList? _list;
+    private int _page = 1;
     private Guid? _viewing;
     private TicketRow? _delivering;
     private string? _message;
@@ -99,6 +98,7 @@ else
     private async Task SearchAsync()
     {
         _applied = _fields.Copy();
+        _page = 1;
         await LoadAsync();
     }
 
@@ -115,7 +115,14 @@ else
     private async Task LoadAsync()
     {
         if (Session.CurrentUser is not { } user || user.Role == UserRole.Marketing) return;
-        _list = await TicketService.ListForDeliveryAsync(user.Id, _applied.ToFilter());
+        _list = await TicketService.ListForDeliveryAsync(user.Id, _applied.ToFilter(), _page);
+        if (_list is not null) _page = _list.Page;
+    }
+
+    private async Task GoToAsync(int page)
+    {
+        _page = page;
+        await LoadAsync();
     }
 
     /// <summary>After a delivery the ticket leaves the list, so reload it and say what happened.</summary>

@@ -93,6 +93,82 @@ public class TicketServiceTests : IDisposable
     private Task<TicketCreation> CreateAsync(params NewGarment[] garments) =>
         _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, garments));
 
+    // ---------- Delivery promise (docs/features/delivery-promise.md) ----------
+
+    // Received on Nov 26 at 21:00 local.
+    private static DateTime LocalSlot(int day, int hour) =>
+        TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 11, day, hour, 0, 0), SevenPos.Core.Common.BusinessTime.Zone);
+
+    [Fact]
+    public async Task Create_WithoutAChosenTime_PromisesTheSuggestedOne()
+    {
+        Assert.Equal(LocalSlot(29, 9), (await CreateAsync(Garment(_shirt))).Ticket!.PromisedAtUtc);
+        // Every garment urgent: within 24 hours.
+        Assert.Equal(LocalSlot(27, 18), (await CreateAsync(Garment(_shirt, _express))).Ticket!.PromisedAtUtc);
+        Assert.Equal(LocalSlot(29, 9), (await CreateAsync(Garment(_shirt, _express), Garment(_jeans))).Ticket!.PromisedAtUtc);
+    }
+
+    [Fact]
+    public async Task Create_StoresTheTimeTheCashierChose_AndRefusesOneOutsideTheStandard()
+    {
+        Task<TicketCreation> Promise(DateTime at) =>
+            _tickets.CreateAsync(new NewTicket(_cashier.Id, _guest.Id, [Garment(_shirt)], PromisedAtUtc: at));
+
+        var ticket = (await Promise(LocalSlot(29, 18))).Ticket!;
+        Assert.Equal(LocalSlot(29, 18), (await _tickets.GetAsync(ticket.Id))!.PromisedAtUtc);
+        Assert.Equal(LocalSlot(29, 18), Assert.Single((await _tickets.ListAsync(_cashier.Id, new TicketFilter()))!.Rows).PromisedAtUtc);
+
+        Assert.Equal(TicketError.InvalidPromise, (await Promise(LocalSlot(28, 18))).Error);             // under 48 hours
+        Assert.Equal(TicketError.InvalidPromise, (await Promise(LocalSlot(30, 9))).Error);              // over 72
+        Assert.Equal(TicketError.InvalidPromise, (await Promise(LocalSlot(29, 12).AddMinutes(5))).Error); // not a slot
+    }
+
+    [Fact]
+    public async Task Create_AServiceWithALongerMaximum_CanBePromisedLater()
+    {
+        await using (var db = _database.CreateDbContext())
+        {
+            (await db.ServiceLines.SingleAsync()).MaxPromiseDays = 20;
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 12, 16, 18, 0, 0), SevenPos.Core.Common.BusinessTime.Zone),
+            (await CreateAsync(Garment(_shirt))).Ticket!.PromisedAtUtc);
+    }
+
+    // ---------- By the kilo (docs/features/pricing.md) ----------
+
+    [Fact]
+    public async Task Create_ByTheKilo_ChargesTheNextWholeKilo_AndKeepsTheWeight()
+    {
+        await SellShirtsByTheKiloAsync();
+
+        var ticket = (await CreateAsync(
+            new NewGarment(_shirt.Id, [], WeightKg: 6), new NewGarment(_shirt.Id, [_express.Id], WeightKg: 6.0000111m))).Ticket!;
+
+        var saved = (await _tickets.GetAsync(ticket.Id))!.Garments;
+        Assert.Equal((6m, 6, 55m, 330m), (saved[0].WeightKg, saved[0].ChargedKilos, saved[0].ListPrice, saved[0].PriceCharged));
+        // 7 × $55 = $385, and the 50% extra is of the $385.
+        Assert.Equal((6.0000111m, 7, 55m, 577.5m), (saved[1].WeightKg, saved[1].ChargedKilos, saved[1].ListPrice, saved[1].PriceCharged));
+        Assert.Equal(907.5m, ticket.Total);
+    }
+
+    [Fact]
+    public async Task Create_ByTheKilo_NeedsAtLeastTheMinimum_AndAPieceTakesNoWeight()
+    {
+        Assert.Equal(TicketError.InvalidWeight, (await CreateAsync(new NewGarment(_shirt.Id, [], WeightKg: 7))).Error);
+        await SellShirtsByTheKiloAsync();
+        Assert.Equal(TicketError.InvalidWeight, (await CreateAsync(Garment(_shirt))).Error);
+        Assert.Equal(TicketError.InvalidWeight, (await CreateAsync(new NewGarment(_shirt.Id, [], WeightKg: 5.9m))).Error);
+    }
+
+    private async Task SellShirtsByTheKiloAsync()
+    {
+        await using var db = _database.CreateDbContext();
+        (await db.Products.SingleAsync(p => p.Id == _shirt.Id)).MinKilos = 6;
+        await db.SaveChangesAsync();
+    }
+
     // ---------- What a ticket stores ----------
 
     [Fact]
@@ -793,5 +869,61 @@ public class TicketServiceTests : IDisposable
         Assert.NotNull(await _tickets.ListForDeliveryAsync(_cashier.Id, new TicketFilter()));
         Assert.Null(await _tickets.ListForDeliveryAsync(_marketing.Id, new TicketFilter()));
         Assert.Null(await _tickets.ListForDeliveryAsync(_formerCashier.Id, new TicketFilter()));
+    }
+
+    // ---------- Pages (10 rows each) ----------
+
+    private async Task<List<Guid>> TwelveTicketsNewestFirstAsync()
+    {
+        var ids = new List<Guid>();
+        for (var i = 0; i < 12; i++)
+        {
+            ids.Add((await CreateAsync(Garment(_shirt))).Ticket!.Id);
+            _clock.Advance(TimeSpan.FromMinutes(1));
+        }
+        ids.Reverse();
+        return ids;
+    }
+
+    [Fact]
+    public async Task List_ShowsTenTicketsPerPage_AndTheCardsCountEveryPage()
+    {
+        var newestFirst = await TwelveTicketsNewestFirstAsync();
+
+        var first = (await _tickets.ListAsync(_cashier.Id, new TicketFilter()))!;
+        var second = (await _tickets.ListAsync(_cashier.Id, new TicketFilter(), page: 2))!;
+
+        Assert.Equal(newestFirst.Take(10), first.Rows.Select(r => r.Id));
+        Assert.Equal(newestFirst.Skip(10), second.Rows.Select(r => r.Id));
+        Assert.Equal((12, 1, 2), (first.Total, first.Page, second.Page));
+        Assert.Equal((12, 12), (first.Tickets, second.Tickets));
+    }
+
+    [Fact]
+    public async Task List_PastTheLastPage_ShowsTheLastPage()
+    {
+        var newestFirst = await TwelveTicketsNewestFirstAsync();
+
+        var list = (await _tickets.ListAsync(_cashier.Id, new TicketFilter(), page: 9))!;
+
+        Assert.Equal(2, list.Page);
+        Assert.Equal(newestFirst.Skip(10), list.Rows.Select(r => r.Id));
+    }
+
+    [Fact]
+    public async Task Deliveries_ShowTenTicketsPerPage()
+    {
+        var newestFirst = await TwelveTicketsNewestFirstAsync();
+        await using (var db = _database.CreateDbContext())
+        {
+            await db.Tickets.ExecuteUpdateAsync(t => t.SetProperty(x => x.Status, TicketStatus.Ready));
+        }
+
+        var first = (await _tickets.ListForDeliveryAsync(_cashier.Id, new TicketFilter()))!;
+        var second = (await _tickets.ListForDeliveryAsync(_cashier.Id, new TicketFilter(), page: 2))!;
+
+        Assert.Equal(newestFirst.Take(10), first.Rows.Select(r => r.Id));
+        Assert.Equal(newestFirst.Skip(10), second.Rows.Select(r => r.Id));
+        Assert.Equal((12, 12, 2), (first.Total, second.ToDeliver, second.Page));
     }
 }

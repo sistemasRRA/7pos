@@ -1,0 +1,37 @@
+@* The top bar's light / dark switch. The choice is saved in this browser (each counter's device keeps its own);
+   the first time, the app follows the device's setting. The colors themselves are the tokens (wwwroot/tokens.css). *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<button type="button" class="theme" @onclick="ToggleAsync" disabled="@(_theme is null)"
+        title="@Label" aria-label="@Label">
+    <Icon Name="@(_theme == "dark" ? "sun" : "moon")" Size="20" />
+</button>
+
+@code {
+    private IJSObjectReference? _module;
+    private string? _theme;
+
+    private string Label => _theme == "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SevenPos.UI/theme.js");
+        _theme = await _module.InvokeAsync<string>("getTheme");
+        StateHasChanged();
+    }
+
+    private async Task ToggleAsync()
+    {
+        if (_module is null) return;
+        _theme = _theme == "dark" ? "light" : "dark";
+        await _module.InvokeVoidAsync("setTheme", _theme);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (_module is not null) await _module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

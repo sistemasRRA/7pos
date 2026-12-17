@@ -32,10 +32,10 @@ else
             <span>@RangeText</span>
         </header>
         <div class="fields">
-            <label>Desde <input type="date" @bind="_from" @bind:after="LoadAsync" /></label>
-            <label>Hasta <input type="date" @bind="_to" @bind:after="LoadAsync" /></label>
+            <label>Desde <input type="date" @bind="_from" @bind:after="FilterAsync" /></label>
+            <label>Hasta <input type="date" @bind="_to" @bind:after="FilterAsync" /></label>
             <label>Servicio
-                <select @bind="_serviceLineId" @bind:after="LoadAsync">
+                <select @bind="_serviceLineId" @bind:after="FilterAsync">
                     <option value="">Todos los servicios</option>
                     @foreach (var line in _serviceLines)
                     {
@@ -86,10 +86,7 @@ else
                         }
                     </tbody>
                 </table>
-                @if (_delivered.Truncated)
-                {
-                    <p class="hint">Se muestran las @GarmentInventoryService.MaxGarments entregas más recientes. Acorta las fechas para ver el resto.</p>
-                }
+                <Paginator Page="_delivered.Page" PageSize="Paging.PageSize" Total="_delivered.Count" OnPage="GoToAsync" />
             }
         </section>
     }
@@ -105,6 +102,7 @@ else
     private Guid? _serviceLineId;
     private List<ServiceLine> _serviceLines = [];
     private DeliveredGarments? _delivered;
+    private int _page = 1;
     private Guid? _open;
 
     private string RangeText => (_from, _to) switch
@@ -128,6 +126,18 @@ else
         _from = new DateOnly(today.Year, today.Month, 1);
         _to = today;
         _serviceLineId = null;
+        await FilterAsync();
+    }
+
+    private async Task FilterAsync()
+    {
+        _page = 1;
+        await LoadAsync();
+    }
+
+    private async Task GoToAsync(int page)
+    {
+        _page = page;
         await LoadAsync();
     }
 
@@ -137,6 +147,7 @@ else
         _delivered = await InventoryService.GetDeliveredAsync(user.Id, new DeliveredFilter(
             FromUtc: _from is { } from ? Display.StartOfLocalDayUtc(from) : null,
             ToUtc: _to is { } to ? Display.StartOfLocalDayUtc(to.AddDays(1)) : null,
-            ServiceLineId: _serviceLineId));
+            ServiceLineId: _serviceLineId), _page);
+        if (_delivered is not null) _page = _delivered.Page;
     }
 }

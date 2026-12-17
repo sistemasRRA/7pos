@@ -15,7 +15,7 @@ Source: the developer's reference screens (2026-12-04, and 2026-12-11 for the co
    - **Con saldo:** how many still owe money (they are collected first)
    - **Pagados:** how many can be handed over now
    - **Prendas:** how many garments
-4. At most 500 rows, like Consulta de tickets.
+4. **10 per page** ([paging](../design.md#shared-components)), like Consulta de tickets; a new search goes back to page 1.
 5. Only active branch staff (Cashier, Manager, Admin); Marketing can't.
 
 **The dialog** (`DeliveryDialog`)

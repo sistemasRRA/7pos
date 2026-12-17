@@ -109,7 +109,7 @@ public class GarmentControlServiceTests : IDisposable
             new ControlGarment(older.Garments[0].Id, older.Garments[0].Code, older.Id, older.Folio, "Ana López", "Tintorería",
                 "CORBATA / FAJILLA / MOÑO", GarmentStatus.Washed),
             list.Garments[2]);
-        Assert.False(list.Truncated);
+        Assert.Equal(3, list.Total);
     }
 
     [Fact]
@@ -282,5 +282,21 @@ public class GarmentControlServiceTests : IDisposable
 
         Assert.All(results, r => Assert.True(r.Succeeded));
         Assert.Equal(TicketStatus.Ready, await TicketStatusOfAsync(ticket));
+    }
+
+    [Fact]
+    public async Task Garments_ShowTenPerPage_AndTheCardsCountEveryPage()
+    {
+        var ticket = AddTicket(garments: Enumerable.Repeat((_tie, GarmentStatus.Dirty), 12).ToArray());
+        var codes = ticket.Garments.Select(g => g.Code).Order().ToList();
+
+        var first = (await _control.GetAsync(_cashier.Id))!;
+        var second = (await _control.GetAsync(_cashier.Id, page: 2))!;
+        var past = (await _control.GetAsync(_cashier.Id, page: 5))!;
+
+        Assert.Equal(codes.Take(10), first.Garments.Select(g => g.Code));
+        Assert.Equal(codes.Skip(10), second.Garments.Select(g => g.Code));
+        Assert.Equal((12, 1, 2, 2), (first.Total, first.Page, second.Page, past.Page));
+        Assert.Equal(12, second.Received);
     }
 }

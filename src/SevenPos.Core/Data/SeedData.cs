@@ -19,6 +19,7 @@ public static class SeedData
         await LoadBranchAndAdminAsync(db);
         await EnsureMarketingUserAsync(db);
         await EnsureCatalog2026Async(db, new CatalogImporter(dbFactory, clock));
+        await EnsureLaundryAsync(db, new CatalogAdminService(dbFactory, clock));
         await EnsureSampleCurrencyAsync(db, clock);
     }
 
@@ -31,6 +32,32 @@ public static class SeedData
             Code = "USD", Name = "Dólar estadounidense", Symbol = "US$", Rate = 17.92m,
             RateUpdatedAtUtc = clock.GetUtcNow().UtcDateTime,
         });
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Lavandería by the kilo: $69, minimum 6 (docs/specs/2026-12-17-promise-laundry-menu.md), sold by every branch from
+    /// list A. Once: if the catalog editors deactivate it, it stays off.
+    /// </summary>
+    private static async Task EnsureLaundryAsync(PosDbContext db, CatalogAdminService catalog)
+    {
+        const string name = "Lavandería";
+        if (await db.ServiceLines.AnyAsync(l => l.Name == name)) return;
+
+        var category = await db.Categories.FirstOrDefaultAsync(c => c.Name == name && c.IsActive);
+        if (category is null)
+        {
+            db.Categories.Add(category = new Category { Name = name });
+            await db.SaveChangesAsync();
+        }
+        var marketing = await db.Users.FirstAsync(u => u.Role == UserRole.Marketing && u.IsActive);
+        var service = await catalog.CreateServiceAsync(marketing.Id, name);
+        if (service.Id is not { } line) return;
+        await catalog.CreateProductAsync(marketing.Id, new ProductForm("KILO LAVANDERÍA", line, category.Id, 69, MinKilos: 6));
+
+        var listA = await db.PriceLists.SingleAsync(l => l.IsActive && l.Tier == PriceTier.A);
+        foreach (var branch in await db.Branches.Where(b => b.IsActive).ToListAsync())
+            db.BranchServiceLines.Add(new BranchServiceLine { BranchId = branch.Id, ServiceLineId = line, PriceListId = listA.Id });
         await db.SaveChangesAsync();
     }
 

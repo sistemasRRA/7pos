@@ -17,8 +17,8 @@ public record ReceivableLine(
     decimal BalanceDue,
     int DaysOwed);
 
-/// <summary>The branch's accounts receivable (cuentas por cobrar), oldest first.</summary>
-public record ReceivablesReport(IReadOnlyList<ReceivableLine> Lines, decimal Total);
+/// <summary>The branch's accounts receivable (cuentas por cobrar): one page, oldest first; Count, Total and OldestDays are of all of them.</summary>
+public record ReceivablesReport(IReadOnlyList<ReceivableLine> Lines, int Count, int Page, decimal Total, int OldestDays);
 
 /// <summary>
 /// The receivables section of a shift close (Corte Z), as of the moment it closed:
@@ -40,15 +40,22 @@ public record ShiftReceivables(
 public class ReceivablesService(IDbContextFactory<PosDbContext> dbFactory, TimeProvider clock)
 {
     /// <summary>The receivables of the user's branch, or null when the user is not active branch staff.</summary>
-    public async Task<ReceivablesReport?> GetForBranchAsync(Guid actorUserId)
+    public async Task<ReceivablesReport?> GetForBranchAsync(Guid actorUserId, int page = 1)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
         if (actor is not { IsActive: true } || actor.Role == UserRole.Marketing) return null;
 
-        var tickets = await db.Tickets
-            .Where(t => t.BranchId == actor.BranchId && t.IsActive && t.Status != TicketStatus.Cancelled && t.BalanceDue > 0)
+        var owing = db.Tickets
+            .Where(t => t.BranchId == actor.BranchId && t.IsActive && t.Status != TicketStatus.Cancelled && t.BalanceDue > 0);
+        var totals = await owing
+            .GroupBy(_ => 1)
+            .Select(g => new { Count = g.Count(), Total = g.Sum(t => t.BalanceDue), Oldest = g.Min(t => t.CreatedAtUtc) })
+            .SingleOrDefaultAsync();
+        page = Paging.Clamp(page, totals?.Count ?? 0);
+        var tickets = await owing
             .OrderBy(t => t.CreatedAtUtc).ThenBy(t => t.Folio)
+            .TakePage(page)
             .Select(t => new { t.Id, t.Folio, t.PublicOrderId, t.Guest!.FullName, t.Guest.Phone, t.CreatedAtUtc, t.Total, t.BalanceDue })
             .AsNoTracking()
             .ToListAsync();
@@ -57,7 +64,8 @@ public class ReceivablesService(IDbContextFactory<PosDbContext> dbFactory, TimeP
         var lines = tickets.Select(t => new ReceivableLine(
             t.Id, t.Folio, t.PublicOrderId, t.FullName, t.Phone, t.CreatedAtUtc, t.Total, t.Total - t.BalanceDue, t.BalanceDue,
             today.DayNumber - BusinessTime.LocalDate(t.CreatedAtUtc).DayNumber)).ToList();
-        return new ReceivablesReport(lines, lines.Sum(l => l.BalanceDue));
+        var oldestDays = totals is null ? 0 : today.DayNumber - BusinessTime.LocalDate(totals.Oldest).DayNumber;
+        return new ReceivablesReport(lines, totals?.Count ?? 0, page, totals?.Total ?? 0, oldestDays);
     }
 
     /// <summary>

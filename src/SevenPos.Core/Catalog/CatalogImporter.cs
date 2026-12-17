@@ -23,10 +23,15 @@ public record CatalogImportResult(int Products, int Groups, int Options, int Pri
 public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProvider clock)
 {
     /// <summary>
-    /// Lines whose 2026 data is clear enough to sell. Sastrería, 7shoes and Lavandería wait
-    /// for the client's answers (docs/specs/2026-11-26-modifier-groups-and-full-list-a.md).
+    /// Lines whose 2026 data is clear enough to sell. Sastrería and 7shoes wait for the client's answers
+    /// (docs/specs/2026-11-26-modifier-groups-and-full-list-a.md). Lavandería's price and minimum changed
+    /// after the PDF (docs/specs/2026-12-17-promise-laundry-menu.md), so it is not read from it.
     /// </summary>
     public static readonly IReadOnlyList<string> ReadyServiceLines2026 = ["Tintorería", "Planchado", "7PLUS"];
+
+    /// <summary>Client: leather and premium take up to 20 days; every other service has the standard 72 hours.</summary>
+    public const string LongServiceLine = "7PLUS";
+    public const int LongServiceDays = 20;
 
     /// <summary>Client: only bed items offer the bed sizes.</summary>
     public const string BedCategory = "Ropa de cama y blancos";
@@ -65,7 +70,11 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
         {
             var name = serviceLines[i];
             var line = await db.ServiceLines.SingleOrDefaultAsync(l => l.Name == name);
-            if (line is null) db.ServiceLines.Add(line = new ServiceLine { Name = name, SortOrder = i + 1 });
+            if (line is null) db.ServiceLines.Add(line = new ServiceLine
+            {
+                Name = name, SortOrder = i + 1,
+                MaxPromiseDays = name == LongServiceLine ? LongServiceDays : DeliveryPromise.StandardMaxDays,
+            });
             lines[name] = line;
         }
         var lineIds = lines.Values.Select(l => l.Id).ToList();

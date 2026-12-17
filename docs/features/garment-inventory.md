@@ -21,14 +21,14 @@ Source: the developer's reference screen (2026-12-04). The developer asked only 
 
 3. **Cards:** Prendas en sucursal (all three stages), and one per stage.
 4. **Resumen por servicio y prenda:** one line per service line and product, with its count per stage and the total, in the service lines' order.
-5. **Detalle por marcador:** each garment with its label, ticket folio, ticket date, customer, service, product and status; newest ticket first. At most 1,000 rows; the cards and the summary still count all.
+5. **Detalle por marcador:** each garment with its label, ticket folio, ticket date, customer, service, product and status; newest ticket first. **10 per page** ([paging](../design.md#shared-components)); the cards and the summary still count all. The summary table is also paged, 10 lines per page. A filter change goes back to page 1.
 6. **Filters**, applied as soon as they change: Desde / Hasta (the **ticket's** date, calendar days in Mexico City), Servicio, Estatus operativo (a stage). Everything on the page follows the filters. The default and **Limpiar filtros** is from the 1st of the month to today.
 7. Only active branch staff (Cashier, Manager, Admin); Marketing can't.
 
 ## Rules for Entregadas (`GarmentInventoryService.GetDeliveredAsync`)
 8. Only **delivered** garments (status Entregado) of delivered tickets of the **user's branch**.
 9. **Cards:** Prendas entregadas and Tickets entregados, for the filters.
-10. **The table:** marcador, ticket, customer, service, product, when it was delivered, who received it (the name typed in Confirmar entrega) and who handed it over (the user); newest delivery first. At most 1,000 rows; the cards still count all.
+10. **The table:** marcador, ticket, customer, service, product, when it was delivered, who received it (the name typed in Confirmar entrega) and who handed it over (the user); newest delivery first. **10 per page** ([paging](../design.md#shared-components)); the cards still count all. A filter change goes back to page 1.
 11. **Filters**, applied as soon as they change: Desde / Hasta of the **delivery** date (not the ticket's, calendar days in Mexico City) and Servicio. The default and **Limpiar filtros** is from the 1st of the month to today.
 12. Only active branch staff, like the En sucursal tab ([developer's decision, 2026-12-11](../specs/2026-12-11-control-prendas.md)).
 

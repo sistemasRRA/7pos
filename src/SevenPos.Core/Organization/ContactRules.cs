@@ -11,16 +11,15 @@ public static partial class ContactRules
     [GeneratedRegex(@"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$")]
     internal static partial Regex EmailPattern();
 
-    /// <summary>Digits with optional spaces, dashes, parentheses and a leading "+".</summary>
-    [GeneratedRegex(@"^\+?[0-9 ()-]+$")]
-    private static partial Regex PhonePattern();
-
     /// <summary>Null for empty or blank, else trimmed.</summary>
     public static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    /// <summary>10 to 15 digits; may have spaces, dashes, parentheses and a leading "+".</summary>
-    public static bool IsValidPhone(string phone) =>
-        phone.Length <= MaxPhoneLength && PhonePattern().IsMatch(phone) && phone.Count(char.IsAsciiDigit) is >= 10 and <= 15;
+    /// <summary>A Mexican number of 10 digits, written as the guests' (<see cref="PhoneNumber"/>): spaces, dashes, dots, parentheses, +52.</summary>
+    public static bool IsValidPhone(string phone) => PhoneNumber.TryNormalize(phone, out _);
+
+    /// <summary>Null for empty or blank; a valid phone as its 10 digits; anything else trimmed, for <see cref="IsValidPhone"/> to refuse.</summary>
+    public static string? Phone(string? value) =>
+        Optional(value) is { } phone ? (PhoneNumber.TryNormalize(phone, out var digits) ? digits : phone) : null;
 
     public static bool IsValidEmail(string email) => email.Length <= MaxEmailLength && EmailPattern().IsMatch(email);
 }

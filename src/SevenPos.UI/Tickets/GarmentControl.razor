@@ -55,7 +55,7 @@ else
         <section class="table-card card">
             <header class="table-title">
                 <h2><Icon Name="shirt" Size="20" /> Prendas en proceso</h2>
-                <span class="hint">@Count(_list.Garments.Count)</span>
+                <span class="hint">@Count(_list.Total)</span>
             </header>
             @if (_list.Garments.Count == 0)
             {
@@ -115,10 +115,7 @@ else
                         }
                     </tbody>
                 </table>
-                @if (_list.Truncated)
-                {
-                    <p class="hint more">Se muestran las primeras @GarmentControlService.MaxGarments prendas. Busca por marcador para encontrar otra.</p>
-                }
+                <Paginator Page="_list.Page" PageSize="Paging.PageSize" Total="_list.Total" OnPage="GoToAsync" />
             }
         </section>
     }
@@ -159,6 +156,7 @@ else
     private string _code = "";
     /// <summary>The marcador of the search shown, or null when the list shows every garment.</summary>
     private string? _searched;
+    private int _page = 1;
     private ControlGarment? _confirming;
     private ControlGarment? _steppingBack;
     private bool _readyChecked;
@@ -171,12 +169,20 @@ else
     private async Task LoadAsync()
     {
         if (Session.CurrentUser is not { } user) return;
-        _list = await ControlService.GetAsync(user.Id, _searched);
+        _list = await ControlService.GetAsync(user.Id, _searched, _page);
+        if (_list is not null) _page = _list.Page;
+    }
+
+    private async Task GoToAsync(int page)
+    {
+        _page = page;
+        await LoadAsync();
     }
 
     private async Task SearchAsync()
     {
         _searched = string.IsNullOrWhiteSpace(_code) ? null : _code.Trim();
+        _page = 1;
         _message = null;
         await LoadAsync();
     }
@@ -185,6 +191,7 @@ else
     {
         _code = "";
         _searched = null;
+        _page = 1;
         _message = null;
         await LoadAsync();
     }

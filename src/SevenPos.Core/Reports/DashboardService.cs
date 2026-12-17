@@ -25,9 +25,9 @@ public record DashboardHistory(
 }
 
 /// <summary>
-/// The brand's 48-hour promise and what is waiting. A ticket kept the promise when it was handed over within 48 hours
-/// of being received. Active garments are not delivered yet (of tickets not cancelled); late ones belong to tickets
-/// received over 48 hours ago that are not ready yet. Garments to deliver belong to tickets marked Ready.
+/// The delivery promise and what is waiting. A ticket kept the promise when it was handed over at or before its promised
+/// time (tickets from before promises existed: 48 hours after being received). Active garments are not delivered yet
+/// (of tickets not cancelled); late ones belong to tickets past their promise that are not ready yet. Garments to deliver belong to tickets marked Ready.
 /// </summary>
 public record DashboardPending(
     int DeliveredTickets, int DeliveredOnTime, int GarmentsToDeliver, int GarmentsLate, int GarmentsActive, decimal Receivables)
@@ -62,7 +62,7 @@ public record DashboardReport(
 /// </summary>
 public class DashboardService(IDbContextFactory<PosDbContext> dbFactory, TimeProvider clock)
 {
-    /// <summary>The brand's promise: a ticket is handed over within 48 hours (spec 2026-12-17, question 1).</summary>
+    /// <summary>The promise of tickets from before each one had its own (<see cref="Ticket.PromisedAtUtc"/>).</summary>
     public static readonly TimeSpan Promise = TimeSpan.FromHours(48);
     public const int ChartDays = 14;
     public const int LatestCount = 8;
@@ -139,13 +139,12 @@ public class DashboardService(IDbContextFactory<PosDbContext> dbFactory, TimePro
     private static async Task<DashboardPending> PendingAsync(IQueryable<Ticket> sold, IQueryable<Garment> garments, DateTime now)
     {
         var delivered = sold.Where(t => t.Status == TicketStatus.Delivered && t.DeliveredAtUtc != null);
-        var promisedBy = now - Promise;
         var active = garments.Where(g => g.Status != GarmentStatus.Delivered);
         return new DashboardPending(
             await delivered.CountAsync(),
-            await delivered.CountAsync(t => t.DeliveredAtUtc <= t.CreatedAtUtc.AddHours(Promise.TotalHours)),
+            await delivered.CountAsync(t => t.DeliveredAtUtc <= (t.PromisedAtUtc ?? t.CreatedAtUtc.AddHours(Promise.TotalHours))),
             await active.CountAsync(g => sold.Any(t => t.Id == g.TicketId && t.Status == TicketStatus.Ready)),
-            await active.CountAsync(g => sold.Any(t => t.Id == g.TicketId && t.CreatedAtUtc < promisedBy
+            await active.CountAsync(g => sold.Any(t => t.Id == g.TicketId && (t.PromisedAtUtc ?? t.CreatedAtUtc.AddHours(Promise.TotalHours)) < now
                 && (t.Status == TicketStatus.Received || t.Status == TicketStatus.InProcess))),
             await active.CountAsync(),
             await sold.Where(t => t.BalanceDue > 0).SumAsync(t => t.BalanceDue));

@@ -17,6 +17,8 @@ public class Ticket : SyncEntity
     public Guid CashierId { get; set; }
     public Guid? ShiftId { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    /// <summary>When the customer was promised the ticket. Null on tickets from before promises existed.</summary>
+    public DateTime? PromisedAtUtc { get; set; }
 
     public decimal Subtotal { get; set; }
     public decimal Discounts { get; set; }

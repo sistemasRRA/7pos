@@ -5,7 +5,7 @@ Each branch has one cash drawer. A cashier **opens the shift** with the cash alr
 - **Efectivo:** the expected cash, the count by bill and coin, cash deposits, cash payments (with what the customer handed over and the change) and withdrawals
 - **Tarjetas:** the expected card amount, the terminal count by type and brand, card deposits (batch closes) and card payments
 
-**Realizar depósito** records cash taken to the bank or a card batch. **Cerrar caja** (here) or **Corte Z — Cerrar turno** (in Operaciones › Caja / Turnos, [shift closures](shift-closures.md)) closes the shift with the saved counts and shows the report. The count is **not blind**: the expected amounts and the difference are on screen while counting ([ADR 0015](../decisions/0015-caja-shows-expected-amounts.md)).
+**Realizar depósito** records cash taken to the bank or a card batch. **Cerrar caja** closes the shift with the saved counts and shows the [Corte Z report](shift-closures.md), which can be printed. The count is **not blind**: the expected amounts and the difference are on screen while counting ([ADR 0015](../decisions/0015-caja-shows-expected-amounts.md)).
 
 [Payments](payments.md) require an open shift, so every peso that comes in belongs to one shift and shows up in its close.
 
@@ -44,7 +44,7 @@ Source: ER rev. 2 (`Cajas_Turnos`, `Salidas de efectivo`), the [client answers](
 16. **Cerrar caja** shows the counts on screen against the expected amounts, saves both counts, and closes the shift.
 17. The close **needs a saved cash count** (it can be all zeros). A missing terminal count counts as $0.
 18. It stores the counted cash and card (`CountedCash`, `CountedCard`) and the differences (`CashDifference`, `CardDifference` = counted − expected; negative = short), who closed it and when. After closing, a new shift can be opened.
-19. The page then shows the [Corte Z report](shift-closures.md#rules). Every closed shift is kept in **Operaciones › Historial de cortes**.
+19. The page then shows the [Corte Z report](shift-closures.md#rules). **Imprimir** prints it. No screen opens it again after **Listo**; the shift stays in the database.
 
 **Audit**
 20. `SHIFT_OPENED` (opening cash), `CASH_WITHDRAWN` (amount, reason), `CASH_COUNT_SAVED` and `CARD_COUNT_SAVED` (total), `DEPOSIT_MADE` (kind, amount) and `SHIFT_CLOSED` (expected, counted and difference, for cash and card).
@@ -69,11 +69,11 @@ Source: ER rev. 2 (`Cajas_Turnos`, `Salidas de efectivo`), the [client answers](
 
 ## Not built yet
 - **A suggested deposit:** how much cash to take to the bank (open question 1). Today the cashier types the bills.
-- Emailing the close report to `Branch.AlertEmails`. (Earlier closures can be seen, printed and saved in [Historial de cortes](shift-closures.md).)
+- Emailing the close report to `Branch.AlertEmails`. A screen for earlier closures: [Historial de cortes](shift-closures.md) was removed on 2026-12-17.
 
 ## Open questions (for the client)
 1. **Deposit formula:** is it counted cash − opening cash (the opening cash stays in the drawer for the next day), or all of the counted cash? Today deposits are recorded as the cashier types them.
-2. ~~**Corte X:** is it a mid-shift report that does not close the drawer?~~ Answered by the developer's screens (2026-12-17): yes, a partial summary; the shift stays open ([shift closures](shift-closures.md)).
+2. ~~**Corte X:** is it a mid-shift report that does not close the drawer?~~ Answered by the developer's screens (2026-12-17): yes, a partial summary; the shift stays open. Its screen was later removed ([shift closures](shift-closures.md)).
 3. **Withdrawals:** does someone have to authorize them (Manager PIN)? Is a signature or receipt photo needed? Is there a maximum?
 4. **Who can close:** any cashier of the branch, or only the one who opened the shift (or a Manager)?
 5. **Differences:** above what amount should a short or over be reported (for example by email to `AlertEmails`)?

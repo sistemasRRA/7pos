@@ -1,7 +1,7 @@
 # Dashboard
 
 ## What it does
-**Navegación › Dashboard** (`/dashboard`) shows how a branch is doing: what it has sold since its first ticket, today's operation, the brand's 48-hour promise, what is waiting, four charts and the latest tickets. Nothing is stored for it: every figure is read from the tickets, garments and payments each time the page opens ([spec 2026-12-17](../specs/2026-12-17-dashboard.md)).
+**Navegación › Dashboard** (`/dashboard`) shows how a branch is doing: what it has sold since its first ticket, today's operation, the delivery promise, what is waiting, four charts and the latest tickets. Nothing is stored for it: every figure is read from the tickets, garments and payments each time the page opens ([spec 2026-12-17](../specs/2026-12-17-dashboard.md)).
 
 ## Rules
 Unless a rule says otherwise, a figure counts the branch's tickets that are **not cancelled**, from the first one ("desde día 1"). Days are Mexico City calendar days.
@@ -13,9 +13,9 @@ Unless a rule says otherwise, a figure counts the branch's tickets that are **no
    - **Prendas por ticket**.
    - **Ticket por cliente**: what each customer has spent on average (net sales ÷ customers).
    - **Recurrencia**: the share of customers with two or more tickets.
-5. **Promesa de marca 48 hrs:** of the delivered tickets, the share handed over within 48 hours of being received (48 hours exactly still counts).
+5. **Promesa de entrega:** of the delivered tickets, the share handed over at or before their promised time ([delivery promise](delivery-promise.md)). Tickets from before promises existed count as promised 48 hours after being received.
 6. **Prendas por entregar:** the garments not yet delivered of tickets marked **Listo para entregar**.
-7. **Prendas con retraso:** the garments not yet delivered of tickets received more than 48 hours ago that are still **Recibido** or **En proceso**, "de" all the active garments. The card turns orange, with a warning icon, when there is at least one.
+7. **Prendas con retraso:** the garments not yet delivered of tickets past their promised time (rule 5) that are still **Recibido** or **En proceso**, "de" all the active garments. The card turns orange, with a warning icon, when there is at least one.
 8. **Cuentas por cobrar:** what the branch's tickets still owe (as in [Por cobrar](receivables.md)).
 9. **Hoy:** for the tickets received today:
    - Ventas brutas (before discounts), Descuentos, Ventas netas, Tickets, Ticket promedio and Prendas por ticket.
@@ -56,7 +56,7 @@ The charts are plain HTML, CSS and SVG, with no chart library:
 
 ## Open questions
 Seven questions are open for the client, in the [spec](../specs/2026-12-17-dashboard.md):
-- the 48-hour promise and late garments: should each ticket have its own promised date?
+- ~~the 48-hour promise and late garments~~ (answered 2026-12-17: each ticket has its own promised date);
 - Penetración / 10,000, which is not shown yet;
 - Ticket por cliente;
 - new and recurring customers;

@@ -20,7 +20,7 @@ else if (_report is null)
 {
     <p class="hint">Cargando…</p>
 }
-else if (_report.Lines.Count == 0)
+else if (_report.Count == 0)
 {
     <section class="all-paid card" role="status">
         <span class="ok-icon"><Icon Name="circle-check" Size="32" /></span>
@@ -34,8 +34,8 @@ else
 {
     <StatRow>
         <StatCard Label="Saldo pendiente" Value="@Display.Money(_report.Total)" Tone="red" />
-        <StatCard Label="Tickets con saldo" Value="@_report.Lines.Count.ToString()" />
-        <StatCard Label="El más antiguo" Value="@Days(_report.Lines.Max(l => l.DaysOwed))" Tone="grey" />
+        <StatCard Label="Tickets con saldo" Value="@_report.Count.ToString()" />
+        <StatCard Label="El más antiguo" Value="@Days(_report.OldestDays)" Tone="grey" />
     </StatRow>
     <p class="hint">Ninguna prenda se entrega hasta que el ticket esté pagado por completo. Toca un ticket para cobrarlo.</p>
 
@@ -64,16 +64,19 @@ else
                 }
             </tbody>
         </table>
+        <Paginator Page="_report.Page" PageSize="Paging.PageSize" Total="_report.Count" OnPage="GoToAsync" />
     </div>
 }
 
 @code {
     private ReceivablesReport? _report;
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => GoToAsync(1);
+
+    private async Task GoToAsync(int page)
     {
         if (Session.CurrentUser is { } user && user.Role != UserRole.Marketing)
-            _report = await ReceivablesService.GetForBranchAsync(user.Id);
+            _report = await ReceivablesService.GetForBranchAsync(user.Id, page);
     }
 
     private static string Days(int days) => days == 1 ? "1 día" : $"{days} días";

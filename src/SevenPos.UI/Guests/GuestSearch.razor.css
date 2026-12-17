@@ -1,1 +1,1 @@
-.notice { padding: .6rem .8rem; border-radius: 8px; background: #e7f5e1; color: #2f5a12; }
+.notice { padding: .6rem .8rem; border-radius: 8px; background: var(--color-success-soft); color: var(--color-success); }

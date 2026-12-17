@@ -23,7 +23,7 @@ h3 { margin: 0; font-size: var(--text-base); font-weight: var(--weight-semibold)
 .method ::deep .icon { color: var(--color-text-muted); }
 .method:hover:not(:disabled) { border-color: var(--color-border-strong); background: var(--color-surface-muted); }
 .method[aria-checked="true"] { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary-strong); box-shadow: inset 0 0 0 1px var(--color-primary); }
-.method[aria-checked="true"] ::deep .icon { color: var(--color-primary); }
+.method[aria-checked="true"] ::deep .icon { color: var(--color-primary-text); }
 .method:disabled { opacity: .5; cursor: not-allowed; }
 .soon { margin: calc(-1 * var(--space-2)) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 

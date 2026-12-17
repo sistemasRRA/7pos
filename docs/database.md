@@ -68,6 +68,23 @@ erDiagram
         text sync_status
         bool is_active
     }
+    contract_service_lines {
+        uuid id PK
+        uuid contract_id FK
+        uuid service_line_id FK
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
+    }
+    contracts {
+        uuid id PK
+        uuid branch_id FK
+        varchar title
+        varchar body
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
+    }
     coupons {
         uuid id PK
         varchar code
@@ -140,6 +157,8 @@ erDiagram
         text sync_status
         bool is_active
         numeric list_price
+        int4 charged_kilos "nullable"
+        numeric weight_kg "nullable"
     }
     guest_addresses {
         uuid id PK
@@ -263,6 +282,7 @@ erDiagram
         text sync_status
         bool is_active
         uuid service_line_id FK
+        int4 min_kilos "nullable"
     }
     promotion_targets {
         uuid id PK
@@ -298,6 +318,7 @@ erDiagram
         timestamptz last_modified_utc
         text sync_status
         bool is_active
+        int4 max_promise_days
     }
     shifts {
         uuid id PK
@@ -330,6 +351,23 @@ erDiagram
         text sync_status
         bool is_active
     }
+    ticket_settings {
+        uuid id PK
+        uuid branch_id FK, UK
+        varchar business_name
+        varchar rfc "nullable"
+        varchar footer "nullable"
+        bytea logo "nullable"
+        varchar logo_content_type "nullable"
+        text ticket_printer
+        varchar ticket_printer_name "nullable"
+        text label_printer
+        varchar label_printer_name "nullable"
+        bool print_garment_labels
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
+    }
     tickets {
         uuid id PK
         int4 folio
@@ -353,6 +391,7 @@ erDiagram
         timestamptz delivered_at_utc "nullable"
         uuid delivered_by_user_id FK "nullable"
         varchar received_by "nullable"
+        timestamptz promised_at_utc "nullable"
     }
     users {
         uuid id PK
@@ -372,11 +411,14 @@ erDiagram
     branches ||--o{ attendances : "branch_id"
     branches ||--o{ audit_logs : "branch_id"
     branches ||--o{ branch_service_lines : "branch_id"
+    branches ||--o{ contracts : "branch_id"
     branches |o--o{ promotions : "branch_id"
     branches ||--o{ shifts : "branch_id"
+    branches ||--o{ ticket_settings : "branch_id"
     branches ||--o{ tickets : "branch_id"
     branches ||--o{ users : "branch_id"
     categories ||--o{ products : "category_id"
+    contracts ||--o{ contract_service_lines : "contract_id"
     coupons |o--o{ ticket_discounts : "coupon_id"
     garments ||--o{ garment_modifiers : "garment_id"
     garments ||--o{ garment_status_changes : "garment_id"
@@ -397,6 +439,7 @@ erDiagram
     promotions ||--o{ promotion_targets : "promotion_id"
     promotions ||--o{ ticket_discounts : "promotion_id"
     service_lines ||--o{ branch_service_lines : "service_line_id"
+    service_lines ||--o{ contract_service_lines : "service_line_id"
     service_lines ||--o{ modifier_service_lines : "service_line_id"
     service_lines ||--o{ products : "service_line_id"
     service_lines |o--o{ promotion_targets : "service_line_id"

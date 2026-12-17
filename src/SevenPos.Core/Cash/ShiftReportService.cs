@@ -55,7 +55,7 @@ public record ShiftReport(ShiftSummary Summary, string BranchName, ShiftSales Sa
 /// </summary>
 public class ShiftReportService(IDbContextFactory<PosDbContext> dbFactory, ShiftService shifts, TimeProvider clock)
 {
-    public const int DefaultPageSize = 20;
+    public const int DefaultPageSize = Paging.PageSize;
 
     /// <summary>
     /// One page of the closed shifts of a branch (the user's own when null), newest close first. A page out of

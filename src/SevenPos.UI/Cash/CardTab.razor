@@ -37,7 +37,7 @@
         <table class="list">
             <thead><tr><th>Tipo</th><th>Marca</th><th class="money">Monto</th></tr></thead>
             <tbody>
-                @foreach (var card in Summary.Cards)
+                @foreach (var card in Summary.Cards.TakePage(_cardsPage))
                 {
                     <tr>
                         <td>@(card.Type is { } type ? Display.CardType(type) : "Sin detalle")</td>
@@ -47,6 +47,7 @@
                 }
             </tbody>
         </table>
+        <Paginator Page="Paging.Clamp(_cardsPage, Summary.Cards.Count)" PageSize="Paging.PageSize" Total="Summary.Cards.Count" OnPage="p => _cardsPage = p" />
     }
 </Panel>
 
@@ -60,7 +61,7 @@
         <table class="list">
             <thead><tr><th>Fecha</th><th class="money">Monto</th><th>Usuario</th><th>Observaciones</th><th>Desglose</th></tr></thead>
             <tbody>
-                @foreach (var deposit in CardDeposits)
+                @foreach (var deposit in CardDeposits.TakePage(_depositsPage))
                 {
                     <tr>
                         <td>@Display.DateTime(deposit.CreatedAtUtc)</td>
@@ -72,6 +73,7 @@
                 }
             </tbody>
         </table>
+        <Paginator Page="Paging.Clamp(_depositsPage, CardDeposits.Count)" PageSize="Paging.PageSize" Total="CardDeposits.Count" OnPage="p => _depositsPage = p" />
     }
 </Panel>
 
@@ -85,7 +87,7 @@
         <table class="list">
             <thead><tr><th>Fecha</th><th>Ticket</th><th>Cliente</th><th class="money">Monto</th><th>Tipo</th><th>Marca</th></tr></thead>
             <tbody>
-                @foreach (var line in CardLines)
+                @foreach (var line in CardLines.TakePage(_linesPage))
                 {
                     <tr>
                         <td>@Display.DateTime(line.PaidAtUtc)</td>
@@ -98,10 +100,14 @@
                 }
             </tbody>
         </table>
+        <Paginator Page="Paging.Clamp(_linesPage, CardLines.Count)" PageSize="Paging.PageSize" Total="CardLines.Count" OnPage="p => _linesPage = p" />
     }
 </Panel>
 
 @code {
+    private int _linesPage = 1;
+    private int _depositsPage = 1;
+    private int _cardsPage = 1;
     [Parameter, EditorRequired] public ShiftSummary Summary { get; set; } = default!;
     /// <summary>The terminal count on screen, owned by the page.</summary>
     [Parameter, EditorRequired] public Dictionary<(CardType Type, CardBrand Brand), decimal> Amounts { get; set; } = [];

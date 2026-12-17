@@ -26,7 +26,7 @@ We asked: whether Operación goes before Texturas; whether a branch only chooses
 > for the moment leave it as just one
 
 ## What the reference screens show
-- **Sucursales:** cards Total and Activas; a table with ID (code), Nombre with the phone under it, Dirección, Servicios (canon) as chips "Tintorería → Lista AA", Estado and Acciones. The pop-up "Nueva Sucursal" has Nombre, Dirección, Teléfono, Correo de Sucursal and Correos de Notificaciones (up to 5), and a step indicator (1 Datos), with Siguiente.
+- **Sucursales:** cards Total and Activas; a table with ID (code), Nombre with the phone under it, Dirección, Servicios (canon) as chips "Tintorería → Lista AA", Estado and Acciones. The pop-up "Nueva Sucursal" has Nombre, Dirección, Teléfono, Correo de Sucursal and Correos de Notificaciones (up to 5), and a step indicator (1 Datos), with Siguiente. (Changed the same day: [one step, without Siguiente](2026-12-17-promise-laundry-menu.md).)
 - **Usuarios del Sistema:** cards Total, Activos, Root and Superusuarios; a table with ID, Nombre, PIN ("Sin PIN"), Rol, Sucursales (several per user), Estado and Acciones. The pop-up has Nombre Completo, Email, PIN de Acceso (4 dígitos), Rol and Activo.
 - **POS idioma/moneda:** the POS language, operating currency, accounting base currency and a manual exchange rate; a list of currency settings (MXN 1, USD 17.92, EUR 19.85, CAD 16.5, each with a language, Activa and an example); and a setting per branch (Heredar global, MXN, USD…).
 
@@ -36,7 +36,7 @@ We asked: whether Operación goes before Texturas; whether a branch only chooses
   - The pop-up gains **Dirección**, **Teléfono** and **Correo de la sucursal**, next to the name, code and notification emails it already has.
   - It gains **Servicios**: the branch chooses which services it offers, from Servicios, and **each service has its own price list** (A, AA, B or C). This replaces the one list per branch: a branch sells a product only if it offers the product's service and that service's list has a price for it. See [ADR 0020](../decisions/0020-price-list-per-branch-service.md).
   - Existing branches keep what they sell today: every active service, with the list the branch had.
-  - As today ([ADR 0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)), Admin and Mercadotecnia both set which list a branch sells from: Admin in the Sucursales pop-up, Mercadotecnia in Precios (the same services editor). The rest of the branch (name, address, emails) stays Admin only.
+  - As today ([ADR 0017](../decisions/0017-admin-and-marketing-edit-the-catalog.md)), Admin and Mercadotecnia both set which list a branch sells from: Admin in the Sucursales pop-up, Mercadotecnia in Precios (the same services editor). (Changed the same day: [Precios no longer has it](2026-12-17-promise-laundry-menu.md).) The rest of the branch (name, address, emails) stays Admin only.
   - The table shows the services as chips "Tintorería → Lista AA", like the reference.
 - **Usuarios:**
   - The page shows **the branches first**, each with its users under it, and a **Buscar** field that finds users by **name, phone or email** across every branch.

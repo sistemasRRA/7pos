@@ -4,7 +4,7 @@
 @inject PosSession Session
 
 @* Admin › Servicios: the service lines (Tintorería, Planchado, 7PLUS…) with their product count. Admin and
-   Mercadotecnia create, rename and deactivate them in a pop-up. Rules: docs/features/catalog-admin.md. *@
+   Mercadotecnia create, edit (name and latest promise) and deactivate them in a pop-up. Rules: docs/features/catalog-admin.md. *@
 
 <PageTitle>Servicios · 7Pos</PageTitle>
 
@@ -34,13 +34,14 @@ else
 
     <div class="table-card card">
         <table class="table">
-            <thead><tr><th>Servicio</th><th class="num">Productos</th><th class="actions-col">Acciones</th></tr></thead>
+            <thead><tr><th>Servicio</th><th class="num">Productos</th><th class="num">Entrega máxima</th><th class="actions-col">Acciones</th></tr></thead>
             <tbody>
-                @foreach (var service in _services)
+                @foreach (var service in _services.TakePage(_page))
                 {
                     <tr>
                         <td><strong>@service.Name</strong></td>
                         <td class="num">@service.Products</td>
+                        <td class="num">@service.MaxPromiseDays días</td>
                         <td class="actions-col"><div class="row-actions">
                             <a class="icon-link" href="admin/products?service=@service.Id" title="Ver productos" aria-label="Ver productos de @service.Name"><Icon Name="shirt" Size="18" /></a>
                             <button type="button" class="icon-only" title="Editar" aria-label="Editar @service.Name" @onclick="() => StartEdit(service)"><Icon Name="pencil" Size="18" /></button>
@@ -50,6 +51,7 @@ else
                 }
             </tbody>
         </table>
+        <Paginator Page="Paging.Clamp(_page, _services.Count)" PageSize="Paging.PageSize" Total="_services.Count" OnPage="p => _page = p" />
     </div>
 }
 
@@ -60,10 +62,14 @@ else
             <label class="field">Nombre
                 <input class="input" @bind="_name" @bind:event="oninput" maxlength="@CatalogAdminService.MaxNameLength" placeholder="Ej. Sastrería" autofocus />
             </label>
+            <label class="field">Entrega máxima (días)
+                <input class="input" type="number" inputmode="numeric" min="@DeliveryPromise.StandardMaxDays" max="@DeliveryPromise.LongestMaxDays" step="1" @bind="_maxDays" @bind:event="oninput" />
+            </label>
+            <p class="hint">El estándar es de 48 a 72 horas (3 días). Con más días, Nueva venta propone la fecha máxima. Lo urgente siempre es a 24 horas.</p>
             @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
             <footer class="modal-actions">
                 <button type="button" class="secondary" @onclick="Close">Cancelar</button>
-                <button type="submit" class="primary" disabled="@(string.IsNullOrWhiteSpace(_name) || _busy)">Guardar</button>
+                <button type="submit" class="primary" disabled="@(string.IsNullOrWhiteSpace(_name) || _maxDays is null || _busy)">Guardar</button>
             </footer>
         </form>
     </Modal>
@@ -82,10 +88,12 @@ else
 }
 
 @code {
+    private int _page = 1;
     private List<ServiceRow>? _services;
     private bool _editing;
     private Guid? _editingId;
     private string _name = "";
+    private int? _maxDays;
     private ServiceRow? _deactivating;
     private string? _error, _message;
     private bool _busy;
@@ -97,20 +105,20 @@ else
         if (Session.IsCatalogEditor) _services = await CatalogService.GetServicesAsync();
     }
 
-    private void StartNew() => (_editing, _editingId, _name, _error) = (true, null, "", null);
-    private void StartEdit(ServiceRow service) => (_editing, _editingId, _name, _error) = (true, service.Id, service.Name, null);
+    private void StartNew() => (_editing, _editingId, _name, _maxDays, _error) = (true, null, "", DeliveryPromise.StandardMaxDays, null);
+    private void StartEdit(ServiceRow service) => (_editing, _editingId, _name, _maxDays, _error) = (true, service.Id, service.Name, service.MaxPromiseDays, null);
     private void StartDeactivate(ServiceRow service) => (_deactivating, _error) = (service, null);
     private void Close() => (_editing, _deactivating, _error) = (false, null, null);
 
     private async Task SaveAsync()
     {
-        if (Session.CurrentUser is not { } user || _busy) return;
+        if (Session.CurrentUser is not { } user || _maxDays is not { } days || _busy) return;
         _busy = true;
         try
         {
             var result = _editingId is { } id
-                ? await CatalogService.RenameServiceAsync(user.Id, id, _name)
-                : await CatalogService.CreateServiceAsync(user.Id, _name);
+                ? await CatalogService.UpdateServiceAsync(user.Id, id, _name, days)
+                : await CatalogService.CreateServiceAsync(user.Id, _name, days);
             if (!result.Succeeded) { _error = CatalogMessages.Error(result.Error!.Value, "servicio"); return; }
             _message = _editingId is null ? $"Servicio {_name.Trim()} creado." : $"Servicio guardado como {_name.Trim()}.";
             Close();

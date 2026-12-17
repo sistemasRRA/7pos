@@ -1,8 +1,7 @@
 @* Layout for every screen that needs a logged-in user. Without a session it sends the user to /login.
    Top bar (7Clean logo, the section's name, the user menu) and a side menu with the sections Ventas, Navegación
    and, for an Admin, Configuración (Config. Caja). In Navegación, the group Admin opens to show the pages of the
-   user's role (branch staff get a Catálogo link instead) and the group Operaciones (branch staff) shows Caja / Turnos
-   and Historial de cortes. In Ventas, the group Prendas opens to show Control prendas, Entregas and Inventario prendas.
+   user's role (branch staff get a Catálogo link instead). In Ventas, the group Prendas opens to show Control prendas, Entregas and Inventario prendas.
    On small screens the menu is a drawer opened from the top bar. Items without a page yet (Tickets) stay hidden
    until they are built (docs/roadmap.md). Design: docs/design.md. *@
 @inherits LayoutComponentBase
@@ -26,6 +25,7 @@
             </a>
             <span class="page-name">@SectionName</span>
 
+            <ThemeToggle />
             <div class="user">
                 <button type="button" class="user-button" aria-haspopup="menu" aria-expanded="@(_userMenuOpen ? "true" : "false")"
                         @onclick="() => _userMenuOpen = !_userMenuOpen">
@@ -68,10 +68,6 @@
                 <p class="group">Navegación</p>
                 <ul>
                     <li><MenuLink Item="DashboardItem" Active="DashboardItem.IsActive(_path)" /></li>
-                    @if (user.Role != UserRole.Marketing)
-                    {
-                        <li><MenuGroup Label="Operaciones" Icon="clock" Items="OperationsItems" Path="@_path" /></li>
-                    }
                     @if (AdminSections.Count > 0)
                     {
                         <li><MenuGroup Label="Admin" Icon="settings" Sections="AdminSections" Path="@_path" /></li>
@@ -120,15 +116,6 @@
         new("Pagos", "pay", "card", Prefixes: ["pay", "receivables"]),
         new("Caja", "cash", "wallet", Prefixes: ["cash"]),
     ];
-    /// <summary>
-    /// The group "Operaciones" (branch staff): the open shift with Corte X and Corte Z, and the closed shifts.
-    /// Counting, deposits and withdrawals stay in Ventas › Caja.
-    /// </summary>
-    private static readonly MenuItem[] OperationsItems =
-    [
-        new("Caja / Turnos", "shifts", "clock", Exact: ["shifts"]),
-        new("Historial de cortes", "shifts/history", "rotate-ccw", Prefixes: ["shifts/history"]),
-    ];
 
     /// <summary>The branch's figures, for everyone (docs/features/dashboard.md).</summary>
     private static readonly MenuItem DashboardItem = new("Dashboard", "dashboard", "layout-dashboard", Exact: ["dashboard"]);
@@ -164,7 +151,7 @@
 
     /// <summary>The top bar shows the section's name, like the reference.</summary>
     private string SectionName =>
-        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Append(DashboardItem).Concat(OperationsItems).Append(CashSettingsItem).Concat(AdminSections.SelectMany(s => s.Items)).Append(CatalogItem)
+        SalesTop.Concat(GarmentItems).Concat(SalesBottom).Append(DashboardItem).Append(CashSettingsItem).Concat(AdminSections.SelectMany(s => s.Items)).Append(CatalogItem)
             .FirstOrDefault(i => i.IsActive(_path))?.Label ?? "";
 
     protected override void OnInitialized()

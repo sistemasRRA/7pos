@@ -219,4 +219,29 @@ public class ReceivablesServiceTests : IDisposable
         Assert.Equal(80m, secondAtClose.LeftPending);
         Assert.Equal(80m, secondAtClose.BranchOutstanding);
     }
+
+    [Fact]
+    public async Task Report_ShowsTenTicketsPerPage_OldestFirst_TheTotalsCountThemAll()
+    {
+        var oldestFirst = Enumerable.Range(0, 12)
+            .Select(i => AddTicket(total: 100, balanceDue: 10, createdAtUtc: Now.AddDays(-12 + i)).Id).ToList();
+
+        var first = (await _receivables.GetForBranchAsync(_cashier.Id))!;
+        var second = (await _receivables.GetForBranchAsync(_cashier.Id, page: 2))!;
+        var past = (await _receivables.GetForBranchAsync(_cashier.Id, page: 4))!;
+
+        Assert.Equal(oldestFirst.Take(10), first.Lines.Select(l => l.TicketId));
+        Assert.Equal(oldestFirst.Skip(10), second.Lines.Select(l => l.TicketId));
+        Assert.Equal((12, 120m, 12), (second.Count, second.Total, second.OldestDays));
+        Assert.Equal((1, 2, 2), (first.Page, second.Page, past.Page));
+    }
+
+    [Fact]
+    public async Task Report_WithNothingOwed_IsEmpty()
+    {
+        var report = (await _receivables.GetForBranchAsync(_cashier.Id))!;
+
+        Assert.Equal((0, 0m, 0, 1), (report.Count, report.Total, report.OldestDays, report.Page));
+        Assert.Empty(report.Lines);
+    }
 }

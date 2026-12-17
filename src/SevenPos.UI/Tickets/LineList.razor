@@ -7,6 +7,10 @@
             <span class="qty">@line.Quantity×</span>
             <div class="what">
                 <span class="name">@line.Entry.Product.Name <small>@line.Entry.Product.ServiceLine?.Name</small></span>
+                @if (line is { WeightKg: { } weight, ChargedKilos: { } kilos })
+                {
+                    <span class="extras">@Display.Kilos(weight, kilos)</span>
+                }
                 <span class="extras">@(line.Modifiers.Count == 0 ? "Sin servicios adicionales" : string.Join(" · ", line.UnitPrice.Charges.Select(c => Display.Option(c.Modifier))))</span>
             </div>
             <span class="money">@Display.Money(line.Total)</span>
