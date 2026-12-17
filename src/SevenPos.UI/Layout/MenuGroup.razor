@@ -1,4 +1,5 @@
 @* A group of the side menu that opens to show its items, e.g. Prendas: Control prendas, Entregas, Inventario prendas.
+   A big group (Admin) splits its items into titled sections: Catálogo, Comercial, Operación.
    It opens by itself each time one of its pages is shown; the button opens or closes it. While it is closed on one of
    its pages, the group itself is highlighted so the user still sees where they are. *@
 
@@ -10,18 +11,30 @@
 </button>
 @if (_open)
 {
-    <ul id="@_id" class="items">
-        @foreach (var item in Items)
+    <div id="@_id">
+        @foreach (var part in AllSections)
         {
-            <li><MenuLink Item="item" Active="item.IsActive(Path)" /></li>
+            @if (part.Label.Length > 0)
+            {
+                <p class="section">@part.Label</p>
+            }
+            <ul class="items">
+                @foreach (var item in part.Items)
+                {
+                    <li><MenuLink Item="item" Active="item.IsActive(Path)" /></li>
+                }
+            </ul>
         }
-    </ul>
+    </div>
 }
 
 @code {
     [Parameter, EditorRequired] public string Label { get; set; } = "";
     [Parameter, EditorRequired] public string Icon { get; set; } = "";
-    [Parameter, EditorRequired] public IReadOnlyList<MenuItem> Items { get; set; } = [];
+    /// <summary>The items, when the group has no sections.</summary>
+    [Parameter] public IReadOnlyList<MenuItem> Items { get; set; } = [];
+    /// <summary>The items under titles; empty sections are left out.</summary>
+    [Parameter] public IReadOnlyList<MenuSection> Sections { get; set; } = [];
     /// <summary>The current address, as PosLayout keeps it (e.g. "inventory/delivered").</summary>
     [Parameter, EditorRequired] public string Path { get; set; } = "";
 
@@ -29,7 +42,10 @@
     private bool _open;
     private string? _lastPath;
 
-    private bool Active => Items.Any(i => i.IsActive(Path));
+    private IEnumerable<MenuSection> AllSections =>
+        Sections.Count > 0 ? Sections.Where(s => s.Items.Count > 0) : [new MenuSection("", Items)];
+
+    private bool Active => AllSections.SelectMany(s => s.Items).Any(i => i.IsActive(Path));
 
     /// <summary>Opens each time the user arrives at one of the group's pages; on the same page the button decides.</summary>
     protected override void OnParametersSet()

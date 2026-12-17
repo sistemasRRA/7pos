@@ -40,7 +40,7 @@
         }
     </ul>
 
-    <Totals Total="Ticket.Total" Pieces="Ticket.Garments.Count" />
+    <Totals Total="Ticket.Total" Pieces="Ticket.Garments.Count" Discounts="@Ticket.DiscountLines.Select(d => (Display.Discount(d), d.Amount)).ToList()" />
 </div>
 
 @code {

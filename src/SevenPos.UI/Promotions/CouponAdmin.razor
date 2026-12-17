@@ -1,0 +1,253 @@
+@page "/admin/coupons"
+@layout PosLayout
+@inject PromotionAdminService PromotionService
+@inject PosSession Session
+
+@* Admin › Cupones (second tab of Promociones y cupones): the codes the cashier types in Nueva venta, each linked to a
+   promotion of type Cupón, with its expiry, uses and status, filtered by code, status and promotion. Admin and
+   Mercadotecnia manage them in a pop-up. Rules: docs/features/promotions.md. *@
+
+<PageTitle>Cupones · 7Pos</PageTitle>
+
+<h1 class="title"><Icon Name="percent" Size="26" /> Promociones y cupones</h1>
+<PromotionTabs>
+    @if (Session.IsCatalogEditor)
+    {
+        <button type="button" class="primary" @onclick="StartNew"><Icon Name="plus" Size="18" /> Nuevo cupón</button>
+    }
+</PromotionTabs>
+
+@if (!Session.IsCatalogEditor)
+{
+    <p class="notice">Solo el Administrador y Mercadotecnia administran los cupones.</p>
+}
+else if (_list is null)
+{
+    <p>Cargando…</p>
+}
+else
+{
+    <StatRow>
+        <StatCard Label="Total cupones" Value="@_list.Rows.Count.ToString()" />
+        <StatCard Label="Activos" Value="@_list.Active.ToString()" Tone="green" />
+    </StatRow>
+
+    @if (_message is not null) { <p class="success" role="status"><span>@_message</span></p> }
+
+    @if (_list.Rows.Count == 0)
+    {
+        <p class="hint">
+            Aún no hay cupones.
+            @if (_promotions.Count == 0)
+            {
+                <span>Primero crea una promoción de tipo <strong>Cupón / Código de redención</strong> en <a href="admin/promotions">Promociones</a>.</span>
+            }
+        </p>
+    }
+    else
+    {
+        var rows = FilteredRows.ToList();
+        <div class="filters card">
+            <label class="field search">Buscar
+                <span class="input-icon">
+                    <Icon Name="search" Size="18" />
+                    <input class="input" type="search" placeholder="Código" @bind="_search" @bind:event="oninput" autocomplete="off" spellcheck="false" />
+                </span>
+            </label>
+            <label class="field">Estado
+                <select class="input" @bind="_statusFilter">
+                    <option value="">Todos los estados</option>
+                    @foreach (var status in Enum.GetValues<CouponStatus>())
+                    {
+                        <option value="@status">@PromotionText.Status(status).Label</option>
+                    }
+                </select>
+            </label>
+            <label class="field">Promoción
+                <select class="input" @bind="_promotionFilter">
+                    <option value="">Todas las promociones</option>
+                    @foreach (var (id, name) in _list.Rows.Select(r => (r.PromotionId, r.Promotion)).Distinct().OrderBy(p => p.Promotion))
+                    {
+                        <option value="@id">@name</option>
+                    }
+                </select>
+            </label>
+            <span class="count">@rows.Count de @_list.Rows.Count</span>
+        </div>
+
+        @if (rows.Count == 0)
+        {
+            <p class="hint">Ningún cupón coincide con los filtros. <button type="button" class="link" @onclick="ClearFilters">Quitar filtros</button></p>
+        }
+        else
+        {
+            <div class="table-card card">
+                <table class="table">
+                    <thead>
+                        <tr><th>Código</th><th>Promoción</th><th>Caducidad</th><th class="num">Usos</th><th>Estado</th><th class="actions-col">Acciones</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in rows)
+                        {
+                            var (status, badge) = PromotionText.Status(row.Status);
+                            <tr>
+                                <td><strong class="mono">@row.Code</strong></td>
+                                <td>@row.Promotion</td>
+                                <td>@(row.ExpiresOn is { } expires ? Display.Date(expires) : "Sin caducidad")</td>
+                                <td class="num">@row.Uses / @(row.MaxUses == 0 ? "∞" : row.MaxUses.ToString())</td>
+                                <td><span class="badge @badge">@status</span></td>
+                                <td class="actions-col"><div class="row-actions">
+                                    <button type="button" class="icon-only" title="Editar" aria-label="Editar @row.Code" @onclick="() => StartEdit(row)"><Icon Name="pencil" Size="18" /></button>
+                                    <button type="button" class="icon-only danger-hover" title="Desactivar" aria-label="Desactivar @row.Code" @onclick="() => StartDeactivate(row)"><Icon Name="trash" Size="18" /></button>
+                                </div></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+}
+
+@if (_editing)
+{
+    <Modal Title="@(_editingId is null ? "Nuevo cupón" : "Editar cupón")" OnClose="Close">
+        <form class="form" @onsubmit="SaveAsync">
+            <label class="field">Código
+                <input class="input mono code" @bind="_code" @bind:event="oninput" maxlength="@PromotionAdminService.MaxCodeLength"
+                       placeholder="Ej. APERTURA2026" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus />
+            </label>
+            <p class="hint">Letras, números y guiones. El cajero puede escribirlo en mayúsculas o minúsculas.</p>
+
+            <label class="field">Promoción vinculada
+                <select class="input" @bind="_promotionId">
+                    <option value="">Elige una promoción…</option>
+                    @foreach (var promotion in _promotions)
+                    {
+                        <option value="@promotion.Id">@promotion.Name (@PromotionText.Percent(promotion.Percent))</option>
+                    }
+                </select>
+            </label>
+            @if (_promotions.Count == 0)
+            {
+                <p class="notice"><span>No hay promociones de tipo Cupón. Créala primero en Promociones.</span></p>
+            }
+
+            <div class="two">
+                <label class="field">Fecha caducidad
+                    <input class="input" type="date" @bind="_expiresOn" />
+                </label>
+                <label class="field">Usos máximos
+                    <input class="input" type="number" min="0" step="1" inputmode="numeric" @bind="_maxUses" @bind:event="oninput" />
+                </label>
+            </div>
+            <p class="hint">Sin fecha, vale mientras su promoción esté vigente. 0 usos = ilimitado.</p>
+
+            <label class="toggle">
+                <span><strong>Activo</strong><small>Apagado, el cajero no puede usarlo.</small></span>
+                <input type="checkbox" role="switch" class="switch" @bind="_enabled" />
+            </label>
+
+            @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+            <footer class="modal-actions">
+                <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+                <button type="submit" class="primary" disabled="@(string.IsNullOrWhiteSpace(_code) || _promotionId.Length == 0 || _busy)">Guardar</button>
+            </footer>
+        </form>
+    </Modal>
+}
+
+@if (_deactivating is { } target)
+{
+    <Modal Title="Desactivar cupón" OnClose="Close">
+        <p>¿Desactivar el cupón <strong class="mono">@target.Code</strong>? Ya no se podrá usar y sale de la lista. Los tickets anteriores conservan su descuento.</p>
+        @if (_error is not null) { <p class="error" role="alert"><span>@_error</span></p> }
+        <footer class="modal-actions">
+            <button type="button" class="secondary" @onclick="Close">Cancelar</button>
+            <button type="button" class="danger" disabled="@_busy" @onclick="DeactivateAsync">Desactivar</button>
+        </footer>
+    </Modal>
+}
+
+@code {
+    private CouponList? _list;
+    /// <summary>The promotions a coupon can link to: those of type Cupón.</summary>
+    private List<PromotionRow> _promotions = [];
+
+    private bool _editing;
+    private Guid? _editingId;
+    private string _code = "", _promotionId = "";
+    private DateOnly? _expiresOn;
+    private int _maxUses;
+    private bool _enabled = true;
+
+    private string _search = "", _statusFilter = "", _promotionFilter = "";
+
+    private CouponRow? _deactivating;
+    private string? _error, _message;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (!Session.IsCatalogEditor) return;
+        _list = await PromotionService.GetCouponsAsync();
+        _promotions = (await PromotionService.GetPromotionsAsync()).Rows.Where(p => p.Type == PromotionType.Coupon).OrderBy(p => p.Name).ToList();
+    }
+
+    /// <summary>The rows that match Buscar (part of the code, any case), Estado and Promoción.</summary>
+    private IEnumerable<CouponRow> FilteredRows => _list!.Rows.Where(row =>
+        (string.IsNullOrWhiteSpace(_search) || row.Code.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))
+        && (_statusFilter.Length == 0 || row.Status.ToString() == _statusFilter)
+        && (_promotionFilter.Length == 0 || row.PromotionId.ToString() == _promotionFilter));
+
+    private void ClearFilters() => (_search, _statusFilter, _promotionFilter) = ("", "", "");
+
+    private void StartNew()
+    {
+        (_editing, _editingId, _code, _expiresOn, _maxUses, _enabled, _error) = (true, null, "", null, 0, true, null);
+        _promotionId = _promotions.Count == 1 ? _promotions[0].Id.ToString() : "";
+    }
+
+    private void StartEdit(CouponRow row) =>
+        (_editing, _editingId, _code, _promotionId, _expiresOn, _maxUses, _enabled, _error) =
+        (true, row.Id, row.Code, row.PromotionId.ToString(), row.ExpiresOn, row.MaxUses, row.Enabled, null);
+
+    private void StartDeactivate(CouponRow row) => (_deactivating, _error) = (row, null);
+    private void Close() => (_editing, _deactivating, _error) = (false, null, null);
+
+    private async Task SaveAsync()
+    {
+        if (Session.CurrentUser is not { } user || _busy) return;
+        _busy = true;
+        try
+        {
+            var form = new CouponForm(_code, Guid.TryParse(_promotionId, out var promotion) ? promotion : Guid.Empty, _expiresOn, _maxUses, _enabled);
+            var result = _editingId is { } id
+                ? await PromotionService.UpdateCouponAsync(user.Id, id, form)
+                : await PromotionService.CreateCouponAsync(user.Id, form);
+            if (!result.Succeeded) { _error = PromotionText.Error(result.Error!.Value); return; }
+            var code = PromotionAdminService.NormalizeCode(_code);
+            _message = _editingId is null ? $"Cupón {code} creado." : $"Cupón {code} guardado.";
+            Close();
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DeactivateAsync()
+    {
+        if (Session.CurrentUser is not { } user || _deactivating is not { } target || _busy) return;
+        _busy = true;
+        try
+        {
+            var result = await PromotionService.DeactivateCouponAsync(user.Id, target.Id);
+            if (!result.Succeeded) { _error = PromotionText.Error(result.Error!.Value); return; }
+            _message = $"Cupón {target.Code} desactivado.";
+            Close();
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+}

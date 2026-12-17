@@ -14,5 +14,9 @@ The original requirement documents from the client. They are **inputs, not the s
 | [2026-11-27-garment-lifecycle-questions.md](2026-11-27-garment-lifecycle-questions.md) | Questions on the garment status history, in Spanish, ready to send (not answered yet) |
 | [2026-11-28-advance-and-receivables.md](2026-11-28-advance-and-receivables.md) | Advance only recommended, nothing delivered until paid, accounts receivable in the Corte, and cancellation with double approval (on hold) |
 | [2026-12-10-price-list-rule.md](2026-12-10-price-list-rule.md) | Lists AA, B and C are list A +$10, −$10 and −$20, for every product |
+| [2026-12-11-control-prendas.md](2026-12-11-control-prendas.md) | Notes and reference screens for Control prendas, Confirmar entrega and delivered garments, with questions |
+| [2026-12-11-catalog-admin.md](2026-12-11-catalog-admin.md) | Catalog admin from reference screens: Servicios, Productos, shared Modificadores and Texturas, with questions |
+| [2026-12-15-promotions-and-coupons.md](2026-12-15-promotions-and-coupons.md) | Promociones and Cupones from reference screens, the Admin sections, and Precios on hold, with questions |
+| [2026-12-16-choosing-promotions.md](2026-12-16-choosing-promotions.md) | The cashier selects promotions or types a code in Nueva venta; each promotion once per customer, with questions |
 
 When the client sends a new version, add it here with a date or revision number. Do not overwrite the old one, because decisions refer to specific versions.

@@ -19,6 +19,7 @@ h3 { font-size: .95rem; margin: 1.1rem 0 .5rem; color: #333; }
 .totals dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .totals .grand { font-size: 1.25rem; font-weight: bold; padding-top: .45rem; border-top: 1px solid #8f9aa6; }
 .totals .paid { color: #3f7a12; font-weight: bold; }
+.totals .discount { color: #3f7a12; }
 .totals .owed { color: #8a1c1c; font-weight: bold; }
 
 .type { flex: none; padding: .15rem .6rem; border-radius: 999px; background: #eaf5e1; color: #3b6d12; border: 1px solid #cfe5bd;

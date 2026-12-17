@@ -35,9 +35,9 @@ public class TicketServiceTests : IDisposable
 
         _branch = new Branch { Name = "Norte 1", Code = "N1", PriceListId = _north.Id };
         _otherBranch = new Branch { Name = "Norte 2", Code = "N2", PriceListId = _north.Id };
-        _starchGroup = new ModifierGroup { ServiceLineId = _line.Id, Name = "Almidón", SortOrder = 6 };
-        _extraGroup = new ModifierGroup { ServiceLineId = _line.Id, Name = "Extra", SortOrder = 7 };
-        _urgentGroup = new ModifierGroup { ServiceLineId = _line.Id, Name = "Urgente", SortOrder = 8 };
+        _starchGroup = new ModifierGroup { Name = "Almidón", SortOrder = 6 };
+        _extraGroup = new ModifierGroup { Name = "Extra", SortOrder = 7 };
+        _urgentGroup = new ModifierGroup { Name = "Urgente", SortOrder = 8 };
         _starch = new Modifier { ModifierGroupId = _starchGroup.Id, Name = "Almidón", ChargeType = ChargeType.Fixed, ChargeValue = 10, SortOrder = 1 };
         _heavyStarch = new Modifier { ModifierGroupId = _starchGroup.Id, Name = "Rígido", ChargeType = ChargeType.Percentage, ChargeValue = 15, SortOrder = 3 };
         _whiteSole = new Modifier { ModifierGroupId = _extraGroup.Id, Name = "Suela blanca", ChargeType = ChargeType.Fixed, ChargeValue = 40, SortOrder = 3 };

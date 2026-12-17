@@ -17,6 +17,7 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ServiceLine> ServiceLines => Set<ServiceLine>();
     public DbSet<ModifierGroup> ModifierGroups => Set<ModifierGroup>();
+    public DbSet<ModifierServiceLine> ModifierServiceLines => Set<ModifierServiceLine>();
     public DbSet<Modifier> Modifiers => Set<Modifier>();
     public DbSet<ProductModifier> ProductModifiers => Set<ProductModifier>();
     public DbSet<PriceList> PriceLists => Set<PriceList>();
@@ -24,6 +25,10 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<Garment> Garments => Set<Garment>();
     public DbSet<GarmentModifier> GarmentModifiers => Set<GarmentModifier>();
+    public DbSet<Promotion> Promotions => Set<Promotion>();
+    public DbSet<PromotionTarget> PromotionTargets => Set<PromotionTarget>();
+    public DbSet<Coupon> Coupons => Set<Coupon>();
+    public DbSet<TicketDiscount> TicketDiscounts => Set<TicketDiscount>();
     public DbSet<GarmentStatusChange> GarmentStatusChanges => Set<GarmentStatusChange>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<InvoiceRequest> InvoiceRequests => Set<InvoiceRequest>();
@@ -47,11 +52,25 @@ public class PosDbContext(DbContextOptions<PosDbContext> options) : DbContext(op
         b.Entity<Ticket>().Property(x => x.ReceivedBy).HasMaxLength(DeliveryService.MaxReceiverLength);
         b.Entity<Garment>().HasIndex(x => x.Code).IsUnique();
         b.Entity<ProductModifier>().HasIndex(x => new { x.ProductId, x.ModifierId }).IsUnique();
-        b.Entity<ServiceLine>().HasIndex(x => x.Name).IsUnique();
-        b.Entity<ModifierGroup>().HasIndex(x => new { x.ServiceLineId, x.Name }).IsUnique();
-        b.Entity<Modifier>().HasIndex(x => new { x.ModifierGroupId, x.Name }).IsUnique();
-        b.Entity<Product>().HasIndex(x => new { x.ServiceLineId, x.Name }).IsUnique();
+        // Only active rows: a deactivated service or product doesn't block its name (catalog admin).
+        b.Entity<ServiceLine>().HasIndex(x => x.Name).IsUnique().HasFilter("is_active");
+        b.Entity<ModifierGroup>().HasIndex(x => x.Name).IsUnique().HasFilter("is_active");
+        b.Entity<ModifierServiceLine>().HasIndex(x => new { x.ModifierId, x.ServiceLineId }).IsUnique();
+        b.Entity<Modifier>().HasIndex(x => new { x.ModifierGroupId, x.Name }).IsUnique().HasFilter("is_active");
+        b.Entity<Product>().HasIndex(x => new { x.ServiceLineId, x.Name }).IsUnique().HasFilter("is_active");
         b.Entity<Payment>().HasIndex(x => x.ShiftId);
+        // Promotions and coupons (ADR 0019). A coupon code is unique among active coupons; codes are stored upper case.
+        b.Entity<Coupon>().HasIndex(x => x.Code).IsUnique().HasFilter("is_active");
+        b.Entity<Coupon>().Property(x => x.Code).HasMaxLength(PromotionAdminService.MaxCodeLength);
+        b.Entity<Promotion>().Property(x => x.Percent).HasPrecision(5, 2);
+        // A set of days, stored as its number (1 = Sunday … 64 = Saturday, 127 = every day).
+        b.Entity<Promotion>().Property(x => x.Days).HasConversion<int>();
+        b.Entity<PromotionTarget>().HasOne<ServiceLine>().WithMany().HasForeignKey(x => x.ServiceLineId);
+        b.Entity<PromotionTarget>().HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId);
+        b.Entity<PromotionTarget>().ToTable(t => t.HasCheckConstraint("ck_promotion_targets_one_target",
+            "(service_line_id IS NULL) <> (product_id IS NULL)"));
+        b.Entity<Promotion>().HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId);
+        b.Entity<TicketDiscount>().ToTable(t => t.HasCheckConstraint("ck_ticket_discounts_amount_positive", "amount > 0"));
         b.Entity<GarmentStatusChange>().HasIndex(x => new { x.GarmentId, x.ChangedAtUtc });
         b.Entity<Payment>().ToTable(t =>
         {

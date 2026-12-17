@@ -1,5 +1,6 @@
 @* The ticket being captured, always visible at the right of Nueva venta: the customer, the garments, the
-   totals and the main action. Read-only when OnRemove and OnContinue are not set (the Cobrar step). *@
+   coupon, the totals with the promotions it gets, and the main action. The garments are read-only when OnRemove
+   and OnContinue are not set (the Cobrar step). The discounts are a preview; the server recalculates them. *@
 
 <section class="ticket card" aria-label="Ticket">
     <header>
@@ -21,6 +22,10 @@
                 <span class="empty-icon"><Icon Name="receipt" Size="28" /></span>
                 <p>Todavía no hay prendas.</p>
                 <p class="hint">Toca una prenda para agregarla.</p>
+                @if (OnCouponChanged.HasDelegate)
+                {
+                    <p class="hint small">Las promociones y el cupón aparecen aquí al agregar prendas.</p>
+                }
             </div>
         }
         else
@@ -34,7 +39,58 @@
         <footer>
             @if (Lines.Count > 0)
             {
-                <Totals Total="Lines.Sum(l => l.Total)" Pieces="Lines.Sum(l => l.Quantity)" />
+                @if (Options.Count > 0)
+                {
+                    <fieldset class="promotions">
+                        <legend>Promociones</legend>
+                        @foreach (var option in Options)
+                        {
+                            var on = SelectedIds.Contains(option.Promotion.Id);
+                            var blocked = option.Issue is not null && !on;
+                            <button type="button" class="promotion @(on ? "on" : "") @(on && option.Issue is not null ? "bad" : "")" role="checkbox"
+                                    aria-checked="@(on ? "true" : "false")" disabled="@(blocked || !OnTogglePromotion.HasDelegate)"
+                                    @onclick="() => OnTogglePromotion.InvokeAsync(option.Promotion)">
+                                <span class="box" aria-hidden="true">@if (on) { <Icon Name="check" Size="14" /> }</span>
+                                <span class="name">
+                                    @option.Promotion.Name
+                                    @if (!option.Promotion.Combinable) { <small>No se combina</small> }
+                                </span>
+                                <span class="amount">@(option.Issue is { } issue ? PromotionText.PromotionIssue(issue) : "−" + Display.Money(option.Amount))</span>
+                            </button>
+                        }
+                    </fieldset>
+                }
+                @if (OnCouponChanged.HasDelegate)
+                {
+                    <div class="coupon">
+                        @if (Coupon is { } applied)
+                        {
+                            <div class="coupon-applied @(CouponIssue is null ? "ok" : "bad")">
+                                <Icon Name="ticket" Size="16" />
+                                <span class="mono">@applied</span>
+                                <button type="button" class="link" @onclick="() => OnCouponChanged.InvokeAsync(null)">Quitar</button>
+                            </div>
+                            @if (CouponIssue is { } issue)
+                            {
+                                <p class="error" role="alert"><span>@PromotionText.CouponIssue(issue)</span></p>
+                            }
+                        }
+                        else
+                        {
+                            <form class="coupon-form" @onsubmit="ApplyAsync">
+                                <input class="input mono" @bind="_code" @bind:event="oninput" placeholder="Cupón o código"
+                                       aria-label="Cupón o código" maxlength="@PromotionAdminService.MaxCodeLength" autocomplete="off" spellcheck="false" />
+                                <button type="submit" class="secondary" disabled="@string.IsNullOrWhiteSpace(_code)">Aplicar</button>
+                            </form>
+                        }
+                    </div>
+                }
+                @if (Notice is not null)
+                {
+                    <p class="notice discount-notice" role="status"><span>@Notice</span></p>
+                }
+                <Totals Total="Total" Pieces="Lines.Sum(l => l.Quantity)"
+                        Discounts="@Discounts.Select(d => (d.Promotion.Name, d.Amount)).ToList()" />
             }
             @if (OnContinue.HasDelegate)
             {
@@ -52,4 +108,28 @@
     [Parameter] public EventCallback<TicketLine> OnRemove { get; set; }
     [Parameter] public EventCallback OnChangeGuest { get; set; }
     [Parameter] public EventCallback OnContinue { get; set; }
+    /// <summary>Today's promotions to choose from, with what each takes off (PromotionService.PreviewAsync).</summary>
+    [Parameter] public IReadOnlyList<PromotionOption> Options { get; set; } = [];
+    [Parameter] public IReadOnlySet<Guid> SelectedIds { get; set; } = new HashSet<Guid>();
+    /// <summary>Selects or unselects a promotion. Without it, the list is read-only.</summary>
+    [Parameter] public EventCallback<Promotion> OnTogglePromotion { get; set; }
+    /// <summary>The discounts of the selected promotions and the coupon.</summary>
+    [Parameter] public IReadOnlyList<AppliedDiscount> Discounts { get; set; } = [];
+    /// <summary>The coupon typed, upper case, and why it gives nothing (if so).</summary>
+    [Parameter] public string? Coupon { get; set; }
+    [Parameter] public DiscountIssue? CouponIssue { get; set; }
+    /// <summary>Shows the coupon field. Null removes the coupon.</summary>
+    [Parameter] public EventCallback<string?> OnCouponChanged { get; set; }
+    /// <summary>What the last choice removed, e.g. "Se quitó el cupón TEST2: no se combina con meep."</summary>
+    [Parameter] public string? Notice { get; set; }
+
+    private string _code = "";
+
+    private decimal Total => Lines.Sum(l => l.Total) - Discounts.Sum(d => d.Amount);
+
+    private async Task ApplyAsync()
+    {
+        await OnCouponChanged.InvokeAsync(PromotionAdminService.NormalizeCode(_code));
+        _code = "";
+    }
 }

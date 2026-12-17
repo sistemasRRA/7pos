@@ -2,3 +2,5 @@
 .totals dt { margin: 0; }
 .totals dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .totals .total { margin-top: var(--space-2); font-size: var(--text-xl); font-weight: var(--weight-bold); color: var(--color-text); }
+.totals .discount { color: var(--color-success); font-weight: var(--weight-medium); }
+.totals dt.discount { display: flex; align-items: center; gap: var(--space-1); }

@@ -26,9 +26,12 @@ Statuses: **Proposed** → **Accepted** → (optionally) **Superseded by NNNN**.
 | [0008](0008-snake-case-database-names.md) | snake_case names in the database | Accepted |
 | [0009](0009-dev-credentials-in-user-secrets.md) | Development credentials in user secrets | Accepted |
 | [0010](0010-prices-include-iva.md) | Prices include IVA; the system only breaks it down | Accepted |
-| [0011](0011-only-marketing-controls-catalog-and-prices.md) | Only Marketing controls the catalog and prices | Accepted |
+| [0011](0011-only-marketing-controls-catalog-and-prices.md) | Only Marketing controls the catalog and prices | Superseded by 0017 |
 | [0012](0012-percentage-modifiers-on-list-price.md) | Percentage modifiers apply to the list price | Accepted |
 | [0013](0013-no-manual-discounts.md) | No manual discounts | Accepted |
-| [0014](0014-service-lines-and-modifier-groups.md) | Service lines and modifier groups | Accepted |
+| [0014](0014-service-lines-and-modifier-groups.md) | Service lines and modifier groups | Superseded in part by 0018 |
 | [0015](0015-caja-shows-expected-amounts.md) | The Caja shows the expected amounts while the shift is open | Accepted |
 | [0016](0016-price-lists-follow-list-a.md) | Lists AA, B and C follow list A by a fixed amount | Accepted |
+| [0017](0017-admin-and-marketing-edit-the-catalog.md) | Admin and Marketing edit the catalog and prices | Accepted |
+| [0018](0018-shared-modifiers.md) | Shared modifiers | Accepted |
+| [0019](0019-promotions-and-coupons.md) | Promotions and coupons | Accepted |

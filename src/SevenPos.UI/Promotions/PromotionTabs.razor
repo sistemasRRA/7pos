@@ -1,0 +1,10 @@
+@* The tabs of Promociones y cupones, with room at the right for the page's main button. *@
+
+<TabBar Tabs="Tabs">@ChildContent</TabBar>
+
+@code {
+    private static readonly TabBar.Tab[] Tabs = [new("admin/promotions", "Promociones"), new("admin/coupons", "Cupones")];
+
+    /// <summary>E.g. "Nueva promoción".</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

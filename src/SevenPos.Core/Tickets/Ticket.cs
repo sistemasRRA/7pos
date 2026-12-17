@@ -35,4 +35,6 @@ public class Ticket : SyncEntity
 
     public List<Garment> Garments { get; set; } = [];
     public List<Payment> Payments { get; set; } = [];
+    /// <summary>The promotions and coupons the ticket got (ADR 0019); Discounts is their sum.</summary>
+    public List<TicketDiscount> DiscountLines { get; set; } = [];
 }

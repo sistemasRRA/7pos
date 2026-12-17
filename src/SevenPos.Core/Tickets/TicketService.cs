@@ -10,12 +10,14 @@ namespace SevenPos.Core.Tickets;
 public record NewGarment(Guid ProductId, IReadOnlyCollection<Guid> ModifierIds);
 
 /// <summary>A ticket to create. Without an advance the customer pays everything later.</summary>
-public record NewTicket(Guid CashierId, Guid GuestId, IReadOnlyList<NewGarment> Garments, NewPayment? Advance = null);
+public record NewTicket(Guid CashierId, Guid GuestId, IReadOnlyList<NewGarment> Garments, NewPayment? Advance = null, string? CouponCode = null,
+    IReadOnlyList<Guid>? PromotionIds = null);
 
 public enum TicketError
 {
     NotAllowed, GuestNotFound, NoGarments, ProductNotAvailable, ModifierNotAllowed, MoreThanOneOptionPerGroup,
     InvalidPayment, PaymentMethodNotAccepted, CardDetailsRequired, InvalidCashReceived, PaymentExceedsTotal, NoOpenShift,
+    CouponNotValid, PromotionNotValid,
 }
 
 /// <summary>One row of the Tickets list.</summary>
@@ -46,7 +48,8 @@ public record TicketList(IReadOnlyList<TicketRow> Rows, bool Truncated, int Tick
 /// </summary>
 public record DeliveryList(IReadOnlyList<TicketRow> Rows, bool Truncated, int ToDeliver, int WithBalance, int Paid, int Garments);
 
-public record TicketCreation(Ticket? Ticket, TicketError? Error)
+/// <summary>The new ticket, or why not; for a refused coupon or selected promotion, the issue (and which promotion).</summary>
+public record TicketCreation(Ticket? Ticket, TicketError? Error, DiscountIssue? Issue = null, Guid? PromotionId = null)
 {
     public bool Succeeded => Ticket is not null;
 }
@@ -71,15 +74,14 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
     /// </summary>
     public async Task<TicketCreation> CreateAsync(NewTicket request)
     {
-        Ticket? ticket = null;
-        TicketError? error = null;
+        TicketCreation? result = null;
 
-        for (var attempt = 1; ticket is null && error is null; attempt++)
+        for (var attempt = 1; result is null; attempt++)
         {
             await using var db = await dbFactory.CreateDbContextAsync();
             try
             {
-                (ticket, error) = await TryCreateAsync(db, request);
+                result = await TryCreateAsync(db, request);
             }
             catch (DbUpdateException e) when (
                 e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } && attempt < MaxAttempts)
@@ -88,7 +90,7 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
             }
         }
 
-        return new(ticket, error);
+        return result;
     }
 
     private async Task<TicketCreation> TryCreateAsync(PosDbContext db, NewTicket request)
@@ -118,8 +120,6 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
             priced.Add((entry.Product.Id, PriceCalculator.Calculate(entry.Price, chosen)));
         }
 
-        // Discounts arrive with roadmap 1b; until then the customer owes the full total.
-        var total = priced.Sum(g => g.Price.Total);
         if (request.Advance is { } advance)
         {
             switch (PaymentService.Check(advance))
@@ -129,15 +129,30 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
                 case PaymentError.CardDetailsRequired: return new(null, TicketError.CardDetailsRequired);
                 case PaymentError.InvalidCashReceived: return new(null, TicketError.InvalidCashReceived);
             }
-            if (advance.Amount > total) return new(null, TicketError.PaymentExceedsTotal);
         }
 
-        // One transaction: the ticket, its advance and the shift lock (see PaymentService.LockOpenShiftAsync).
+        // One transaction: the ticket, its advance, the shift lock (see PaymentService.LockOpenShiftAsync)
+        // and the customer and coupon locks (see PromotionService.EvaluateAsync).
         await using var transaction = await db.Database.BeginTransactionAsync();
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        // Discounts are evaluated again here, from the promotions the cashier selected and the coupon,
+        // never taken from the screen (ADR 0019).
+        var subtotal = priced.Sum(g => g.Price.Total);
+        var evaluation = await PromotionService.EvaluateAsync(db, cashier.BranchId, guest.Id,
+            priced.Select((g, index) => new PricedGarment(index, g.ProductId, catalog[g.ProductId].Product.ServiceLineId, g.Price.Total)).ToList(),
+            request.PromotionIds ?? [], request.CouponCode, now, lockRows: true);
+        if (evaluation.PromotionIssue is { } promotionIssue)
+            return new(null, TicketError.PromotionNotValid, promotionIssue, evaluation.PromotionId);
+        if (evaluation.CouponIssue is { } couponIssue) return new(null, TicketError.CouponNotValid, couponIssue);
+        var (discounts, coupon) = (evaluation.Discounts, evaluation.Coupon);
+        var discount = discounts.Sum(d => d.Amount);
+
+        if (request.Advance is { Amount: var amount } && amount > subtotal - discount) return new(null, TicketError.PaymentExceedsTotal);
+
         var shift = await PaymentService.LockOpenShiftAsync(db, cashier.BranchId);
         if (request.Advance is not null && shift is null) return new(null, TicketError.NoOpenShift);
 
-        var now = clock.GetUtcNow().UtcDateTime;
         var branchCode = await db.Branches.Where(b => b.Id == cashier.BranchId).Select(b => b.Code).SingleAsync();
         var folio = (await db.Tickets.Where(t => t.BranchId == cashier.BranchId).MaxAsync(t => (int?)t.Folio) ?? 0) + 1;
 
@@ -162,8 +177,16 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
                     .ToList(),
             }).ToList(),
         };
-        ticket.Subtotal = total;
-        ticket.Discounts = 0;
+        ticket.DiscountLines = discounts.Select(d => new TicketDiscount
+        {
+            TicketId = ticket.Id,
+            PromotionId = d.Promotion.Id,
+            CouponId = d.Promotion.Id == coupon?.PromotionId ? coupon.Id : null,
+            Description = d.Promotion.Name,
+            Amount = d.Amount,
+        }).ToList();
+        ticket.Subtotal = subtotal;
+        ticket.Discounts = discount;
         ticket.Total = ticket.Subtotal - ticket.Discounts;
         ticket.BalanceDue = ticket.Total;
 
@@ -178,7 +201,9 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
             Action = "TICKET_CREATED",
             NewValue = JsonSerializer.Serialize(new
             {
-                ticketId = ticket.Id, folio, total = ticket.Total, garments = ticket.Garments.Count,
+                ticketId = ticket.Id, folio, subtotal = ticket.Subtotal, discounts = ticket.Discounts, total = ticket.Total,
+                garments = ticket.Garments.Count,
+                promotions = ticket.DiscountLines.Select(d => new { promotionId = d.PromotionId, couponId = d.CouponId, amount = d.Amount }),
             }),
             CreatedAtUtc = now,
         });
@@ -187,13 +212,15 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
         return new(ticket, null);
     }
 
-    /// <summary>The ticket with its guest, its payments (oldest first), and its garments in label order with their products and extras.</summary>
+    /// <summary>The ticket with its guest, its payments (oldest first), its discounts, and its garments in label order with their products and extras.</summary>
     public async Task<Ticket?> GetAsync(Guid ticketId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var ticket = await db.Tickets
             .Include(t => t.Guest)
             .Include(t => t.Payments.OrderBy(p => p.PaidAtUtc))
+            .Include(t => t.DiscountLines).ThenInclude(d => d.Coupon)
+            .Include(t => t.DiscountLines).ThenInclude(d => d.Promotion)
             .Include(t => t.Garments).ThenInclude(g => g.Product).ThenInclude(p => p!.ServiceLine)
             .Include(t => t.Garments).ThenInclude(g => g.Modifiers).ThenInclude(m => m.Modifier).ThenInclude(m => m!.Group)
             .AsNoTracking()
@@ -202,6 +229,8 @@ public class TicketService(IDbContextFactory<PosDbContext> dbFactory, PriceListS
         if (ticket is null) return null;
 
         ticket.Garments = ticket.Garments.OrderBy(g => g.Code).ToList();
+        // In the order they were applied, so each line reads as taken from what the previous ones left.
+        ticket.DiscountLines = ticket.DiscountLines.OrderBy(d => PromotionCalculator.Tier(d.Promotion!)).ThenBy(d => d.Description).ToList();
         foreach (var garment in ticket.Garments)
             garment.Modifiers = garment.Modifiers.OrderBy(m => m.Modifier!.Group!.SortOrder).ThenBy(m => m.Modifier!.SortOrder).ToList();
         return ticket;

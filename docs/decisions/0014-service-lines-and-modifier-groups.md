@@ -1,6 +1,6 @@
 # 0014 · Service lines and modifier groups
 
-- **Status:** Accepted
+- **Status:** Accepted; modifier groups per line superseded by [0018](0018-shared-modifiers.md)
 - **Date:** 2026-11-26
 
 ## Context

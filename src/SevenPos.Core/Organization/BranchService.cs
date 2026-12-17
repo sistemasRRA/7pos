@@ -42,8 +42,8 @@ public partial class BranchService(IDbContextFactory<PosDbContext> dbFactory, Ti
     }
 
     /// <summary>
-    /// Creates an active branch. It starts without a price list: only Marketing assigns
-    /// one (ADR 0011), and until then it sells nothing. The code never changes afterwards
+    /// Creates an active branch. It starts without a price list: Admin or Marketing assigns
+    /// one (ADR 0017), and until then it sells nothing. The code never changes afterwards
     /// because it is printed on the garment labels.
     /// </summary>
     public async Task<BranchCreation> CreateAsync(Guid actorUserId, string name, string code)

@@ -42,7 +42,14 @@
 
         <dl class="totals">
             <dt>Subtotal</dt><dd>@Display.Money(_ticket.Subtotal)</dd>
-            <dt>Descuentos</dt><dd>-@Display.Money(_ticket.Discounts)</dd>
+            @foreach (var discount in _ticket.DiscountLines)
+            {
+                <dt class="discount">@Display.Discount(discount)</dt><dd class="discount">−@Display.Money(discount.Amount)</dd>
+            }
+            @if (_ticket.DiscountLines.Count == 0)
+            {
+                <dt>Descuentos</dt><dd>@Display.Money(0)</dd>
+            }
             <dt class="grand">Total</dt><dd class="grand">@Display.Money(_ticket.Total)</dd>
             <dt>Saldo pendiente</dt><dd class="@(_ticket.BalanceDue > 0 ? "owed" : "paid")">@Display.Money(_ticket.BalanceDue)</dd>
         </dl>

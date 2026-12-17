@@ -16,7 +16,7 @@ public record CatalogImportResult(int Products, int Groups, int Options, int Pri
 
 /// <summary>
 /// Loads Marketing's price lists (CSV, as transcribed in docs/specs) into the catalog:
-/// service lines, modifier groups and options, categories, products, which options each
+/// service lines, shared modifier groups and options with the lines they apply to, categories, products, which options each
 /// product offers, and one price per list. Running it again only adds what is missing or
 /// changed. Rules: docs/features/real-catalog.md.
 /// </summary>
@@ -31,6 +31,10 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
     /// <summary>Client: only bed items offer the bed sizes.</summary>
     public const string BedCategory = "Ropa de cama y blancos";
     public static readonly IReadOnlySet<string> BedSizes = new HashSet<string> { "Matrimonial", "Queen / King" };
+
+    /// <summary>Whether a new product of this category offers an option of its line: all of them but the bed sizes, which only bed items get.</summary>
+    public static bool OfferedByDefault(Category category, Modifier option) =>
+        !BedSizes.Contains(option.Name) || category.Name == BedCategory;
 
     private static readonly (string Column, string ListName, PriceTier Tier)[] ListColumns =
         [("list_a", "Lista A", PriceTier.A), ("list_aa", "Lista AA", PriceTier.AA), ("list_b", "Lista B", PriceTier.B), ("list_c", "Lista C", PriceTier.C)];
@@ -66,9 +70,14 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
         }
         var lineIds = lines.Values.Select(l => l.Id).ToList();
 
-        // Groups (with a step number) and their options.
-        var groups = await db.ModifierGroups.Include(g => g.Modifiers)
-            .Where(g => lineIds.Contains(g.ServiceLineId)).ToListAsync();
+        // Categories and options are shared by every line (ADR 0018). A new category takes the step
+        // number of the row that brings it (the first line's, Tintorería's); each line the CSV lists
+        // an option for is added to its "Aplica a".
+        var groups = await db.ModifierGroups.Where(g => g.IsActive)
+            .Include(g => g.Modifiers.Where(m => m.IsActive)).ThenInclude(m => m.ServiceLines.Where(s => s.IsActive))
+            .ToListAsync();
+        var appliesTo = groups.SelectMany(g => g.Modifiers).SelectMany(m => m.ServiceLines)
+            .Select(s => (s.ModifierId, s.ServiceLineId)).ToHashSet();
         foreach (var row in ReadCsv(modifiers).Where(r => lines.ContainsKey(r["service"])))
         {
             if (!int.TryParse(row["step"], out var step))
@@ -77,22 +86,35 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
                 continue;
             }
             var line = lines[row["service"]];
-            var group = groups.SingleOrDefault(g => g.ServiceLineId == line.Id && g.Name == row["group"]);
+            var group = groups.SingleOrDefault(g => g.Name == row["group"]);
             if (group is null)
             {
-                groups.Add(group = new ModifierGroup { ServiceLineId = line.Id, Name = row["group"], SortOrder = step });
+                group = new ModifierGroup { Name = row["group"], SortOrder = step };
+                groups.Add(group);
                 db.ModifierGroups.Add(group);
                 newGroups++;
             }
-            if (group.Modifiers.Any(m => m.Name == row["option"])) continue;
-            group.Modifiers.Add(new Modifier
+            var chargeType = row["charge_type"] == "fixed" ? ChargeType.Fixed : ChargeType.Percentage;
+            var value = decimal.Parse(row["value"], CultureInfo.InvariantCulture);
+            var option = group.Modifiers.SingleOrDefault(m => m.Name == row["option"]);
+            if (option is null)
             {
-                Name = row["option"],
-                ChargeType = row["charge_type"] == "fixed" ? ChargeType.Fixed : ChargeType.Percentage,
-                ChargeValue = decimal.Parse(row["value"], CultureInfo.InvariantCulture),
-                SortOrder = group.Modifiers.Count + 1,
-            });
-            newOptions++;
+                option = new Modifier
+                {
+                    ModifierGroupId = group.Id, Name = row["option"], ChargeType = chargeType, ChargeValue = value,
+                    SortOrder = group.Modifiers.Count + 1,
+                };
+                // Added explicitly: our ids are set in code, so EF would take a new child of a loaded group for an existing row.
+                db.Modifiers.Add(option);
+                if (!group.Modifiers.Contains(option)) group.Modifiers.Add(option);
+                newOptions++;
+            }
+            else if (option.ChargeType != chargeType || option.ChargeValue != value)
+            {
+                skipped.Add($"{line.Name} · {group.Name}: {option.Name}: {row["value"]} differs from the shared {option.ChargeValue:0.##}, which is kept");
+            }
+            if (appliesTo.Add((option.Id, line.Id)))
+                db.ModifierServiceLines.Add(new ModifierServiceLine { ModifierId = option.Id, ServiceLineId = line.Id });
         }
 
         // Products, their options and their prices.
@@ -140,12 +162,13 @@ public class CatalogImporter(IDbContextFactory<PosDbContext> dbFactory, TimeProv
                 newProducts++;
             }
 
-            var isBedItem = category.Name == BedCategory;
-            foreach (var option in groups.Where(g => g.ServiceLineId == line.Id).SelectMany(g => g.Modifiers))
+            foreach (var option in groups.SelectMany(g => g.Modifiers).Where(m => appliesTo.Contains((m.Id, line.Id))))
             {
-                if (BedSizes.Contains(option.Name) && !isBedItem) continue;
+                if (!OfferedByDefault(category, option)) continue;
                 if (product.Modifiers.Any(pm => pm.ModifierId == option.Id)) continue;
-                product.Modifiers.Add(new ProductModifier { ModifierId = option.Id });
+                var offer = new ProductModifier { ProductId = product.Id, ModifierId = option.Id };
+                db.ProductModifiers.Add(offer);
+                if (!product.Modifiers.Contains(offer)) product.Modifiers.Add(offer);
             }
 
             if (currentPrices.TryGetValue((listA.Id, product.Id), out var current) && current == a.Price) continue;

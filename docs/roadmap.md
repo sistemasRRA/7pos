@@ -33,10 +33,13 @@ Phase 1 as specified is large for one developer, so it is split:
 15. ✅ Cierres de caja: the log of closed shifts, with the Corte Z report to view, print or save as a file ([feature doc](features/shift-closures.md)). 
 16. ✅ Caja with Efectivo and Tarjetas tabs: count by bill and by card, deposits (cash and card batch), Recibido and change on cash payments, and a close with the cash and card cuadre ([feature doc](features/shifts.md)). The count is no longer blind ([ADR 0015](decisions/0015-caja-shows-expected-amounts.md)).
 17. ✅ Price lists follow list A: AA +$10, B −$10, C −$20 for every product; only list A is edited ([ADR 0016](decisions/0016-price-lists-follow-list-a.md), [feature doc](features/price-lists.md)).
-18. ✅ Side menu from the reference design: Ventas, Navegación and Config. Caja. Pagos groups Cobrar and Por cobrar; Admin groups Catálogo, Precios, Usuarios and Sucursales; Prendas groups Control prendas, Entregas and Inventario prendas (step 8) ([feature doc](features/navigation.md)). The sections still missing are below.
+18. ✅ Side menu from the reference design: Ventas, Navegación and Config. Caja. Pagos groups Cobrar and Por cobrar; Admin groups Catálogo (Servicios, Productos, Modificadores, Precios), Comercial (Promociones, Cupones) and Operación (Usuarios, Sucursales) (steps 22, 23); Prendas groups Control prendas, Entregas and Inventario prendas (step 8) ([feature doc](features/navigation.md)). The sections still missing are below.
 19. ✅ Design, part 1: 7Clean colors and fonts as design tokens, a top bar and an icon side menu following the Vendorin POS kit ([design](design.md)).
 20. ✅ Design, part 2: shared component styles (buttons, fields, chips, cards), a side panel, and Nueva venta as a point-of-sale screen: catalog cards with category icons, options in a side panel, the ticket always on the right ([design](design.md#nueva-venta-ticketsnew)).
 21. ✅ Design, part 3: Pagos (Cobrar and Por cobrar), with shared tables, badges, tabs, stat cards, ticket details and the payment list ([design](design.md#pagos-pay-receivables)). Next: Consulta de tickets and Entregas, then Caja, Inventario prendas, Login and Admin.
+22. ✅ Catalog admin: an **Admin** group in the side menu, **Servicios**, **Productos** (search, filters, a pop-up to create and edit, with the modifiers each product offers) and shared **Modificadores** with the services they apply to, for Admin and Mercadotecnia ([feature doc](features/catalog-admin.md), [ADR 0017](decisions/0017-admin-and-marketing-edit-the-catalog.md), [ADR 0018](decisions/0018-shared-modifiers.md)). Next: **Texturas** ([spec](specs/2026-12-11-catalog-admin.md)).
+23. ✅ Promotions and coupons (1b, first part): **Promociones** with five types (2×1, % general, Volumen %, Volumen precio fijo, Cupón) for the whole ticket, some services or some products, with dates, days, branch and a **Combinable** switch; **Cupones y Códigos** with expiry and maximum uses; in Nueva venta the cashier **selects** today's promotions or types a coupon, each customer gets each promotion **once**, and Cobrar charges the total after discounts ([spec 2026-12-16](specs/2026-12-16-choosing-promotions.md)); the Admin group gets the sections Catálogo, Comercial and Operación ([feature doc](features/promotions.md), [ADR 0019](decisions/0019-promotions-and-coupons.md), [spec](specs/2026-12-15-promotions-and-coupons.md)). Six client questions are open. In the same branch as step 22.
+   ⏸ **Precios, "personal change":** the developer asked that Precios also mark, with an icon, a list whose price was changed by hand; on hold by the developer's decision (2026-12-15, [spec](specs/2026-12-15-promotions-and-coupons.md)).
 
 ## Menu sections (2026-12-10)
 
@@ -44,7 +47,7 @@ The reference menu is the plan for what is left of Phase 1. One row per item; an
 
 | Menu item | State | What is missing |
 |---|---|---|
-| Nueva venta | ✅ Built (step 5) | Discounts come with 1b |
+| Nueva venta | ✅ Built (steps 5, 23) | Printing the ticket |
 | Tickets | ❓ Not built | What it shows, next to Consulta de tickets (question A) |
 | Consulta de tickets | ✅ Built (step 12) | Printing the ticket; "Público general" ⏸ |
 | Entregas | ✅ Built (steps 13, 8) | Signature, delivery receipt; the delivery summary's data beyond Inventario › Entregadas ([notes](specs/2026-12-11-control-prendas.md), question 9) |
@@ -52,7 +55,7 @@ The reference menu is the plan for what is left of Phase 1. One row per item; an
 | Inventario prendas | ✅ Built (steps 14, 8) | Generar reporte, branch selector |
 | Pagos | ✅ Built (steps 7, 10) | Payment links; cancellation with double approval ⏸ |
 | Caja | ✅ Built (steps 6, 15, 16) | Corte X, the deposit formula, Generar último archivo |
-| Admin | ✅ Built (steps 3, 9, 17) | Creating products and price lists from the app |
+| Admin | ✅ Built (steps 3, 9, 17, 22, 23) | Texturas (next branch); creating price lists; Precios "personal change" ⏸ |
 | Operación | ❓ Not built | What it is (question C) |
 | Config. Caja | ❓ Not built | What is configured (question D) |
 
@@ -67,7 +70,7 @@ Questions for the menu (Spanish, ready to send):
 > C. "Operación": ¿qué pantallas o reportes incluye?
 > D. "Config. Caja": ¿qué se configura? Por ejemplo: fondo inicial sugerido, terminales y marcas de tarjeta, denominaciones, impresora de tickets.
 
-**1b · Promotions and coupons:** campaigns, rule-based promotions, coupons, ticket discounts.
+**1b · Promotions and coupons:** ✅ rule-based promotions, coupons and ticket discounts (step 23). Still to come: campaigns, several branches per promotion, coupons for one customer, depending on the client's answers.
 
 **1c · Smart Loyalty:** points ledger, earn and redeem rules, WhatsApp OTP.
 
@@ -92,7 +95,7 @@ Answers received are recorded in [specs](specs/README.md) with the client's orig
 - **Price lists:** Marketing's 2026 lists A, AA, B and C, with extras in groups. New follow-ups are in the answers file.
 
 ### Answered (2026-11-26, third round) → [answers](specs/2026-11-26-modifier-groups-and-full-list-a.md)
-- **Modifier groups:** asked in step order (1–8), at most one option per group, only the groups assigned to each product.
+- **Modifier groups:** shared by every service (ADR 0018), asked in step order (1–8), at most one option per group, only the groups assigned to each product.
 
 ### Answered (2026-11-28) → [answers](specs/2026-11-28-advance-and-receivables.md)
 - **Advance:** recommended, not required; no minimum.
@@ -125,3 +128,4 @@ Not blocking yet:
 12. **Hash chain scope** for the audit log and ledger: per branch, per guest, or global?
 13. **Phase 1 scope:** is splitting it into 1a / 1b / 1c acceptable?
 14. **Price list rule:** any list A price of $20 or less? Do fixed-amount extras change per list? ([questions](specs/2026-12-10-price-list-rule.md))
+15. **Promotions and coupons:** which garment is free in 2×1, discounts with or without extras, best-for-customer when one doesn't combine, reusing a coupon, a cancelled ticket's coupon use, several branches per promotion ([questions](specs/2026-12-15-promotions-and-coupons.md#questions-for-the-client-spanish-ready-to-send)); the cashier choosing promotions and once per customer for every promotion ([questions](specs/2026-12-16-choosing-promotions.md#questions-for-the-client-spanish-ready-to-send)).

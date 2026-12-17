@@ -29,7 +29,7 @@ public class PriceListServiceTests : IDisposable
         _northBranch = new Branch { Name = "Norte 1", Code = "N1", PriceListId = _listA.Id };
         _southBranch = new Branch { Name = "Sur 1", Code = "S1", PriceListId = _listB.Id };
         _branchWithoutList = new Branch { Name = "Nueva", Code = "NVA" };
-        _extras = new ModifierGroup { ServiceLineId = _line.Id, Name = "Extras", SortOrder = 1 };
+        _extras = new ModifierGroup { Name = "Extras", SortOrder = 1 };
         _shirt = new Product { ServiceLineId = _line.Id, Name = "Camisa", BasePrice = 50, CategoryId = _shirts.Id };
         _jeans = new Product { ServiceLineId = _line.Id, Name = "Jeans", BasePrice = 60, CategoryId = _shirts.Id };
         _oldCoat = new Product { ServiceLineId = _line.Id, Name = "Abrigo viejo", BasePrice = 90, CategoryId = _shirts.Id, IsActive = false };
@@ -308,8 +308,7 @@ public class PriceListServiceTests : IDisposable
     [Theory]
     [InlineData(UserRole.Cashier)]
     [InlineData(UserRole.Manager)]
-    [InlineData(UserRole.Admin)]
-    public async Task SetPrice_ByAnyRoleButMarketing_IsNotAllowed_AndSavesNothing(UserRole role)
+    public async Task SetPrice_ByBranchStaff_IsNotAllowed_AndSavesNothing(UserRole role)
     {
         await using (var db = _database.CreateDbContext())
         {
@@ -322,6 +321,21 @@ public class PriceListServiceTests : IDisposable
         Assert.Equal(PriceChangeError.NotAllowed, result.Error);
         await using var check = _database.CreateDbContext();
         Assert.Equal(0, await check.PriceListItems.CountAsync());
+    }
+
+    [Fact]
+    public async Task SetPrice_ByAdmin_IsAllowed()   // ADR 0017
+    {
+        await using (var db = _database.CreateDbContext())
+        {
+            (await db.Users.SingleAsync(u => u.Id == _cashier.Id)).Role = UserRole.Admin;
+            await db.SaveChangesAsync();
+        }
+
+        var result = await _prices.SetPriceAsync(_cashier.Id, _listA.Id, _shirt.Id, 55);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(_cashier.Id, result.Item!.SetByUserId);
     }
 
     [Fact]
@@ -429,7 +443,19 @@ public class PriceListServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task AssignList_ByAnyoneButMarketing_IsRefused()
+    public async Task AssignList_ByAdmin_IsAllowed()   // ADR 0017
+    {
+        await using (var db = _database.CreateDbContext())
+        {
+            (await db.Users.SingleAsync(u => u.Id == _cashier.Id)).Role = UserRole.Admin;
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Null(await _prices.AssignBranchListAsync(_cashier.Id, _northBranch.Id, _listB.Id));
+    }
+
+    [Fact]
+    public async Task AssignList_ByBranchStaff_IsRefused()
     {
         Assert.Equal(BranchListError.NotAllowed, await _prices.AssignBranchListAsync(_cashier.Id, _northBranch.Id, _listB.Id));
 

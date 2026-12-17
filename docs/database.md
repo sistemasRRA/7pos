@@ -57,6 +57,17 @@ erDiagram
         text sync_status
         bool is_active
     }
+    coupons {
+        uuid id PK
+        varchar code
+        uuid promotion_id FK
+        date expires_on "nullable"
+        int4 max_uses
+        bool enabled
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
+    }
     deposits {
         uuid id PK
         uuid shift_id FK
@@ -152,9 +163,16 @@ erDiagram
     }
     modifier_groups {
         uuid id PK
-        uuid service_line_id FK
         text name
         int4 sort_order
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
+    }
+    modifier_service_lines {
+        uuid id PK
+        uuid modifier_id FK
+        uuid service_line_id FK
         timestamptz last_modified_utc
         text sync_status
         bool is_active
@@ -224,9 +242,36 @@ erDiagram
         bool is_active
         uuid service_line_id FK
     }
+    promotion_targets {
+        uuid id PK
+        uuid promotion_id FK
+        uuid service_line_id FK "nullable"
+        uuid product_id FK "nullable"
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
+    }
+    promotions {
+        uuid id PK
+        text name
+        text type
+        text scope
+        numeric percent "nullable"
+        int4 min_garments "nullable"
+        numeric fixed_price "nullable"
+        date starts_on
+        date ends_on
+        int4 days
+        uuid branch_id FK "nullable"
+        bool enabled
+        bool combinable
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
+    }
     service_lines {
         uuid id PK
-        text name UK
+        text name
         int4 sort_order
         timestamptz last_modified_utc
         text sync_status
@@ -251,6 +296,17 @@ erDiagram
         jsonb cash_count "nullable"
         timestamptz cash_counted_at_utc "nullable"
         numeric counted_card "nullable"
+    }
+    ticket_discounts {
+        uuid id PK
+        uuid ticket_id FK
+        uuid promotion_id FK
+        uuid coupon_id FK "nullable"
+        text description
+        numeric amount
+        timestamptz last_modified_utc
+        text sync_status
+        bool is_active
     }
     tickets {
         uuid id PK
@@ -291,10 +347,12 @@ erDiagram
 
     branches ||--o{ attendances : "branch_id"
     branches ||--o{ audit_logs : "branch_id"
+    branches |o--o{ promotions : "branch_id"
     branches ||--o{ shifts : "branch_id"
     branches ||--o{ tickets : "branch_id"
     branches ||--o{ users : "branch_id"
     categories ||--o{ products : "category_id"
+    coupons |o--o{ ticket_discounts : "coupon_id"
     garments ||--o{ garment_modifiers : "garment_id"
     garments ||--o{ garment_status_changes : "garment_id"
     guests ||--o{ guest_addresses : "guest_id"
@@ -302,14 +360,20 @@ erDiagram
     guests ||--o{ tickets : "guest_id"
     modifier_groups ||--o{ modifiers : "modifier_group_id"
     modifiers ||--o{ garment_modifiers : "modifier_id"
+    modifiers ||--o{ modifier_service_lines : "modifier_id"
     modifiers ||--o{ product_modifiers : "modifier_id"
     price_lists |o--o{ branches : "price_list_id"
     price_lists ||--o{ price_list_items : "price_list_id"
     products ||--o{ garments : "product_id"
     products ||--o{ price_list_items : "product_id"
     products ||--o{ product_modifiers : "product_id"
-    service_lines ||--o{ modifier_groups : "service_line_id"
+    products |o--o{ promotion_targets : "product_id"
+    promotions ||--o{ coupons : "promotion_id"
+    promotions ||--o{ promotion_targets : "promotion_id"
+    promotions ||--o{ ticket_discounts : "promotion_id"
+    service_lines ||--o{ modifier_service_lines : "service_line_id"
     service_lines ||--o{ products : "service_line_id"
+    service_lines |o--o{ promotion_targets : "service_line_id"
     shifts ||--o{ cash_withdrawals : "shift_id"
     shifts ||--o{ deposits : "shift_id"
     shifts ||--o{ payments : "shift_id"
@@ -318,6 +382,7 @@ erDiagram
     tickets ||--o{ garments : "ticket_id"
     tickets ||--o{ invoice_requests : "ticket_id"
     tickets ||--o{ payments : "ticket_id"
+    tickets ||--o{ ticket_discounts : "ticket_id"
     users ||--o{ attendances : "user_id"
     users |o--o{ audit_logs : "user_id"
     users ||--o{ cash_withdrawals : "user_id"

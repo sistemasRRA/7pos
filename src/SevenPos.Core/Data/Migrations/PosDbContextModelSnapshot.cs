@@ -395,7 +395,8 @@ namespace SevenPos.Core.Data.Migrations
 
                     b.HasIndex("ModifierGroupId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_modifiers_modifier_group_id_name");
+                        .HasDatabaseName("ix_modifiers_modifier_group_id_name")
+                        .HasFilter("is_active");
 
                     b.ToTable("modifiers", (string)null);
                 });
@@ -420,10 +421,6 @@ namespace SevenPos.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
-                    b.Property<Guid>("ServiceLineId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("service_line_id");
-
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
@@ -436,11 +433,53 @@ namespace SevenPos.Core.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_modifier_groups");
 
-                    b.HasIndex("ServiceLineId", "Name")
+                    b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_modifier_groups_service_line_id_name");
+                        .HasDatabaseName("ix_modifier_groups_name")
+                        .HasFilter("is_active");
 
                     b.ToTable("modifier_groups", (string)null);
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Catalog.ModifierServiceLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime>("LastModifiedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified_utc");
+
+                    b.Property<Guid>("ModifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modifier_id");
+
+                    b.Property<Guid>("ServiceLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_line_id");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sync_status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_modifier_service_lines");
+
+                    b.HasIndex("ServiceLineId")
+                        .HasDatabaseName("ix_modifier_service_lines_service_line_id");
+
+                    b.HasIndex("ModifierId", "ServiceLineId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_modifier_service_lines_modifier_id_service_line_id");
+
+                    b.ToTable("modifier_service_lines", (string)null);
                 });
 
             modelBuilder.Entity("SevenPos.Core.Catalog.PriceList", b =>
@@ -591,7 +630,8 @@ namespace SevenPos.Core.Data.Migrations
 
                     b.HasIndex("ServiceLineId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_products_service_line_id_name");
+                        .HasDatabaseName("ix_products_service_line_id_name")
+                        .HasFilter("is_active");
 
                     b.ToTable("products", (string)null);
                 });
@@ -671,7 +711,8 @@ namespace SevenPos.Core.Data.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_service_lines_name");
+                        .HasDatabaseName("ix_service_lines_name")
+                        .HasFilter("is_active");
 
                     b.ToTable("service_lines", (string)null);
                 });
@@ -1100,6 +1141,194 @@ namespace SevenPos.Core.Data.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("SevenPos.Core.Promotions.Coupon", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("expires_on");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime>("LastModifiedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified_utc");
+
+                    b.Property<int>("MaxUses")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_uses");
+
+                    b.Property<Guid>("PromotionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("promotion_id");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sync_status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_coupons");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_coupons_code")
+                        .HasFilter("is_active");
+
+                    b.HasIndex("PromotionId")
+                        .HasDatabaseName("ix_coupons_promotion_id");
+
+                    b.ToTable("coupons", (string)null);
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Promotions.Promotion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<bool>("Combinable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("combinable");
+
+                    b.Property<int>("Days")
+                        .HasColumnType("integer")
+                        .HasColumnName("days");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<DateOnly>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<decimal?>("FixedPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("fixed_price");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime>("LastModifiedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified_utc");
+
+                    b.Property<int?>("MinGarments")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_garments");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<decimal?>("Percent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("percent");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("scope");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sync_status");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_promotions");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_promotions_branch_id");
+
+                    b.ToTable("promotions", (string)null);
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Promotions.PromotionTarget", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime>("LastModifiedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified_utc");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("PromotionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("promotion_id");
+
+                    b.Property<Guid?>("ServiceLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_line_id");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sync_status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_promotion_targets");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_promotion_targets_product_id");
+
+                    b.HasIndex("PromotionId")
+                        .HasDatabaseName("ix_promotion_targets_promotion_id");
+
+                    b.HasIndex("ServiceLineId")
+                        .HasDatabaseName("ix_promotion_targets_service_line_id");
+
+                    b.ToTable("promotion_targets", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_promotion_targets_one_target", "(service_line_id IS NULL) <> (product_id IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("SevenPos.Core.Tickets.Garment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1412,6 +1641,66 @@ namespace SevenPos.Core.Data.Migrations
                     b.ToTable("tickets", (string)null);
                 });
 
+            modelBuilder.Entity("SevenPos.Core.Tickets.TicketDiscount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("CouponId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("coupon_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime>("LastModifiedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified_utc");
+
+                    b.Property<Guid>("PromotionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("promotion_id");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sync_status");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ticket_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ticket_discounts");
+
+                    b.HasIndex("CouponId")
+                        .HasDatabaseName("ix_ticket_discounts_coupon_id");
+
+                    b.HasIndex("PromotionId")
+                        .HasDatabaseName("ix_ticket_discounts_promotion_id");
+
+                    b.HasIndex("TicketId")
+                        .HasDatabaseName("ix_ticket_discounts_ticket_id");
+
+                    b.ToTable("ticket_discounts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ticket_discounts_amount_positive", "amount > 0");
+                        });
+                });
+
             modelBuilder.Entity("SevenPos.Core.Cash.CashWithdrawal", b =>
                 {
                     b.HasOne("SevenPos.Core.Cash.Shift", null)
@@ -1662,14 +1951,25 @@ namespace SevenPos.Core.Data.Migrations
                     b.Navigation("Group");
                 });
 
-            modelBuilder.Entity("SevenPos.Core.Catalog.ModifierGroup", b =>
+            modelBuilder.Entity("SevenPos.Core.Catalog.ModifierServiceLine", b =>
                 {
-                    b.HasOne("SevenPos.Core.Catalog.ServiceLine", null)
-                        .WithMany("ModifierGroups")
+                    b.HasOne("SevenPos.Core.Catalog.Modifier", "Modifier")
+                        .WithMany("ServiceLines")
+                        .HasForeignKey("ModifierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_modifier_service_lines_modifiers_modifier_id");
+
+                    b.HasOne("SevenPos.Core.Catalog.ServiceLine", "ServiceLine")
+                        .WithMany()
                         .HasForeignKey("ServiceLineId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_modifier_groups_service_lines_service_line_id");
+                        .HasConstraintName("fk_modifier_service_lines_service_lines_service_line_id");
+
+                    b.Navigation("Modifier");
+
+                    b.Navigation("ServiceLine");
                 });
 
             modelBuilder.Entity("SevenPos.Core.Catalog.PriceListItem", b =>
@@ -1832,6 +2132,49 @@ namespace SevenPos.Core.Data.Migrations
                     b.Navigation("Branch");
                 });
 
+            modelBuilder.Entity("SevenPos.Core.Promotions.Coupon", b =>
+                {
+                    b.HasOne("SevenPos.Core.Promotions.Promotion", "Promotion")
+                        .WithMany()
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_coupons_promotions_promotion_id");
+
+                    b.Navigation("Promotion");
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Promotions.Promotion", b =>
+                {
+                    b.HasOne("SevenPos.Core.Organization.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_promotions_branches_branch_id");
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Promotions.PromotionTarget", b =>
+                {
+                    b.HasOne("SevenPos.Core.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_promotion_targets_products_product_id");
+
+                    b.HasOne("SevenPos.Core.Promotions.Promotion", null)
+                        .WithMany("Targets")
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_promotion_targets_promotions_promotion_id");
+
+                    b.HasOne("SevenPos.Core.Catalog.ServiceLine", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_promotion_targets_service_lines_service_line_id");
+                });
+
             modelBuilder.Entity("SevenPos.Core.Tickets.Garment", b =>
                 {
                     b.HasOne("SevenPos.Core.Catalog.Product", "Product")
@@ -1932,6 +2275,33 @@ namespace SevenPos.Core.Data.Migrations
                     b.Navigation("Guest");
                 });
 
+            modelBuilder.Entity("SevenPos.Core.Tickets.TicketDiscount", b =>
+                {
+                    b.HasOne("SevenPos.Core.Promotions.Coupon", "Coupon")
+                        .WithMany()
+                        .HasForeignKey("CouponId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ticket_discounts_coupons_coupon_id");
+
+                    b.HasOne("SevenPos.Core.Promotions.Promotion", "Promotion")
+                        .WithMany()
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ticket_discounts_promotions_promotion_id");
+
+                    b.HasOne("SevenPos.Core.Tickets.Ticket", null)
+                        .WithMany("DiscountLines")
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ticket_discounts_tickets_ticket_id");
+
+                    b.Navigation("Coupon");
+
+                    b.Navigation("Promotion");
+                });
+
             modelBuilder.Entity("SevenPos.Core.Cash.Shift", b =>
                 {
                     b.Navigation("Deposits");
@@ -1944,6 +2314,11 @@ namespace SevenPos.Core.Data.Migrations
             modelBuilder.Entity("SevenPos.Core.Catalog.Category", b =>
                 {
                     b.Navigation("Products");
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Catalog.Modifier", b =>
+                {
+                    b.Navigation("ServiceLines");
                 });
 
             modelBuilder.Entity("SevenPos.Core.Catalog.ModifierGroup", b =>
@@ -1961,14 +2336,14 @@ namespace SevenPos.Core.Data.Migrations
                     b.Navigation("Modifiers");
                 });
 
-            modelBuilder.Entity("SevenPos.Core.Catalog.ServiceLine", b =>
-                {
-                    b.Navigation("ModifierGroups");
-                });
-
             modelBuilder.Entity("SevenPos.Core.Guests.Guest", b =>
                 {
                     b.Navigation("Addresses");
+                });
+
+            modelBuilder.Entity("SevenPos.Core.Promotions.Promotion", b =>
+                {
+                    b.Navigation("Targets");
                 });
 
             modelBuilder.Entity("SevenPos.Core.Tickets.Garment", b =>
@@ -1978,6 +2353,8 @@ namespace SevenPos.Core.Data.Migrations
 
             modelBuilder.Entity("SevenPos.Core.Tickets.Ticket", b =>
                 {
+                    b.Navigation("DiscountLines");
+
                     b.Navigation("Garments");
 
                     b.Navigation("Payments");

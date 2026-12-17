@@ -7,7 +7,7 @@ namespace SevenPos.Core.Catalog;
 /// <summary>A product a branch can sell, with its current list price (IVA included).</summary>
 public record CatalogEntry(Product Product, decimal Price);
 
-/// <summary>A product in a price list, for Marketing: current price and the next scheduled one.</summary>
+/// <summary>A product in a price list, for the catalog editors: current price and the next scheduled one.</summary>
 public record ListPrice(Product Product, decimal? CurrentPrice, decimal? NextPrice, DateTime? NextEffectiveFromUtc);
 
 public record PriceHistoryEntry(decimal Price, DateTime EffectiveFromUtc, string SetBy);
@@ -102,14 +102,14 @@ public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimePro
 
     /// <summary>
     /// Sets which price list a branch sells from: the list of the area where it is located.
-    /// Only an active Marketing user; written to the audit log as BRANCH_PRICE_LIST_CHANGED.
+    /// Only a catalog editor (Admin or Marketing, ADR 0017); written to the audit log as BRANCH_PRICE_LIST_CHANGED.
     /// Returns null when it worked.
     /// </summary>
     public async Task<BranchListError?> AssignBranchListAsync(Guid actorUserId, Guid branchId, Guid priceListId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
-        if (actor is not { IsActive: true, Role: UserRole.Marketing }) return BranchListError.NotAllowed;
+        if (!CatalogEditors.CanEdit(actor)) return BranchListError.NotAllowed;
 
         var branch = await db.Branches.Include(b => b.PriceList).SingleOrDefaultAsync(b => b.Id == branchId && b.IsActive);
         if (branch is null) return BranchListError.BranchNotFound;
@@ -148,8 +148,8 @@ public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimePro
     }
 
     /// <summary>
-    /// Sets a product's price in a list, now or from a future moment. Only an active
-    /// Marketing user may do it; the role is read from the database, never trusted from
+    /// Sets a product's price in a list, now or from a future moment. Only a catalog editor
+    /// (Admin or Marketing, ADR 0017) may do it; the role is read from the database, never trusted from
     /// the caller. Adds a row (history is never overwritten) and writes PRICE_CHANGED.
     /// </summary>
     public async Task<PriceChangeResult> SetPriceAsync(Guid actorUserId, Guid priceListId, Guid productId, decimal price, DateTime? effectiveFromUtc = null)
@@ -158,7 +158,7 @@ public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimePro
         await using var db = await dbFactory.CreateDbContextAsync();
 
         var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId);
-        if (actor is not { IsActive: true, Role: UserRole.Marketing }) return new(null, PriceChangeError.NotAllowed);
+        if (!CatalogEditors.CanEdit(actor)) return new(null, PriceChangeError.NotAllowed);
 
         var priceList = await db.PriceLists.AsNoTracking().SingleOrDefaultAsync(l => l.Id == priceListId && l.IsActive);
         if (priceList is null) return new(null, PriceChangeError.PriceListNotFound);
@@ -168,17 +168,31 @@ public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimePro
 
         if (PriceTiers.IsDerived(priceList.Tier)) return new(null, PriceChangeError.DerivedList);
 
-        if (price <= 0 || price != Math.Round(price, 2)) return new(null, PriceChangeError.InvalidPrice);
-        if (price <= PriceTiers.MinimumListAPrice) return new(null, PriceChangeError.PriceTooLow);
+        if (CheckPrice(price) is { } priceError) return new(null, priceError);
 
         var effectiveFrom = effectiveFromUtc ?? now;
         if (effectiveFrom < now) return new(null, PriceChangeError.EffectiveDateInPast);
 
         var hadPrice = (await CurrentPricesAsync(db, priceListId)).TryGetValue(productId, out var previous);
+        var item = AddPrice(db, actor, priceList, product, price, hadPrice ? previous : null, effectiveFrom, now);
+        await db.SaveChangesAsync();
+        return new(item, null);
+    }
+
+    /// <summary>A list A price must be a whole number of cents, and above what list C takes off (ADR 0016).</summary>
+    internal static PriceChangeError? CheckPrice(decimal price) =>
+        price <= 0 || price != Math.Round(price, 2) ? PriceChangeError.InvalidPrice
+        : price <= PriceTiers.MinimumListAPrice ? PriceChangeError.PriceTooLow
+        : null;
+
+    /// <summary>Adds a price row (history is never overwritten) and its PRICE_CHANGED audit entry, unsaved.</summary>
+    internal static PriceListItem AddPrice(PosDbContext db, User actor, PriceList priceList, Product product, decimal price,
+        decimal? previous, DateTime effectiveFromUtc, DateTime now)
+    {
         var item = new PriceListItem
         {
-            PriceListId = priceListId, ProductId = productId, Price = price,
-            EffectiveFromUtc = effectiveFrom, SetByUserId = actor.Id,
+            PriceListId = priceList.Id, ProductId = product.Id, Price = price,
+            EffectiveFromUtc = effectiveFromUtc, SetByUserId = actor.Id,
         };
         db.PriceListItems.Add(item);
         db.AuditLogs.Add(new AuditLog
@@ -186,12 +200,11 @@ public class PriceListService(IDbContextFactory<PosDbContext> dbFactory, TimePro
             UserId = actor.Id,
             BranchId = actor.BranchId,
             Action = "PRICE_CHANGED",
-            OldValue = hadPrice ? Describe(priceList, product, previous, null) : null,
-            NewValue = Describe(priceList, product, price, effectiveFrom),
+            OldValue = previous is { } old ? Describe(priceList, product, old, null) : null,
+            NewValue = Describe(priceList, product, price, effectiveFromUtc),
             CreatedAtUtc = now,
         });
-        await db.SaveChangesAsync();
-        return new(item, null);
+        return item;
     }
 
     /// <summary>
