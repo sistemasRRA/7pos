@@ -1,6 +1,6 @@
 # Design
 
-How 7Pos looks, and where each decision lives. The redesign goes by parts, each its own branch from `dev` (see CLAUDE.md): **side menu + tokens** (done), **Nueva venta with the shared components** (done), **Pagos** (done), then one screen at a time.
+How 7Pos looks, and where each decision lives. The redesign goes by parts, each its own branch from `dev` (see CLAUDE.md): **side menu + tokens** (done), **Nueva venta with the shared components** (done), **Pagos** (done), then one screen at a time. What is left, page by page and in order, is in the [design audit](design-audit.md) (2026-12-17).
 
 ## Sources
 - **Brand:** 7Clean's colors and fonts, read from the stylesheet of [7clean.mx](https://www.7clean.mx) (2026-12-10). The white logo is the site's footer logo (`wwwroot/brand/7clean-white.png`).
